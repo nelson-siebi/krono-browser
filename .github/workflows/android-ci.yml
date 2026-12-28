@@ -1,11 +1,16 @@
-name: Krono CI (Android + Rust Core)
+name: Krono CI (Android + Rust Core + Releases)
 
 on:
   push:
     branches: [main]
+    tags:
+      - "v*"
   pull_request:
     branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   test-rust-core:
@@ -40,14 +45,36 @@ jobs:
         working-directory: android
         run: gradle assembleDebug --no-daemon
 
-      - name: Upload arm64-v8a APK (lightweight)
+      - name: Prepare versioned APK filenames
+        run: |
+          TAG="${GITHUB_REF_NAME:-dev}"
+          cp android/app/build/outputs/apk/debug/app-arm64-v8a-debug.apk "krono-browser-${TAG}-arm64-v8a.apk"
+          cp android/app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk "krono-browser-${TAG}-armeabi-v7a.apk"
+
+      - name: Upload arm64-v8a APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: krono-android-arm64-v8a-debug
-          path: android/app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+          path: krono-browser-*-arm64-v8a.apk
 
-      - name: Upload armeabi-v7a APK (32-bit)
+      - name: Upload armeabi-v7a APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: krono-android-armeabi-v7a-debug
-          path: android/app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk
+          path: krono-browser-*-armeabi-v7a.apk
+
+      - name: Publish GitHub Release with direct APK downloads (on v* tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "krono-browser-${TAG}-arm64-v8a.apk" "krono-browser-${TAG}-armeabi-v7a.apk" --clobber
+          else
+            gh release create "${TAG}" \
+              "krono-browser-${TAG}-arm64-v8a.apk" \
+              "krono-browser-${TAG}-armeabi-v7a.apk" \
+              --title "Krono Browser ${TAG}" \
+              --notes "Release officielle Krono Browser ${TAG} (Android ARM64 & ARMv7) : Mode Tâche Longue, Gel RAM 0 Mo, Écran Partagé glissable, Téléchargeur IDM 8 segments, Extensions Firefox (.xpi), Krono IA optionnel et persistance complète."
+          fi

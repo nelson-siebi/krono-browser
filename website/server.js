@@ -168,10 +168,30 @@ const server = http.createServer(async (req, res) => {
     const info = await getLiveReleaseInfo();
     res.writeHead(200, {
       "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "public, max-age=120",
+      "Cache-Control": "public, max-age=60",
     });
     res.end(JSON.stringify(info));
     return;
+  }
+
+  if (pathname.startsWith("/download/")) {
+    const key = pathname.replace("/download/", "");
+    const info = await getLiveReleaseInfo();
+    const map = {
+      "android-arm64": info.downloads?.androidArm64,
+      "android-armv7": info.downloads?.androidArmv7,
+      windows: info.downloads?.windows,
+      linux: info.downloads?.linux,
+    };
+    const item = map[key];
+    if (item?.url) {
+      res.writeHead(302, {
+        Location: item.url,
+        "Cache-Control": "no-store",
+      });
+      res.end();
+      return;
+    }
   }
 
   if (pathname === "/robots.txt") {

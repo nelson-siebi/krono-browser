@@ -200,16 +200,24 @@
       }
 
       if (data.downloads) {
-        const setLink = (id, sizeId, item) => {
+        const setLink = (id, sizeId, item, directText) => {
           const el = document.getElementById(id);
           const sz = document.getElementById(sizeId);
-          if (el && item?.url) el.href = item.url;
+          if (el && item?.url) {
+            el.href = item.url;
+            if (item.direct) {
+              el.removeAttribute("target");
+              el.setAttribute("download", "");
+              const cta = el.querySelector(".dl-cta");
+              if (cta && directText) cta.textContent = directText;
+            }
+          }
           if (sz && item?.size) sz.textContent = item.size;
         };
-        setLink("dlArm64", "sizeArm64", data.downloads.androidArm64);
-        setLink("dlArmv7", "sizeArmv7", data.downloads.androidArmv7);
-        setLink("dlWindows", "sizeWindows", data.downloads.windows);
-        setLink("dlLinux", "sizeLinux", data.downloads.linux);
+        setLink("dlArm64", "sizeArm64", data.downloads.androidArm64, "Téléchargement direct (.apk) ↓");
+        setLink("dlArmv7", "sizeArmv7", data.downloads.androidArmv7, "Téléchargement direct (.apk) ↓");
+        setLink("dlWindows", "sizeWindows", data.downloads.windows, "Téléchargement direct Windows ↓");
+        setLink("dlLinux", "sizeLinux", data.downloads.linux, "Téléchargement direct Linux ↓");
       }
 
       if (commitInfo && data.commitSha) {
