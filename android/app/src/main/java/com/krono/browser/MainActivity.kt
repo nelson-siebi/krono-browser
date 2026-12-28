@@ -114,6 +114,7 @@ import com.krono.browser.core.storage.SearchEngine
 import com.krono.browser.core.storage.SpeedDialBookmark
 import com.krono.browser.core.storage.ThemePreference
 import com.krono.browser.feature.ai.AiAssistantSheetContent
+import com.krono.browser.feature.ai.AiOpenTabContext
 import com.krono.browser.feature.ai.KronoAiManager
 import com.krono.browser.feature.downloads.DownloadsSheetContent
 import com.krono.browser.feature.extensions.ExtensionsSheetContent
@@ -429,6 +430,7 @@ private fun KronoBrowserShell(
                 onInstallUpdate = { apkPath -> updateManager.installDownloadedApk(context, apkPath) },
                 onUpdateSettings = { transform -> settingsRepository.update(transform) },
                 onRequestBatteryExemption = onRequestBatteryExemption,
+                onClearSiteData = { host -> engineManager.clearSiteData(host) },
                 onClearBrowsingData = {
                     engineManager.clearBrowsingData()
                     recentHistory = emptyList()
@@ -450,8 +452,8 @@ private fun KronoBrowserShell(
             )
 
             KronoPageRoute.DOWNLOADS -> KronoFullPageScaffold(
-                title = "Téléchargements IDM",
-                subtitle = "Multi-segments • Notification temps réel & reprise après fermeture",
+                title = "Téléchargements",
+                subtitle = "Vignettes, lecture, partage & reprise multi-segments",
                 onBack = { currentPage = KronoPageRoute.BROWSER },
             ) {
                 DownloadsSheetContent(
@@ -465,7 +467,7 @@ private fun KronoBrowserShell(
                         onEnsureNotificationPermission()
                         dlEngine.resume(id)
                     },
-                    onRemove = { id -> dlEngine.remove(id) },
+                    onRemove = { id, deleteFile -> dlEngine.remove(id, deleteFile) },
                     onOpenFile = { item -> openDownloadedFile(context, item) },
                     onShareFile = { item -> shareDownloadedFile(context, item) },
                     modifier = Modifier.fillMaxSize(),
@@ -513,7 +515,7 @@ private fun KronoBrowserShell(
                 val extState by extManager.state.collectAsStateWithLifecycle()
                 KronoFullPageScaffold(
                     title = "Extensions Firefox (.xpi)",
-                    subtitle = "Support natif GeckoView WebExtensions",
+                    subtitle = "WebExtensions natives GeckoView (UI, VPN, Bloqueurs…)",
                     onBack = { currentPage = KronoPageRoute.BROWSER },
                 ) {
                     ExtensionsSheetContent(
@@ -529,25 +531,37 @@ private fun KronoBrowserShell(
             KronoPageRoute.AI -> {
                 val aiManager = remember { aiManagerProvider() }
                 val aiState by aiManager.state.collectAsStateWithLifecycle()
+                val openTabsContext = browserState.tabs
+                    .filter { !it.isStartPage && it.url.isNotBlank() }
+                    .map { t ->
+                        AiOpenTabContext(
+                            title = t.title.ifBlank { t.displayHost },
+                            url = t.url,
+                            isActive = t.id == focusedTab?.id,
+                        )
+                    }
                 KronoFullPageScaffold(
-                    title = "Krono IA",
-                    subtitle = "Assistant optionnel • Chargé à la demande",
+                    title = "Assistant IA",
+                    subtitle = "Gemini, OpenAI, Claude ou serveur Google Colab / Ollama",
                     onBack = { currentPage = KronoPageRoute.BROWSER },
                 ) {
                     AiAssistantSheetContent(
                         uiState = aiState,
                         activeTabTitle = focusedTab?.takeIf { !it.isStartPage }?.title,
                         activeTabUrl = focusedTab?.takeIf { !it.isStartPage }?.url,
+                        openTabsCount = openTabsContext.size,
                         onSendPrompt = { prompt ->
                             aiManager.sendPrompt(
                                 userPrompt = prompt,
                                 activeTabTitle = focusedTab?.takeIf { !it.isStartPage }?.title,
                                 activeTabUrl = focusedTab?.takeIf { !it.isStartPage }?.url,
+                                openTabs = openTabsContext,
                             )
                         },
-                        onSaveConfig = { provider, key, model, endpoint ->
-                            aiManager.updateConfig(provider, key, model, endpoint)
+                        onSaveConfig = { provider, key, model, endpoint, shareTabs ->
+                            aiManager.updateConfig(provider, key, model, endpoint, shareTabs)
                         },
+                        onTestConnection = { aiManager.testConnection() },
                         onClearChat = { aiManager.clearConversation() },
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -589,6 +603,7 @@ private fun KronoBrowserShell(
                             activeDownload = activeDownload,
                             bookmarks = bookmarks,
                             recentHistory = recentHistory,
+                            startBackground = settings.startBackground,
                             onSearchOrNavigate = { query ->
                                 engineManager.loadInputInFocusedTab(query)
                             },
@@ -852,6 +867,17 @@ private fun KronoBrowserShell(
                 },
             )
         }
+    }
+
+    // First-Launch Welcome Setup (Theme, Background & Profile)
+    if (!settings.onboardingCompleted) {
+        KronoOnboardingDialog(
+            settings = settings,
+            onUpdateSettings = { transform -> settingsRepository.update(transform) },
+            onFinish = {
+                settingsRepository.update { it.copy(onboardingCompleted = true) }
+            },
+        )
     }
 }
 

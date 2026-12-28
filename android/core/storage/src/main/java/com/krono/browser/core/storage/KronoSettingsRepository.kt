@@ -26,9 +26,25 @@ enum class ThemePreference(val label: String) {
     LIGHT("Clair"),
 }
 
+enum class StartBackgroundStyle(
+    val label: String,
+    val primaryHex: Long,
+    val secondaryHex: Long,
+) {
+    COBALT_AURORA("Aurore Cobalt", 0xFF4F46E5L, 0xFF06B6D4L),
+    PURE_MINIMAL("Minimal Pur", 0xFF1E293BL, 0xFF0F172AL),
+    CYAN_NEBULA("Nébuleuse Cyan", 0xFF0891B2L, 0xFF2563EBL),
+    EMERALD_NIGHT("Émeraude Nuit", 0xFF059669L, 0xFF0284C7L),
+    VIOLET_DUSK("Crépuscule Indigo", 0xFF7C3AEDL, 0xFF4F46E5L),
+    WARM_GRAPHITE("Graphite Doux", 0xFF334155L, 0xFF1E293BL),
+}
+
 data class KronoSettings(
     val searchEngine: SearchEngine = SearchEngine.GOOGLE,
     val themePreference: ThemePreference = ThemePreference.DARK,
+    val startBackground: StartBackgroundStyle = StartBackgroundStyle.COBALT_AURORA,
+    val developerMode: Boolean = false,
+    val onboardingCompleted: Boolean = false,
     val desktopModeByDefault: Boolean = false,
     val trackingProtectionStrict: Boolean = true,
     val wakeLockByDefault: Boolean = false,
@@ -56,9 +72,16 @@ class KronoSettingsRepository(appContext: Context) {
             ThemePreference.valueOf(prefs.getString(KEY_THEME, ThemePreference.DARK.name) ?: "")
         }.getOrDefault(ThemePreference.DARK)
 
+        val bg = runCatching {
+            StartBackgroundStyle.valueOf(prefs.getString(KEY_START_BG, StartBackgroundStyle.COBALT_AURORA.name) ?: "")
+        }.getOrDefault(StartBackgroundStyle.COBALT_AURORA)
+
         return KronoSettings(
             searchEngine = engine,
             themePreference = theme,
+            startBackground = bg,
+            developerMode = prefs.getBoolean(KEY_DEV_MODE, false),
+            onboardingCompleted = prefs.getBoolean(KEY_ONBOARDING_DONE, false),
             desktopModeByDefault = prefs.getBoolean(KEY_DESKTOP_DEFAULT, false),
             trackingProtectionStrict = prefs.getBoolean(KEY_TRACKING_STRICT, true),
             wakeLockByDefault = prefs.getBoolean(KEY_WAKELOCK_DEFAULT, false),
@@ -70,6 +93,9 @@ class KronoSettingsRepository(appContext: Context) {
         prefs.edit()
             .putString(KEY_SEARCH_ENGINE, s.searchEngine.name)
             .putString(KEY_THEME, s.themePreference.name)
+            .putString(KEY_START_BG, s.startBackground.name)
+            .putBoolean(KEY_DEV_MODE, s.developerMode)
+            .putBoolean(KEY_ONBOARDING_DONE, s.onboardingCompleted)
             .putBoolean(KEY_DESKTOP_DEFAULT, s.desktopModeByDefault)
             .putBoolean(KEY_TRACKING_STRICT, s.trackingProtectionStrict)
             .putBoolean(KEY_WAKELOCK_DEFAULT, s.wakeLockByDefault)
@@ -81,6 +107,9 @@ class KronoSettingsRepository(appContext: Context) {
         private const val PREFS_NAME = "krono_browser_settings"
         private const val KEY_SEARCH_ENGINE = "search_engine"
         private const val KEY_THEME = "theme_pref"
+        private const val KEY_START_BG = "start_bg_style"
+        private const val KEY_DEV_MODE = "developer_mode"
+        private const val KEY_ONBOARDING_DONE = "onboarding_completed"
         private const val KEY_DESKTOP_DEFAULT = "desktop_default"
         private const val KEY_TRACKING_STRICT = "tracking_strict"
         private const val KEY_WAKELOCK_DEFAULT = "wakelock_default"

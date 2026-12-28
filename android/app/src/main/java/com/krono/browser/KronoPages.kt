@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -28,15 +30,18 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +50,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
@@ -64,6 +71,7 @@ import com.krono.browser.core.engine.ContextMenuRequest
 import com.krono.browser.core.storage.HistoryEntry
 import com.krono.browser.core.storage.KronoSettings
 import com.krono.browser.core.storage.SearchEngine
+import com.krono.browser.core.storage.StartBackgroundStyle
 import com.krono.browser.core.storage.ThemePreference
 
 /**
@@ -136,14 +144,18 @@ fun AdvancedSettingsPage(
     onInstallUpdate: (String) -> Unit = {},
     onUpdateSettings: ((KronoSettings) -> KronoSettings) -> Unit,
     onRequestBatteryExemption: () -> Unit,
+    onClearSiteData: (String) -> Boolean = { false },
     onClearBrowsingData: () -> Unit,
     onBack: () -> Unit,
 ) {
-    var clearedBanner by remember { mutableStateOf(false) }
+    var clearedBanner by remember { mutableStateOf<String?>(null) }
+    var siteHostInput by remember { mutableStateOf("") }
+    var confirmClearAll by remember { mutableStateOf(false) }
+    var confirmClearHost by remember { mutableStateOf<String?>(null) }
 
     KronoFullPageScaffold(
-        title = "Paramètres avancés",
-        subtitle = "Moteur de recherche, confidentialité & tâches longues",
+        title = "Paramètres",
+        subtitle = "Apparence, confidentialité par site & moteur",
         onBack = onBack,
     ) {
         Column(
@@ -154,45 +166,39 @@ fun AdvancedSettingsPage(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             // 1. Search Engine Selector (Google default)
-            KronoSectionHeader(title = "Moteur de recherche par défaut")
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            KronoSectionHeader(title = "Moteur de recherche")
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 SearchEngine.entries.forEach { engine ->
                     val selected = settings.searchEngine == engine
-                    Row(
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(KronoRadii.Control))
+                            .clip(RoundedCornerShape(KronoRadii.Pill))
                             .background(if (selected) KronoColors.ChronoAmberDim else KronoColors.Surface)
                             .border(
                                 1.dp,
                                 if (selected) KronoColors.ChronoAmber else KronoColors.Hairline,
-                                RoundedCornerShape(KronoRadii.Control),
+                                RoundedCornerShape(KronoRadii.Pill),
                             )
                             .clickable { onUpdateSettings { it.copy(searchEngine = engine) } }
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                            .padding(horizontal = 14.dp, vertical = 9.dp),
                     ) {
                         Text(
                             text = engine.displayName,
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             color = if (selected) KronoColors.ChronoAmber else KronoColors.InkPrimary,
                         )
-                        if (selected) {
-                            Text(
-                                text = "ACTIF",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = KronoColors.ChronoAmber,
-                            )
-                        }
                     }
                 }
             }
 
-            // 2. Theme Preference
-            KronoSectionHeader(title = "Apparence")
+            // 2. Theme & Configurable Start Page Background
+            KronoSectionHeader(title = "Apparence & Fond d'accueil")
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -223,55 +229,169 @@ fun AdvancedSettingsPage(
                 }
             }
 
-            // 3. Browsing & RAM Policy Switches
-            KronoSectionHeader(title = "Navigation & Mémoire")
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                StartBackgroundStyle.entries.forEach { style ->
+                    val selected = settings.startBackground == style
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.clickable { onUpdateSettings { it.copy(startBackground = style) } },
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(50.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(Color(style.primaryHex), Color(style.secondaryHex)),
+                                    ),
+                                )
+                                .border(
+                                    if (selected) 2.5.dp else 1.dp,
+                                    if (selected) KronoColors.InkPrimary else KronoColors.Hairline,
+                                    RoundedCornerShape(14.dp),
+                                ),
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = style.label.substringBefore(" "),
+                            fontSize = 11.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            color = if (selected) KronoColors.ChronoAmber else KronoColors.InkSecondary,
+                        )
+                    }
+                }
+            }
+
+            // 3. Browsing, Profile & RAM Policy Switches
+            KronoSectionHeader(title = "Navigation & Expérience")
+            SettingToggleRow(
+                title = "Mode Développeur / Avancé",
+                subtitle = "Active les options avancées (extensions, tâches longues, outils pro)",
+                checked = settings.developerMode,
+                onCheckedChange = { v -> onUpdateSettings { it.copy(developerMode = v) } },
+            )
             SettingToggleRow(
                 title = "Mode PC (Desktop) par défaut",
-                subtitle = "Charge les sites en version ordinateur (idéal pour Colab & GitHub)",
+                subtitle = "Charge les sites en version ordinateur",
                 checked = settings.desktopModeByDefault,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(desktopModeByDefault = v) } },
             )
             SettingToggleRow(
                 title = "Protection anti-pistage stricte",
-                subtitle = "Bloque les traqueurs et scripts publicitaires dans GeckoView",
+                subtitle = "Bloque les traqueurs et scripts publicitaires",
                 checked = settings.trackingProtectionStrict,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(trackingProtectionStrict = v) } },
             )
             SettingToggleRow(
                 title = "Geler les onglets au redémarrage",
-                subtitle = "Ouvre les anciens onglets à 0 Mo RAM jusqu'au clic",
+                subtitle = "0 Mo RAM sur les anciens onglets jusqu'au clic",
                 checked = settings.autoFreezeRestoredTabs,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(autoFreezeRestoredTabs = v) } },
             )
             SettingToggleRow(
                 title = "CPU Lock par défaut en Tâche Longue",
-                subtitle = "Garde le processeur réveillé écran éteint pour les sessions épinglées",
+                subtitle = "Garde le processeur réveillé écran éteint",
                 checked = settings.wakeLockByDefault,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(wakeLockByDefault = v) } },
             )
 
-            // 4. Battery & Privacy Actions
-            KronoSectionHeader(title = "Système & Confidentialité")
+            // 4. Privacy & Per-Site Data Management
+            KronoSectionHeader(title = "Confidentialité & Données des sites")
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(KronoRadii.Card))
+                    .background(KronoColors.Surface)
+                    .border(1.dp, KronoColors.Hairline, RoundedCornerShape(KronoRadii.Card))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = "Effacer les données d'un site précis (cookies, cache, stockage)",
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = KronoColors.InkPrimary,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(42.dp)
+                            .clip(RoundedCornerShape(KronoRadii.Control))
+                            .background(KronoColors.SurfaceElevated)
+                            .border(1.dp, KronoColors.Hairline, RoundedCornerShape(KronoRadii.Control))
+                            .padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Language,
+                            contentDescription = null,
+                            tint = KronoColors.InkMuted,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        BasicTextField(
+                            value = siteHostInput,
+                            onValueChange = { siteHostInput = it },
+                            singleLine = true,
+                            textStyle = TextStyle(color = KronoColors.InkPrimary, fontSize = 13.sp),
+                            cursorBrush = SolidColor(KronoColors.ChronoAmber),
+                            modifier = Modifier.fillMaxWidth(),
+                            decorationBox = { inner ->
+                                if (siteHostInput.isEmpty()) Text("ex: youtube.com", fontSize = 12.5.sp, color = KronoColors.InkMuted)
+                                inner()
+                            },
+                        )
+                    }
+                    KronoActionChip(
+                        label = "Effacer",
+                        icon = Icons.Filled.DeleteOutline,
+                        active = siteHostInput.isNotBlank(),
+                        activeAccent = KronoColors.AlertTerracotta,
+                        activeBg = KronoColors.AlertTerracottaDim,
+                        onClick = {
+                            if (siteHostInput.isNotBlank()) confirmClearHost = siteHostInput.trim()
+                        },
+                    )
+                }
+
+                if (clearedBanner != null) {
+                    Text(
+                        text = clearedBanner ?: "",
+                        fontSize = 12.sp,
+                        color = KronoColors.SignalEmerald,
+                    )
+                }
+
+                HorizontalDivider(color = KronoColors.Hairline)
+
+                KronoActionChip(
+                    label = "Effacer les données de tous les sites",
+                    icon = Icons.Filled.DeleteOutline,
+                    active = true,
+                    activeAccent = KronoColors.AlertTerracotta,
+                    activeBg = KronoColors.AlertTerracottaDim,
+                    onClick = { confirmClearAll = true },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
             KronoActionChip(
-                label = if (isBatteryExempt) "Optimisation batterie : Exemptée (OK)" else "Exclure Krono de l'optimisation batterie (Doze)",
+                label = if (isBatteryExempt) "Batterie (Doze) : Exemptée ✓" else "Exclure Krono de l'optimisation batterie",
                 icon = Icons.Filled.Shield,
                 active = isBatteryExempt,
                 activeAccent = KronoColors.SignalEmerald,
                 activeBg = KronoColors.SignalEmeraldDim,
                 onClick = onRequestBatteryExemption,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            KronoActionChip(
-                label = if (clearedBanner) "Données effacées ✓" else "Effacer l'historique, le cache et les cookies",
-                icon = Icons.Filled.DeleteOutline,
-                active = true,
-                activeAccent = KronoColors.AlertTerracotta,
-                activeBg = KronoColors.AlertTerracottaDim,
-                onClick = {
-                    onClearBrowsingData()
-                    clearedBanner = true
-                },
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -375,6 +495,171 @@ fun AdvancedSettingsPage(
             }
         }
     }
+
+    if (confirmClearAll) {
+        AlertDialog(
+            onDismissRequest = { confirmClearAll = false },
+            containerColor = KronoColors.Surface,
+            titleContentColor = KronoColors.InkPrimary,
+            textContentColor = KronoColors.InkSecondary,
+            title = { Text("Tout effacer ?", fontWeight = FontWeight.Bold) },
+            text = { Text("L'historique, les cookies, le cache et le stockage local de tous les sites seront supprimés.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onClearBrowsingData()
+                        clearedBanner = "Données de tous les sites effacées ✓"
+                        confirmClearAll = false
+                    },
+                ) {
+                    Text("Tout effacer", color = KronoColors.AlertTerracotta, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClearAll = false }) {
+                    Text("Annuler", color = KronoColors.InkSecondary)
+                }
+            },
+        )
+    }
+
+    val hostToClear = confirmClearHost
+    if (hostToClear != null) {
+        AlertDialog(
+            onDismissRequest = { confirmClearHost = null },
+            containerColor = KronoColors.Surface,
+            titleContentColor = KronoColors.InkPrimary,
+            textContentColor = KronoColors.InkSecondary,
+            title = { Text("Effacer $hostToClear ?", fontWeight = FontWeight.Bold) },
+            text = { Text("Les cookies, le cache et les données locales enregistrées par $hostToClear seront supprimés.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val ok = onClearSiteData(hostToClear)
+                        clearedBanner = if (ok) "Données de $hostToClear effacées ✓" else "Domaine invalide"
+                        siteHostInput = ""
+                        confirmClearHost = null
+                    },
+                ) {
+                    Text("Effacer", color = KronoColors.AlertTerracotta, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClearHost = null }) {
+                    Text("Annuler", color = KronoColors.InkSecondary)
+                }
+            },
+        )
+    }
+}
+
+@Composable
+fun KronoOnboardingDialog(
+    settings: KronoSettings,
+    onUpdateSettings: ((KronoSettings) -> KronoSettings) -> Unit,
+    onFinish: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onFinish,
+        containerColor = KronoColors.Surface,
+        titleContentColor = KronoColors.InkPrimary,
+        textContentColor = KronoColors.InkSecondary,
+        icon = {
+            Image(
+                painter = painterResource(id = R.mipmap.ic_launcher),
+                contentDescription = "Krono",
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(14.dp)),
+            )
+        },
+        title = {
+            Text(
+                text = "Bienvenue dans Krono",
+                fontWeight = FontWeight.Bold,
+                fontSize = 19.sp,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Personnalise ton navigateur en 5 secondes (modifiable à tout moment dans Paramètres).",
+                    fontSize = 13.sp,
+                )
+
+                Text("Thème", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = KronoColors.InkPrimary)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ThemePreference.entries.forEach { pref ->
+                        val active = settings.themePreference == pref
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(KronoRadii.Pill))
+                                .background(if (active) KronoColors.ChronoAmberDim else KronoColors.SurfaceElevated)
+                                .border(1.dp, if (active) KronoColors.ChronoAmber else KronoColors.Hairline, RoundedCornerShape(KronoRadii.Pill))
+                                .clickable { onUpdateSettings { it.copy(themePreference = pref) } }
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = pref.label,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (active) KronoColors.ChronoAmber else KronoColors.InkSecondary,
+                            )
+                        }
+                    }
+                }
+
+                Text("Fond d'accueil", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = KronoColors.InkPrimary)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    StartBackgroundStyle.entries.forEach { style ->
+                        val active = settings.startBackground == style
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(Brush.linearGradient(listOf(Color(style.primaryHex), Color(style.secondaryHex))))
+                                .border(if (active) 2.5.dp else 1.dp, if (active) Color.White else KronoColors.Hairline, CircleShape)
+                                .clickable { onUpdateSettings { it.copy(startBackground = style) } },
+                        )
+                    }
+                }
+
+                Text("Profil d'utilisation", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = KronoColors.InkPrimary)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(false to "Essentiel", true to "Développeur").forEach { (isDev, label) ->
+                        val active = settings.developerMode == isDev
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(KronoRadii.Pill))
+                                .background(if (active) KronoColors.ChronoAmberDim else KronoColors.SurfaceElevated)
+                                .border(1.dp, if (active) KronoColors.ChronoAmber else KronoColors.Hairline, RoundedCornerShape(KronoRadii.Pill))
+                                .clickable { onUpdateSettings { it.copy(developerMode = isDev) } }
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (active) KronoColors.ChronoAmber else KronoColors.InkSecondary,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onFinish) {
+                Text("Commencer", color = KronoColors.ChronoAmber, fontWeight = FontWeight.Bold)
+            }
+        },
+    )
 }
 
 @Composable

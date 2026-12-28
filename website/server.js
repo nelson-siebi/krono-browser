@@ -26,18 +26,34 @@ const MIME_TYPES = {
 
 let cachedRelease = null;
 let cachedAtMs = 0;
-const CACHE_TTL_MS = 5 * 60 * 1000;
+let cachedReleasesList = null;
+let cachedReleasesAtMs = 0;
+const CACHE_TTL_MS = 3 * 60 * 1000;
 
 async function fetchGitHubJson(apiPath) {
   const res = await fetch(`https://api.github.com${apiPath}`, {
     headers: {
       Accept: "application/vnd.github+json",
-      "User-Agent": "Krono-Browser-Website/1.0",
+      "User-Agent": "Krono-Browser-Website/2.0",
     },
-    signal: AbortSignal.timeout(6000),
+    signal: AbortSignal.timeout(7000),
   });
   if (!res.ok) return null;
   return res.json();
+}
+
+function fmtSize(bytes, def = "—") {
+  return bytes ? `${(bytes / (1024 * 1024)).toFixed(1)} Mo` : def;
+}
+
+function parseReleaseAssets(assets = []) {
+  const findAsset = (matcher) => assets.find((a) => matcher((a.name || "").toLowerCase()));
+  const arm64 = findAsset((n) => n.endsWith(".apk") && n.includes("arm64"));
+  const armv7 = findAsset((n) => n.endsWith(".apk") && (n.includes("armeabi") || n.includes("armv7")));
+  const anyApk = findAsset((n) => n.endsWith(".apk"));
+  const win = findAsset((n) => n.endsWith(".exe") || n.endsWith(".msi"));
+  const lin = findAsset((n) => n.endsWith(".appimage") || n.endsWith(".deb"));
+  return { arm64, armv7, anyApk, win, lin };
 }
 
 async function getLiveReleaseInfo() {
@@ -51,18 +67,18 @@ async function getLiveReleaseInfo() {
   const releasesUrl = `${repoUrl}/releases`;
 
   const fallback = {
-    source: "github-actions",
-    version: "v0.1.0-alpha",
-    tagName: "main",
+    source: "github-release",
+    version: "v0.7.0",
+    tagName: "v0.7.0",
     publishedAt: new Date().toISOString(),
     commitSha: null,
-    commitMessage: null,
+    commitMessage: "Krono Browser par Nelsius Studio",
     ciRunUrl: actionsUrl,
     releasePageUrl: releasesUrl,
     repoUrl,
     downloads: {
-      androidArm64: { label: "Android ARM64 (Recommandé)", size: "~100 Mo", url: actionsUrl, direct: false },
-      androidArmv7: { label: "Android 32-bit (ARMv7)", size: "~96 Mo", url: actionsUrl, direct: false },
+      androidArm64: { label: "Android ARM64 (Recommandé)", size: "~100 Mo", url: releasesUrl, direct: false },
+      androidArmv7: { label: "Android 32-bit (ARMv7)", size: "~96 Mo", url: releasesUrl, direct: false },
       windows: { label: "Windows (.exe / .msi)", size: "Tauri v2", url: `${repoUrl}/actions/workflows/desktop-release.yml`, direct: false },
       linux: { label: "Linux (.AppImage / .deb)", size: "Tauri v2", url: `${repoUrl}/actions/workflows/desktop-release.yml`, direct: false },
     },
@@ -81,16 +97,9 @@ async function getLiveReleaseInfo() {
     const commitDate = mainCommit?.commit?.author?.date || latestRun?.updated_at || fallback.publishedAt;
 
     if (latestRelease && latestRelease.tag_name) {
-      const assets = Array.isArray(latestRelease.assets) ? latestRelease.assets : [];
-      const findAsset = (matcher) => assets.find((a) => matcher((a.name || "").toLowerCase()));
-
-      const arm64 = findAsset((n) => n.endsWith(".apk") && n.includes("arm64"));
-      const armv7 = findAsset((n) => n.endsWith(".apk") && (n.includes("armeabi") || n.includes("armv7")));
-      const anyApk = findAsset((n) => n.endsWith(".apk"));
-      const win = findAsset((n) => n.endsWith(".exe") || n.endsWith(".msi"));
-      const lin = findAsset((n) => n.endsWith(".appimage") || n.endsWith(".deb"));
-
-      const fmtSize = (bytes, def) => (bytes ? `${(bytes / (1024 * 1024)).toFixed(1)} Mo` : def);
+      const { arm64, armv7, anyApk, win, lin } = parseReleaseAssets(
+        Array.isArray(latestRelease.assets) ? latestRelease.assets : [],
+      );
 
       cachedRelease = {
         source: "github-release",
@@ -99,6 +108,7 @@ async function getLiveReleaseInfo() {
         publishedAt: latestRelease.published_at || commitDate,
         commitSha: shaShort,
         commitMessage: latestRelease.name || commitMsg,
+        releaseNotes: latestRelease.body || "",
         ciRunUrl: latestRun?.html_url || actionsUrl,
         releasePageUrl: latestRelease.html_url || releasesUrl,
         repoUrl,
@@ -106,13 +116,13 @@ async function getLiveReleaseInfo() {
           androidArm64: {
             label: "Android ARM64 (Recommandé)",
             size: fmtSize((arm64 || anyApk)?.size, "~100 Mo"),
-            url: (arm64 || anyApk)?.browser_download_url || latestRun?.html_url || actionsUrl,
+            url: (arm64 || anyApk)?.browser_download_url || latestRelease.html_url || releasesUrl,
             direct: Boolean(arm64 || anyApk),
           },
           androidArmv7: {
             label: "Android 32-bit (ARMv7)",
             size: fmtSize(armv7?.size, "~96 Mo"),
-            url: armv7?.browser_download_url || latestRun?.html_url || actionsUrl,
+            url: armv7?.browser_download_url || latestRelease.html_url || releasesUrl,
             direct: Boolean(armv7),
           },
           windows: {
@@ -130,21 +140,7 @@ async function getLiveReleaseInfo() {
         },
       };
     } else {
-      const targetRunUrl = latestRun?.html_url || actionsUrl;
-      cachedRelease = {
-        ...fallback,
-        version: shaShort ? `v0.1.0 (${shaShort})` : fallback.version,
-        publishedAt: commitDate,
-        commitSha: shaShort,
-        commitMessage: commitMsg,
-        ciRunUrl: targetRunUrl,
-        downloads: {
-          androidArm64: { ...fallback.downloads.androidArm64, url: targetRunUrl },
-          androidArmv7: { ...fallback.downloads.androidArmv7, url: targetRunUrl },
-          windows: fallback.downloads.windows,
-          linux: fallback.downloads.linux,
-        },
-      };
+      cachedRelease = { ...fallback, commitSha: shaShort, commitMessage: commitMsg, publishedAt: commitDate };
     }
 
     cachedAtMs = now;
@@ -152,6 +148,42 @@ async function getLiveReleaseInfo() {
   } catch {
     return cachedRelease || fallback;
   }
+}
+
+async function getAllReleases() {
+  const now = Date.now();
+  if (cachedReleasesList && now - cachedReleasesAtMs < CACHE_TTL_MS) {
+    return cachedReleasesList;
+  }
+
+  try {
+    const raw = await fetchGitHubJson(`/repos/${GITHUB_REPO}/releases?per_page=25`);
+    if (Array.isArray(raw)) {
+      cachedReleasesList = raw.map((rel, idx) => {
+        const { arm64, armv7, anyApk } = parseReleaseAssets(Array.isArray(rel.assets) ? rel.assets : []);
+        const primaryApk = arm64 || anyApk;
+        return {
+          tag: rel.tag_name,
+          name: rel.name || `Krono Browser ${rel.tag_name}`,
+          publishedAt: rel.published_at || rel.created_at,
+          isLatest: idx === 0,
+          prerelease: Boolean(rel.prerelease),
+          notes: (rel.body || "").trim(),
+          htmlUrl: rel.html_url,
+          arm64Url: primaryApk?.browser_download_url || null,
+          arm64Size: fmtSize(primaryApk?.size, "—"),
+          armv7Url: armv7?.browser_download_url || null,
+          armv7Size: fmtSize(armv7?.size, "—"),
+          downloadCount: (rel.assets || []).reduce((sum, a) => sum + (a.download_count || 0), 0),
+        };
+      });
+      cachedReleasesAtMs = now;
+      return cachedReleasesList;
+    }
+  } catch {
+    // Fallback below
+  }
+  return cachedReleasesList || [];
 }
 
 function getBaseUrl(req) {
@@ -171,6 +203,16 @@ const server = http.createServer(async (req, res) => {
       "Cache-Control": "public, max-age=60",
     });
     res.end(JSON.stringify(info));
+    return;
+  }
+
+  if (pathname === "/api/releases") {
+    const releases = await getAllReleases();
+    res.writeHead(200, {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "public, max-age=60",
+    });
+    res.end(JSON.stringify({ repo: GITHUB_REPO, count: releases.length, releases }));
     return;
   }
 
@@ -204,35 +246,35 @@ const server = http.createServer(async (req, res) => {
   if (pathname === "/sitemap.xml") {
     const base = getBaseUrl(req);
     const today = new Date().toISOString().split("T")[0];
+    const routes = [
+      { loc: "/", freq: "weekly", prio: "1.0" },
+      { loc: "/telecharger", freq: "weekly", prio: "0.95" },
+      { loc: "/versions", freq: "daily", prio: "0.9" },
+      { loc: "/docs", freq: "weekly", prio: "0.9" },
+      { loc: "/studio", freq: "monthly", prio: "0.8" },
+      { loc: "/confidentialite", freq: "monthly", prio: "0.6" },
+    ];
     res.writeHead(200, { "Content-Type": "application/xml; charset=utf-8" });
-    res.end(`<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>${base}/</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
-  </url>
-  <url>
-    <loc>${base}/telecharger</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>${base}/studio</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-</urlset>`);
+    res.end(
+      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+        routes
+          .map(
+            (r) =>
+              `  <url>\n    <loc>${base}${r.loc}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${r.freq}</changefreq>\n    <priority>${r.prio}</priority>\n  </url>`,
+          )
+          .join("\n") +
+        `\n</urlset>`,
+    );
     return;
   }
 
   const pageRoutes = {
     "/": "/index.html",
     "/telecharger": "/telecharger.html",
+    "/versions": "/versions.html",
+    "/docs": "/docs.html",
     "/studio": "/studio.html",
+    "/confidentialite": "/confidentialite.html",
   };
   const mappedPath = pageRoutes[pathname] || pathname;
   const safePath = path.normalize(mappedPath).replace(/^(\.\.[/\\])+/, "");
@@ -247,7 +289,7 @@ const server = http.createServer(async (req, res) => {
 
   const ext = path.extname(fullPath).toLowerCase();
   const mime = MIME_TYPES[ext] || "application/octet-stream";
-  const cacheControl = ext === ".html" ? "no-cache" : "public, max-age=86400";
+  const cacheControl = ext === ".html" || ext === ".css" || ext === ".js" ? "no-cache" : "public, max-age=3600";
   res.writeHead(200, {
     "Content-Type": mime,
     "Cache-Control": cacheControl,

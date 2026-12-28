@@ -77,12 +77,13 @@ import com.krono.browser.core.runtime.RuntimeMetrics
 import com.krono.browser.core.storage.HistoryEntry
 import com.krono.browser.core.storage.SearchEngine
 import com.krono.browser.core.storage.SpeedDialBookmark
+import com.krono.browser.core.storage.StartBackgroundStyle
 
 /**
  * Chrome/Brave-class Minimalist Start Page:
  * - Clean top bar with official Krono logo + a single Chrome-style 3-dot menu for dedicated pages
  * - Prominent elevated Search Bar near the top (Google default)
- * - Optional slim live status pill only when a Long-Task or Download is active
+ * - Configurable studio background gradient (from Settings & First-Launch Onboarding)
  * - Clean 4-column Speed Dial with real website favicons, leaving open space below for future feed
  */
 @Composable
@@ -93,6 +94,7 @@ fun KronoStartPage(
     activeDownload: DownloadTaskItem?,
     bookmarks: List<SpeedDialBookmark>,
     recentHistory: List<HistoryEntry>,
+    startBackground: StartBackgroundStyle = StartBackgroundStyle.COBALT_AURORA,
     onSearchOrNavigate: (String) -> Unit,
     onAddBookmark: (label: String, url: String) -> Unit,
     onOpenWorkspace: (url: String, desktopMode: Boolean) -> Unit,
@@ -110,7 +112,8 @@ fun KronoStartPage(
     modifier: Modifier = Modifier,
 ) {
     val pinnedTab = browserState.pinnedTabs.firstOrNull()
-    val ambientAccent = KronoColors.ChronoAmber.copy(alpha = 0.12f)
+    val ambientPrimary = Color(startBackground.primaryHex).copy(alpha = 0.24f)
+    val ambientSecondary = Color(startBackground.secondaryHex).copy(alpha = 0.14f)
     val canvasColor = KronoColors.Canvas
     val focusManager = LocalFocusManager.current
     var searchQuery by remember { mutableStateOf("") }
@@ -123,9 +126,9 @@ fun KronoStartPage(
             .background(canvasColor)
             .background(
                 Brush.radialGradient(
-                    colors = listOf(ambientAccent, Color.Transparent),
-                    center = Offset(500f, -140f),
-                    radius = 850f,
+                    colors = listOf(ambientPrimary, ambientSecondary, Color.Transparent),
+                    center = Offset(500f, -120f),
+                    radius = 960f,
                 ),
             ),
     ) {

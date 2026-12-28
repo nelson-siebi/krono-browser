@@ -3,19 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Krono Browser — Navigateur Android & PC par Nelsius Studio</title>
-  <meta name="description" content="Krono Browser, développé par Nelsius Studio : le navigateur Android & PC ultra-rapide conçu pour les tâches longues, le téléchargement IDM 8 segments, IzyDownloader HD et les outils développeur." />
+  <title>Krono Browser — Navigateur Android &amp; PC par Nelsius Studio</title>
+  <meta name="description" content="Krono Browser, développé par Nelsius Studio : navigateur Android & PC ultra-rapide pour les tâches longues, téléchargeur IDM 8 segments, IzyDownloader HD, IA universelle (Colab) et DevTools PC." />
   <meta name="author" content="Nelsius Studio" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Krono Browser — Par Nelsius Studio" />
-  <meta property="og:description" content="Navigateur Android & PC nouvelle génération : tâches longues en arrière-plan, gel RAM 0 Mo, IzyDownloader HD, téléchargeur IDM 8 segments et DevTools PC." />
+  <meta property="og:description" content="Tâches longues en arrière-plan, gel RAM 0 Mo, IzyDownloader HD, téléchargeur IDM 8 segments, IA Colab et DevTools PC." />
   <meta property="og:image" content="/assets/editorial-hero.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <link rel="icon" type="image/png" href="/assets/favicon.png" />
+  <link rel="icon" type="image/png" href="/assets/favicon.png?v=2" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/styles.css?v=2" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -24,11 +24,7 @@
     "operatingSystem": "Android, Windows, Linux",
     "applicationCategory": "BrowserApplication",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
-    "creator": {
-      "@type": "Organization",
-      "name": "Nelsius Studio",
-      "url": "https://nelsiuspay.com"
-    }
+    "creator": { "@type": "Organization", "name": "Nelsius Studio", "url": "https://nelsiuspay.com" }
   }
   </script>
 </head>
@@ -36,44 +32,57 @@
   <header class="nav">
     <div class="container nav-inner">
       <a href="/" class="brand">
-        <img src="/assets/krono-logo.png" alt="Logo Krono Browser" />
+        <img src="/assets/krono-logo.png?v=2" alt="Logo Krono Browser" width="32" height="32" />
         <span>Krono</span>
         <span class="brand-sub">par Nelsius Studio</span>
       </a>
       <nav class="nav-links" aria-label="Navigation principale">
-        <a href="#experience" class="active">Expérience</a>
-        <a href="#desktop">Version PC</a>
+        <a href="/" class="active">Accueil</a>
         <a href="/telecharger">Télécharger</a>
+        <a href="/versions">Versions</a>
+        <a href="/docs">Documentation</a>
         <a href="/studio">Nelsius Studio</a>
       </nav>
       <div class="nav-cta">
-        <span class="version-tag" data-release-version>v0.6.0</span>
-        <a href="/download/android-arm64" class="btn btn-amber btn-sm">Télécharger APK</a>
+        <span class="version-tag" data-release-version>v0.7.0</span>
+        <a href="/download/android-arm64" class="btn btn-brand btn-sm">Télécharger</a>
+        <button id="menuToggle" class="menu-toggle" aria-label="Ouvrir le menu" aria-expanded="false">☰</button>
       </div>
     </div>
+    <nav id="mobileDrawer" class="mobile-drawer" aria-label="Menu mobile">
+      <a href="/" class="active">Accueil</a>
+      <a href="/telecharger">Télécharger (Android &amp; PC)</a>
+      <a href="/versions">Historique des versions</a>
+      <a href="/docs">Documentation</a>
+      <a href="/studio">Nelsius Studio</a>
+      <a href="/confidentialite">Confidentialité</a>
+      <a href="/download/android-arm64" class="btn btn-brand drawer-cta">Télécharger APK Android (<span data-release-version>v0.7.0</span>)</a>
+    </nav>
   </header>
 
   <main>
-    <!-- Editorial Hero -->
     <section class="hero">
       <div class="container">
         <div class="hero-kicker">
           <span>Développé par <strong>Nelsius Studio</strong></span>
           <span>•</span>
           <span>Android &amp; PC</span>
+          <span>•</span>
+          <a href="/versions" style="text-decoration:underline;color:var(--ink);">Voir l'historique des versions</a>
         </div>
         <h1 class="hero-title">
           Le navigateur pensé pour les sessions <em>qui ne doivent jamais s'arrêter.</em>
         </h1>
         <p class="hero-lead">
-          Rapide au quotidien comme un grand navigateur, mais capable de garder vos tâches longues actives en arrière-plan, d'accélérer vos téléchargements sur 8 flux et de capturer vos vidéos sociales en HD.
+          Rapide et épuré au quotidien, mais capable de garder vos tâches longues actives en arrière-plan, d'accélérer vos téléchargements sur 8 flux et de connecter n'importe quelle IA (y compris Google Colab).
         </p>
         <div class="hero-actions">
-          <a href="/download/android-arm64" class="btn btn-amber">Télécharger pour Android (<span data-release-version>v0.6.0</span>)</a>
-          <a href="/telecharger" class="btn btn-ghost">Toutes les versions (Android &amp; PC)</a>
+          <a href="/download/android-arm64" class="btn btn-brand">Télécharger pour Android (<span data-release-version>v0.7.0</span>)</a>
+          <a href="/telecharger" class="btn btn-ghost">Toutes les versions</a>
+          <a href="/docs" class="btn btn-ghost">Documentation</a>
         </div>
         <div class="hero-meta">
-          APK direct signé (<span data-arm64-size>~100 Mo</span>) • Mises à jour automatiques dans l'application • Open Source
+          APK direct signé (<span data-arm64-size>~100 Mo</span>) • Mises à jour automatiques dans l'app • Open Source
         </div>
         <figure class="hero-figure">
           <img src="/assets/editorial-hero.jpg" alt="Krono Browser sur smartphone Android et ordinateur portable" loading="eager" />
@@ -81,7 +90,6 @@
       </div>
     </section>
 
-    <!-- Interactive Editorial Story (Replaces AI card grids) -->
     <section id="experience" class="section">
       <div class="container">
         <div class="eyebrow">Conception produit</div>
@@ -103,7 +111,7 @@
             </button>
             <button class="chapter-tab" role="tab">
               <span class="chapter-num">04</span>
-              <span class="chapter-name">Simplicité &amp; Extensions</span>
+              <span class="chapter-name">IA Colab &amp; Extensions .xpi</span>
             </button>
           </div>
           <div id="chapterStage" class="chapter-stage"></div>
@@ -111,7 +119,6 @@
       </div>
     </section>
 
-    <!-- Desktop PC & Developer Mode Band -->
     <section id="desktop" class="section">
       <div class="container split-band">
         <div>
@@ -126,7 +133,10 @@
             <li><span>Mode Développeur (F12)</span><span>Console JS, Network (export cURL), Elements</span></li>
             <li><span>Simulateur écran mobile</span><span>390×844, Tablette &amp; rotation instantanée</span></li>
           </ul>
-          <a href="/telecharger" class="btn btn-primary">Voir les téléchargements PC</a>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;">
+            <a href="/telecharger" class="btn btn-primary">Téléchargements PC</a>
+            <a href="/versions" class="btn btn-ghost">Historique des versions</a>
+          </div>
         </div>
         <div class="photo-frame">
           <img src="/assets/desktop-studio.jpg" alt="Krono Browser Desktop avec DevTools Console, Network et simulateur mobile" loading="lazy" />
@@ -134,7 +144,6 @@
       </div>
     </section>
 
-    <!-- Nelsius Studio Editorial Manifesto -->
     <section class="section">
       <div class="container manifesto">
         <p class="manifesto-quote">
@@ -155,14 +164,16 @@
     <div class="container footer-inner">
       <div>© 2026 <strong>Krono Browser</strong> — Développé par <strong>Nelsius Studio</strong>.</div>
       <div class="footer-links">
-        <a href="/telecharger">Téléchargements</a>
+        <a href="/telecharger">Télécharger</a>
+        <a href="/versions">Versions</a>
+        <a href="/docs">Documentation</a>
         <a href="/studio">Nelsius Studio</a>
-        <a href="https://nelsiuspay.com" target="_blank" rel="noopener">NelsiusPay</a>
+        <a href="/confidentialite">Confidentialité</a>
         <a href="https://github.com/nelson-siebi/krono-browser" target="_blank" rel="noopener">GitHub</a>
       </div>
     </div>
   </footer>
 
-  <script src="/app.js"></script>
+  <script src="/app.js?v=2"></script>
 </body>
 </html>

@@ -43,12 +43,16 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VideoFile
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -92,13 +96,15 @@ fun DownloadsSheetContent(
     onStartDownload: (url: String, segments: Int) -> Unit,
     onPause: (String) -> Unit,
     onResume: (String) -> Unit,
-    onRemove: (String) -> Unit,
+    onRemove: (id: String, deleteFile: Boolean) -> Unit,
     onOpenFile: (DownloadTaskItem) -> Unit = {},
     onShareFile: (DownloadTaskItem) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var urlInput by remember { mutableStateOf("") }
     var segments by remember { mutableStateOf(8) }
+    var pendingDelete by remember { mutableStateOf<DownloadTaskItem?>(null) }
+    var deleteFromDevice by remember { mutableStateOf(true) }
 
     Column(
         modifier = modifier
@@ -216,13 +222,88 @@ fun DownloadsSheetContent(
                         item = item,
                         onPause = { onPause(item.id) },
                         onResume = { onResume(item.id) },
-                        onRemove = { onRemove(item.id) },
+                        onRemove = {
+                            deleteFromDevice = true
+                            pendingDelete = item
+                        },
                         onOpenFile = { onOpenFile(item) },
                         onShareFile = { onShareFile(item) },
                     )
                 }
             }
         }
+    }
+
+    val targetToDelete = pendingDelete
+    if (targetToDelete != null) {
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            containerColor = KronoColors.Surface,
+            titleContentColor = KronoColors.InkPrimary,
+            textContentColor = KronoColors.InkSecondary,
+            icon = {
+                Icon(
+                    imageVector = Icons.Filled.DeleteOutline,
+                    contentDescription = null,
+                    tint = KronoColors.AlertTerracotta,
+                    modifier = Modifier.size(26.dp),
+                )
+            },
+            title = {
+                Text(
+                    text = "Supprimer ce téléchargement ?",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = targetToDelete.fileName,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = KronoColors.InkPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { deleteFromDevice = !deleteFromDevice },
+                    ) {
+                        Checkbox(
+                            checked = deleteFromDevice,
+                            onCheckedChange = { deleteFromDevice = it },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = KronoColors.AlertTerracotta,
+                                uncheckedColor = KronoColors.InkMuted,
+                            ),
+                        )
+                        Text(
+                            text = "Supprimer aussi le fichier de l'appareil",
+                            fontSize = 13.sp,
+                            color = KronoColors.InkSecondary,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onRemove(targetToDelete.id, deleteFromDevice)
+                        pendingDelete = null
+                    },
+                ) {
+                    Text("Supprimer", color = KronoColors.AlertTerracotta, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) {
+                    Text("Annuler", color = KronoColors.InkSecondary)
+                }
+            },
+        )
     }
 }
 

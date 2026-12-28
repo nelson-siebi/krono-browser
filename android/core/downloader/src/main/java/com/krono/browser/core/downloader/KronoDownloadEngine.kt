@@ -154,8 +154,12 @@ class KronoDownloadEngine(
         launchTask(taskId)
     }
 
-    fun remove(taskId: String) {
+    fun remove(taskId: String, deleteFile: Boolean = false) {
         activeJobs.remove(taskId)?.cancel()
+        val target = _downloads.value.firstOrNull { it.id == taskId }
+        if (deleteFile && target != null) {
+            runCatching { File(target.outputPath).delete() }
+        }
         _downloads.update { list -> list.filterNot { it.id == taskId } }
         saveManifestAsync()
         notifyForegroundState()

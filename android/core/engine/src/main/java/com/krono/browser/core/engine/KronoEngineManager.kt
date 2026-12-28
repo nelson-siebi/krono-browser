@@ -113,6 +113,20 @@ class KronoEngineManager(
         storage?.clearHistory()
     }
 
+    fun clearSiteData(rawHost: String): Boolean {
+        val cleanHost = rawHost.trim()
+            .removePrefix("https://")
+            .removePrefix("http://")
+            .substringBefore("/")
+            .substringBefore(":")
+            .lowercase()
+        if (cleanHost.isBlank()) return false
+        return runCatching {
+            geckoRuntime.storageController.clearDataFromHost(cleanHost, StorageController.ClearFlags.ALL)
+            true
+        }.getOrDefault(false)
+    }
+
     fun createTab(
         url: String? = null,
         select: Boolean = true,
