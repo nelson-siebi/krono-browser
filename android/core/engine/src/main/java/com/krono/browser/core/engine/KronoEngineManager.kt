@@ -515,6 +515,24 @@ class KronoEngineManager(
                     return GeckoResult.fromValue(AllowOrDeny.ALLOW)
                 }
 
+                override fun onNewSession(
+                    session: GeckoSession,
+                    uri: String,
+                ): GeckoResult<GeckoSession> {
+                    val newTabId = createTab(url = null, select = true)
+                    updateTab(newTabId) {
+                        it.copy(
+                            url = uri,
+                            title = uri.removePrefix("https://").removePrefix("http://").substringBefore("/"),
+                            isStartPage = false,
+                            isLoading = true,
+                            progress = 15,
+                        )
+                    }
+                    val newSession = ensureSessionOpen(newTabId, desktopMode)
+                    return GeckoResult.fromValue(newSession)
+                }
+
                 override fun onLocationChange(
                     session: GeckoSession,
                     url: String?,
@@ -549,6 +567,19 @@ class KronoEngineManager(
                     if (!title.isNullOrBlank()) {
                         updateTab(tabId) { it.copy(title = title) }
                     }
+                }
+
+                override fun onCrash(session: GeckoSession) {
+                    updateTab(tabId) { it.copy(isLoading = false, progress = 0) }
+                    runCatching {
+                        if (!session.isOpen) session.open(geckoRuntime)
+                        val url = _state.value.tabs.firstOrNull { it.id == tabId }?.url
+                        if (!url.isNullOrBlank()) session.loadUri(url)
+                    }
+                }
+
+                override fun onKill(session: GeckoSession) {
+                    updateTab(tabId) { it.copy(isLoading = false, progress = 0) }
                 }
 
                 override fun onContextMenu(

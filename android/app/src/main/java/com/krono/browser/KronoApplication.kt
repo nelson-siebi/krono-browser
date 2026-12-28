@@ -1,6 +1,9 @@
 package com.krono.browser
 
+import android.app.ActivityManager
 import android.app.Application
+import android.os.Build
+import android.os.Process
 import com.krono.browser.core.downloader.KronoDownloadEngine
 import com.krono.browser.core.engine.KronoEngineManager
 import com.krono.browser.core.extensions.KronoExtensionManager
@@ -9,17 +12,32 @@ import com.krono.browser.core.storage.KronoSettingsRepository
 import com.krono.browser.core.storage.KronoStorageRepository
 import com.krono.browser.feature.ai.KronoAiManager
 import com.krono.browser.feature.izydownloader.IzyDownloaderManager
+import java.io.File
 
+/**
+ * Multi-process safe Application class for GeckoView.
+ *
+ * CRITICAL: GeckoView spawns child processes (`:tab0`, `:gpu`, `:socket`, `:media`)
+ * and Android invokes Application.onCreate() in EVERY child process.
+ * Initializing GeckoRuntime inside a child process crashes/deadlocks all content
+ * processes so no web page can ever load.
+ *
+ * Therefore, we strictly guard initialization to the main process AND initialize
+ * engineManager lazily when MainActivity starts.
+ */
 class KronoApplication : Application() {
 
-    lateinit var storageRepository: KronoStorageRepository
-        private set
+    val storageRepository: KronoStorageRepository by lazy {
+        KronoStorageRepository(applicationContext)
+    }
 
-    lateinit var settingsRepository: KronoSettingsRepository
-        private set
+    val settingsRepository: KronoSettingsRepository by lazy {
+        KronoSettingsRepository(applicationContext)
+    }
 
-    lateinit var engineManager: KronoEngineManager
-        private set
+    val engineManager: KronoEngineManager by lazy {
+        KronoEngineManager(applicationContext, storageRepository, settingsRepository)
+    }
 
     val updateManager: KronoUpdateManager by lazy {
         KronoUpdateManager(applicationContext)
@@ -92,8 +110,25 @@ class KronoApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        storageRepository = KronoStorageRepository(applicationContext)
-        settingsRepository = KronoSettingsRepository(applicationContext)
-        engineManager = KronoEngineManager(applicationContext, storageRepository, settingsRepository)
+        // Never run app or GeckoRuntime initialization in Gecko child processes (:tab, :gpu, :socket)
+        if (!isMainProcess()) return
+    }
+
+    private fun isMainProcess(): Boolean {
+        val currentProcess = resolveCurrentProcessName()
+        return currentProcess == null || currentProcess == packageName
+    }
+
+    private fun resolveCurrentProcessName(): String? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            return getProcessName()
+        }
+        runCatching {
+            val cmdline = File("/proc/self/cmdline").readText(Charsets.UTF_8).trim('\u0000', ' ', '\n')
+            if (cmdline.isNotBlank()) return cmdline
+        }
+        val pid = Process.myPid()
+        val am = getSystemService(ACTIVITY_SERVICE) as? ActivityManager
+        return am?.runningAppProcesses?.firstOrNull { it.pid == pid }?.processName
     }
 }
