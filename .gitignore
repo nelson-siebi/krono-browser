@@ -1,0 +1,19 @@
+# Gradle & Android
+.gradle/
+**/build/
+**/local.properties
+*.iml
+.idea/
+*.keystore
+*.jks
+captures/
+
+# Rust
+target/
+
+# Node
+node_modules/
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 0 — Test Tâche Longue JS</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1120;
+      --card: #111827;
+      --border: #1f2937;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #34d399;
+      --warn: #f59e0b;
+      --err: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 14px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    h1 { font-size: 1.15rem; margin: 0 0 6px; }
+    .sub { color: var(--muted); font-size: 0.85rem; margin: 0 0 14px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .value { font-size: 1.35rem; font-weight: 700; font-family: ui-monospace, monospace; margin-top: 4px; }
+    .ok { color: var(--ok); }
+    .warn { color: var(--warn); }
+    .err { color: var(--err); }
+    .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    button {
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.active {
+      background: #065f46;
+      border-color: #34d399;
+      color: #d1fae5;
+    }
+    #log {
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      height: 220px;
+      overflow-y: auto;
+      font-family: ui-monospace, monospace;
+      font-size: 0.76rem;
+      line-height: 1.45;
+      color: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+  <h1>Phase 0 — Preuve de Maintien JS &amp; Réseau</h1>
+  <p class="sub">
+    Session <code id="sessionId">...</code> • Active <b>Tâche Longue</b> dans la barre du haut, puis bascule sur WhatsApp ou éteins l'écran pendant 5–15 min.
+  </p>
+
+  <div class="grid">
+    <div class="card">
+      <div class="label">Ticks JS (1s)</div>
+      <div class="value ok" id="ticks">0</div>
+    </div>
+    <div class="card">
+      <div class="label">Heartbeats Serveur (3s)</div>
+      <div class="value" id="beats">0</div>
+    </div>
+    <div class="card">
+      <div class="label">Écart Max Serveur</div>
+      <div class="value" id="maxGap">0.0 s</div>
+    </div>
+    <div class="card">
+      <div class="label">Dérive Timer Max</div>
+      <div class="value" id="maxDrift">0 ms</div>
+    </div>
+    <div class="card">
+      <div class="label">Suspensions (&gt;6.5s)</div>
+      <div class="value" id="suspensions">0</div>
+    </div>
+    <div class="card">
+      <div class="label">Visibilité Page</div>
+      <div class="value" id="visState">visible</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="toggleWork">Charge CPU Colab simulée: OFF</button>
+    <button id="resetBtn">Réinitialiser</button>
+  </div>
+
+  <div id="log"></div>
+
+  <script>
+    const sessionId = "gv-" + Math.random().toString(36).slice(2, 8);
+    document.getElementById("sessionId").textContent = sessionId;
+
+    let jsTicks = 0;
+    let seq = 0;
+    let lastTickTime = Date.now();
+    let maxDriftMs = 0;
+    let cpuWorkEnabled = false;
+    let computeUnits = 0;
+
+    const elTicks = document.getElementById("ticks");
+    const elBeats = document.getElementById("beats");
+    const elMaxGap = document.getElementById("maxGap");
+    const elMaxDrift = document.getElementById("maxDrift");
+    const elSusp = document.getElementById("suspensions");
+    const elVis = document.getElementById("visState");
+    const elLog = document.getElementById("log");
+
+    function addLog(msg) {
+      const now = new Date().toTimeString().slice(0, 8);
+      const line = document.createElement("div");
+      line.textContent = `[${now}] ${msg}`;
+      elLog.prepend(line);
+      while (elLog.children.length > 80) {
+        elLog.removeChild(elLog.lastChild);
+      }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      elVis.textContent = document.visibilityState;
+      addLog(`visibilityState -> ${document.visibilityState}`);
+    });
+
+    document.getElementById("toggleWork").addEventListener("click", (e) => {
+      cpuWorkEnabled = !cpuWorkEnabled;
+      e.target.classList.toggle("active", cpuWorkEnabled);
+      e.target.textContent = `Charge CPU Colab simulée: ${cpuWorkEnabled ? "ON" : "OFF"}`;
+      addLog(`Charge CPU simulée: ${cpuWorkEnabled ? "ON" : "OFF"}`);
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      jsTicks = 0;
+      seq = 0;
+      maxDriftMs = 0;
+      computeUnits = 0;
+      lastTickTime = Date.now();
+      elTicks.textContent = "0";
+      elBeats.textContent = "0";
+      elMaxGap.textContent = "0.0 s";
+      elMaxDrift.textContent = "0 ms";
+      elSusp.textContent = "0";
+      elLog.innerHTML = "";
+      addLog("Compteurs réinitialisés.");
+    });
+
+    // 1-second JS ticker + timer throttling detector
+    setInterval(() => {
+      const now = Date.now();
+      const delta = now - lastTickTime;
+      const drift = Math.max(0, delta - 1000);
+      lastTickTime = now;
+      if (drift > maxDriftMs) maxDriftMs = drift;
+
+      jsTicks += 1;
+
+      if (cpuWorkEnabled) {
+        // Light deterministic math work simulating an active client loop
+        let acc = 0;
+        for (let i = 0; i < 40000; i++) acc += Math.sqrt(i);
+        if (acc > 0) computeUnits += 1;
+      }
+
+      elTicks.textContent = String(jsTicks);
+      elMaxDrift.textContent = `${maxDriftMs} ms`;
+      elMaxDrift.className = "value " + (maxDriftMs > 3000 ? "err" : maxDriftMs > 1200 ? "warn" : "ok");
+    }, 1000);
+
+    // 3-second server heartbeat
+    async function sendHeartbeat() {
+      seq += 1;
+      try {
+        const res = await fetch("/api/heartbeat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sessionId,
+            seq,
+            clientTime: Date.now(),
+            jsTicks,
+            maxDriftMs,
+            visibilityState: document.visibilityState,
+            computeUnits,
+          }),
+        });
+        const data = await res.json();
+        elBeats.textContent = String(data.totalHeartbeats ?? seq);
+        const maxGapSec = ((data.maxGapMs || 0) / 1000).toFixed(1);
+        elMaxGap.textContent = `${maxGapSec} s`;
+        elMaxGap.className = "value " + (data.maxGapMs > 6500 ? "err" : "ok");
+        elSusp.textContent = String(data.suspensions ?? 0);
+        elSusp.className = "value " + ((data.suspensions || 0) > 0 ? "err" : "ok");
+
+        if (data.gapMs > 6500) {
+          addLog(`ALERTE: écart serveur ${(data.gapMs / 1000).toFixed(1)}s (throttling/suspension)`);
+        } else if (seq % 5 === 0 || seq === 1) {
+          addLog(`Heartbeat #${seq} OK (Δt=${((data.gapMs || 0) / 1000).toFixed(1)}s, vis=${document.visibilityState})`);
+        }
+      } catch (err) {
+        addLog(`ERREUR réseau heartbeat #${seq}: ${err.message}`);
+      }
+    }
+
+    addLog("Page de test démarrée. Envoi du premier heartbeat...");
+    sendHeartbeat();
+    setInterval(sendHeartbeat, 3000);
+  </script>
+</body>
+</html>
