@@ -18,6 +18,21 @@ enum class SplitPane {
     SECONDARY,
 }
 
+enum class ContextMediaType {
+    NONE,
+    IMAGE,
+    VIDEO,
+    AUDIO,
+}
+
+data class ContextMenuRequest(
+    val tabId: String,
+    val linkUri: String?,
+    val mediaUri: String?,
+    val mediaType: ContextMediaType,
+    val title: String?,
+)
+
 data class KronoTab(
     val id: String = UUID.randomUUID().toString(),
     val url: String = "",
@@ -63,7 +78,7 @@ data class KronoBrowserState(
     val secondaryTab: KronoTab?
         get() = secondaryTabId?.let { secId -> tabs.firstOrNull { it.id == secId } }
 
-    /** The tab currently targeted by the bottom omnibar, back, reload, Desktop Mode, and Pin controls. */
+    /** The tab currently targeted by the omnibar, back, reload, Desktop Mode, and Pin controls. */
     val focusedTab: KronoTab?
         get() = if (isSplitScreen && activePane == SplitPane.SECONDARY) {
             secondaryTab ?: selectedTab

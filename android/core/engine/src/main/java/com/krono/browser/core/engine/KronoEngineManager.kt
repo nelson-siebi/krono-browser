@@ -1,26 +1,36 @@
 package com.krono.browser.core.engine
 
 import android.content.Context
-import android.net.Uri
+import android.graphics.Bitmap
+import com.krono.browser.core.storage.KronoSettingsRepository
 import com.krono.browser.core.storage.KronoStorageRepository
 import com.krono.browser.core.storage.PersistedTabRecord
+import com.krono.browser.core.storage.SearchEngine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoRuntimeSettings
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.GeckoView
+import org.mozilla.geckoview.StorageController
+import org.mozilla.geckoview.WebRequestError
 
 /**
- * Process-scoped multi-tab GeckoView engine with real RAM management, disk persistence,
- * and internal Split-Screen.
+ * Process-scoped multi-tab GeckoView engine with:
+ * - Google default search (configurable via [KronoSettingsRepository])
+ * - Immediate loading feedback & reliable first-load session activation
+ * - Long-press Context Menu (`onContextMenu`) for downloading media / copying / opening links
+ * - Real webpage thumbnail capture (`GeckoView.capturePixels()`) for visual tab cards
+ * - Real RAM freezing, disk persistence, and internal dual-pane Split-Screen
  */
 class KronoEngineManager(
     appContext: Context,
     private val storage: KronoStorageRepository? = null,
+    private val settingsRepo: KronoSettingsRepository? = null,
 ) {
 
     val geckoRuntime: GeckoRuntime
@@ -30,6 +40,12 @@ class KronoEngineManager(
 
     private val _state = MutableStateFlow(KronoBrowserState())
     val state: StateFlow<KronoBrowserState> = _state.asStateFlow()
+
+    private val _contextMenu = MutableStateFlow<ContextMenuRequest?>(null)
+    val contextMenu: StateFlow<ContextMenuRequest?> = _contextMenu.asStateFlow()
+
+    private val _thumbnails = MutableStateFlow<Map<String, Bitmap>>(emptyMap())
+    val thumbnails: StateFlow<Map<String, Bitmap>> = _thumbnails.asStateFlow()
 
     init {
         val runtimeSettings = GeckoRuntimeSettings.Builder()
@@ -42,14 +58,14 @@ class KronoEngineManager(
         if (restoredRecords.isNotEmpty()) {
             val selectedId = savedSelectedId?.takeIf { sid -> restoredRecords.any { it.id == sid } }
                 ?: restoredRecords.first().id
+            val autoFreeze = settingsRepo?.settings?.value?.autoFreezeRestoredTabs ?: true
             val restoredTabs = restoredRecords.map { rec ->
                 KronoTab(
                     id = rec.id,
                     url = rec.url,
                     title = rec.title,
                     isDesktopMode = rec.isDesktopMode,
-                    // Restored non-start-page tabs start FROZEN (0 MB RAM) until tapped!
-                    lifecycleState = if (rec.isStartPage) TabLifecycleState.ACTIVE else TabLifecycleState.FROZEN,
+                    lifecycleState = if (rec.isStartPage || !autoFreeze) TabLifecycleState.ACTIVE else TabLifecycleState.FROZEN,
                     isStartPage = rec.isStartPage,
                 )
             }
@@ -59,24 +75,58 @@ class KronoEngineManager(
                 wakeFrozenTab(active)
             }
         } else {
-            // Start with a zero-RAM Start Page tab
             createTab(url = null, select = true)
         }
+    }
+
+    fun dismissContextMenu() {
+        _contextMenu.value = null
+    }
+
+    fun captureThumbnail(tabId: String, geckoView: GeckoView) {
+        if (geckoView.width <= 0 || geckoView.height <= 0 || geckoView.session == null) return
+        runCatching {
+            geckoView.capturePixels().accept(
+                { bitmap ->
+                    if (bitmap != null && bitmap.width > 0 && bitmap.height > 0) {
+                        val targetW = 320
+                        val targetH = ((bitmap.height.toFloat() / bitmap.width.toFloat()) * targetW)
+                            .toInt()
+                            .coerceIn(120, 480)
+                        val scaled = Bitmap.createScaledBitmap(bitmap, targetW, targetH, true)
+                        if (scaled !== bitmap) bitmap.recycle()
+                        _thumbnails.update { it + (tabId to scaled) }
+                    }
+                },
+                { /* Ignore capture errors while surface is detaching */ },
+            )
+        }
+    }
+
+    fun clearBrowsingData() {
+        runCatching {
+            geckoRuntime.storageController.clearData(StorageController.ClearFlags.ALL)
+        }
+        storage?.clearHistory()
     }
 
     fun createTab(
         url: String? = null,
         select: Boolean = true,
         pinLongTask: Boolean = false,
-        desktopMode: Boolean = false,
+        desktopMode: Boolean = settingsRepo?.settings?.value?.desktopModeByDefault ?: false,
     ): String {
+        val searchEngine = currentSearchEngine()
+        val resolvedUrl = if (url.isNullOrBlank()) "" else normalizeInputToUrl(url, searchEngine)
         val tab = KronoTab(
-            url = url ?: "",
-            title = if (url.isNullOrBlank()) "Krono" else url,
+            url = resolvedUrl,
+            title = if (resolvedUrl.isBlank()) "Krono" else resolvedUrl,
             isDesktopMode = desktopMode,
+            isLoading = resolvedUrl.isNotBlank(),
+            progress = if (resolvedUrl.isNotBlank()) 15 else 0,
             lifecycleState = if (pinLongTask) TabLifecycleState.PINNED_LONG_TASK else TabLifecycleState.ACTIVE,
             pinnedSinceEpochMs = if (pinLongTask) System.currentTimeMillis() else null,
-            isStartPage = url.isNullOrBlank(),
+            isStartPage = resolvedUrl.isBlank(),
         )
 
         _state.update { current ->
@@ -89,9 +139,10 @@ class KronoEngineManager(
             }
         }
 
-        if (!url.isNullOrBlank()) {
+        if (resolvedUrl.isNotBlank()) {
             val session = ensureSessionOpen(tab.id, desktopMode)
-            session.loadUri(normalizeInputToUrl(url))
+            session.setActive(true)
+            session.loadUri(resolvedUrl)
         }
         syncSessionActiveStates()
         return tab.id
@@ -102,7 +153,6 @@ class KronoEngineManager(
         val target = current.tabs.firstOrNull { it.id == tabId } ?: return
 
         if (current.isSplitScreen) {
-            // Avoid attaching the same GeckoSession to both panes simultaneously
             if (tabId == current.selectedTabId) {
                 _state.update { it.copy(activePane = SplitPane.PRIMARY) }
             } else if (tabId == current.secondaryTabId) {
@@ -129,7 +179,6 @@ class KronoEngineManager(
             return
         }
 
-        // Pick another existing tab if available, otherwise create a fresh zero-RAM Start Page
         val existingOther = current.tabs.firstOrNull { it.id != current.selectedTabId }
         val secId = if (existingOther != null) {
             if (existingOther.isFrozen) wakeFrozenTab(existingOther)
@@ -185,6 +234,7 @@ class KronoEngineManager(
             session.close()
         }
         savedStates.remove(tabId)
+        _thumbnails.update { it - tabId }
 
         _state.update { current ->
             val remaining = current.tabs.filterNot { it.id == tabId }
@@ -232,18 +282,23 @@ class KronoEngineManager(
 
     fun loadInputInTab(tabId: String, rawInput: String) {
         val tab = _state.value.tabs.firstOrNull { it.id == tabId } ?: return
-        val normalizedUrl = normalizeInputToUrl(rawInput)
+        val normalizedUrl = normalizeInputToUrl(rawInput, currentSearchEngine())
         if (normalizedUrl.isEmpty()) return
 
+        // Set loading state IMMEDIATELY so the user sees an instant loader & progress bar
         updateTab(tab.id) {
             it.copy(
                 url = normalizedUrl,
+                title = normalizedUrl.removePrefix("https://").removePrefix("http://").substringBefore("/"),
                 isStartPage = false,
+                isLoading = true,
+                progress = 15,
                 lifecycleState = if (it.isFrozen) TabLifecycleState.ACTIVE else it.lifecycleState,
             )
         }
 
         val session = ensureSessionOpen(tab.id, tab.isDesktopMode)
+        session.setActive(true)
         session.loadUri(normalizedUrl)
         syncSessionActiveStates()
     }
@@ -251,11 +306,13 @@ class KronoEngineManager(
     fun reloadFocusedTab() {
         val focused = _state.value.focusedTab ?: return
         if (focused.isStartPage) return
+        updateTab(focused.id) { it.copy(isLoading = true, progress = 15) }
         sessions[focused.id]?.reload()
     }
 
     fun stopFocusedTab() {
         val focused = _state.value.focusedTab ?: return
+        updateTab(focused.id) { it.copy(isLoading = false, progress = 0) }
         sessions[focused.id]?.stop()
     }
 
@@ -277,6 +334,7 @@ class KronoEngineManager(
                 GeckoSessionSettings.USER_AGENT_MODE_MOBILE
             }
             if (!tab.isStartPage) {
+                updateTab(tabId) { it.copy(isLoading = true, progress = 15) }
                 session.reload()
             }
         }
@@ -380,6 +438,7 @@ class KronoEngineManager(
             }
             geckoView.setSession(session)
         }
+        session.setActive(true)
     }
 
     fun detachFromView(geckoView: GeckoView) {
@@ -389,8 +448,15 @@ class KronoEngineManager(
     }
 
     private fun wakeFrozenTab(tab: KronoTab) {
-        updateTab(tab.id) { it.copy(lifecycleState = TabLifecycleState.ACTIVE) }
+        updateTab(tab.id) {
+            it.copy(
+                lifecycleState = TabLifecycleState.ACTIVE,
+                isLoading = true,
+                progress = 15,
+            )
+        }
         val session = ensureSessionOpen(tab.id, tab.isDesktopMode)
+        session.setActive(true)
         val saved = savedStates[tab.id]
         if (saved != null) {
             session.restoreState(saved)
@@ -402,7 +468,9 @@ class KronoEngineManager(
     private fun ensureSessionOpen(tabId: String, desktopMode: Boolean): GeckoSession {
         sessions[tabId]?.let { return it }
 
+        val strictTracking = settingsRepo?.settings?.value?.trackingProtectionStrict ?: true
         val settings = GeckoSessionSettings.Builder()
+            .useTrackingProtection(strictTracking)
             .userAgentMode(
                 if (desktopMode) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP
                 else GeckoSessionSettings.USER_AGENT_MODE_MOBILE,
@@ -429,6 +497,15 @@ class KronoEngineManager(
                 override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) {
                     updateTab(tabId) { it.copy(canGoForward = canGoForward) }
                 }
+
+                override fun onLoadError(
+                    session: GeckoSession,
+                    uri: String?,
+                    error: WebRequestError,
+                ): GeckoResult<String>? {
+                    updateTab(tabId) { it.copy(isLoading = false, progress = 0) }
+                    return null
+                }
             }
 
             contentDelegate = object : GeckoSession.ContentDelegate {
@@ -437,17 +514,44 @@ class KronoEngineManager(
                         updateTab(tabId) { it.copy(title = title) }
                     }
                 }
+
+                override fun onContextMenu(
+                    session: GeckoSession,
+                    screenX: Int,
+                    screenY: Int,
+                    element: GeckoSession.ContentDelegate.ContextElement,
+                ) {
+                    val link = element.linkUri?.takeIf { it.isNotBlank() }
+                    val media = element.srcUri?.takeIf { it.isNotBlank() }
+                    if (link == null && media == null) return
+
+                    val mediaType = when (element.type) {
+                        GeckoSession.ContentDelegate.ContextElement.TYPE_IMAGE -> ContextMediaType.IMAGE
+                        GeckoSession.ContentDelegate.ContextElement.TYPE_VIDEO -> ContextMediaType.VIDEO
+                        GeckoSession.ContentDelegate.ContextElement.TYPE_AUDIO -> ContextMediaType.AUDIO
+                        else -> ContextMediaType.NONE
+                    }
+
+                    _contextMenu.value = ContextMenuRequest(
+                        tabId = tabId,
+                        linkUri = link,
+                        mediaUri = media,
+                        mediaType = mediaType,
+                        title = element.title?.takeIf { it.isNotBlank() }
+                            ?: element.altText?.takeIf { it.isNotBlank() },
+                    )
+                }
             }
 
             progressDelegate = object : GeckoSession.ProgressDelegate {
                 override fun onPageStart(session: GeckoSession, url: String) {
                     updateTab(tabId) {
-                        it.copy(isLoading = true, progress = 12, url = url, isStartPage = false)
+                        it.copy(isLoading = true, progress = 18, url = url, isStartPage = false)
                     }
                 }
 
                 override fun onProgressChange(session: GeckoSession, progress: Int) {
-                    updateTab(tabId) { it.copy(progress = progress) }
+                    updateTab(tabId) { it.copy(progress = progress.coerceIn(10, 100)) }
                 }
 
                 override fun onPageStop(session: GeckoSession, success: Boolean) {
@@ -504,6 +608,9 @@ class KronoEngineManager(
         )
     }
 
+    private fun currentSearchEngine(): SearchEngine =
+        settingsRepo?.settings?.value?.searchEngine ?: SearchEngine.GOOGLE
+
     private fun updateTab(tabId: String, transform: (KronoTab) -> KronoTab) {
         _state.update { current ->
             current.copy(
@@ -515,26 +622,36 @@ class KronoEngineManager(
     companion object {
         const val DEFAULT_TEST_SERVER_URL = "http://10.0.2.2:8765"
 
-        fun normalizeInputToUrl(rawInput: String): String {
+        fun normalizeInputToUrl(
+            rawInput: String,
+            searchEngine: SearchEngine = SearchEngine.GOOGLE,
+        ): String {
             val trimmed = rawInput.trim()
             if (trimmed.isEmpty()) return ""
-            if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+            if (trimmed.startsWith("http://", ignoreCase = true) ||
+                trimmed.startsWith("https://", ignoreCase = true)
+            ) {
                 return trimmed
             }
             val looksLikeHost = !trimmed.contains(" ") && (
-                trimmed.startsWith("localhost") ||
+                trimmed.startsWith("localhost", ignoreCase = true) ||
                     trimmed.contains(".") ||
                     trimmed.contains(":")
                 )
             return if (looksLikeHost) {
-                val scheme = if (trimmed.startsWith("localhost") || trimmed.startsWith("10.") || trimmed.startsWith("192.168.") || trimmed.startsWith("127.")) {
+                val scheme = if (
+                    trimmed.startsWith("localhost", ignoreCase = true) ||
+                    trimmed.startsWith("10.") ||
+                    trimmed.startsWith("192.168.") ||
+                    trimmed.startsWith("127.")
+                ) {
                     "http://"
                 } else {
                     "https://"
                 }
                 "$scheme$trimmed"
             } else {
-                "https://duckduckgo.com/?q=${Uri.encode(trimmed)}"
+                searchEngine.buildSearchUrl(trimmed)
             }
         }
     }

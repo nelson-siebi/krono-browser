@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "smiling-visitor-stpdm",
+    "production": "smiling-visitor-stpdm"
+  }
+}

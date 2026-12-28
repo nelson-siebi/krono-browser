@@ -1,5 +1,7 @@
 package com.krono.browser.feature.tabs
 
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -39,12 +42,15 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.krono.browser.core.designsystem.KronoActionChip
 import com.krono.browser.core.designsystem.KronoColors
+import com.krono.browser.core.designsystem.KronoFavicon
 import com.krono.browser.core.designsystem.KronoPillBadge
 import com.krono.browser.core.designsystem.KronoRadii
 import com.krono.browser.core.designsystem.KronoSheetHandle
@@ -62,6 +68,7 @@ private enum class TabFilter {
 @Composable
 fun TabManagerSheetContent(
     browserState: KronoBrowserState,
+    thumbnails: Map<String, Bitmap>,
     onSelectTab: (String) -> Unit,
     onCloseTab: (String) -> Unit,
     onTogglePinTab: (String) -> Unit,
@@ -90,7 +97,6 @@ fun TabManagerSheetContent(
     ) {
         KronoSheetHandle()
 
-        // Top Header + 1-Tap Freeze Action
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -125,7 +131,6 @@ fun TabManagerSheetContent(
 
         Spacer(Modifier.height(14.dp))
 
-        // 2-Column Visual Tab Card Grid
         if (displayedTabs.isEmpty()) {
             Box(
                 modifier = Modifier
@@ -148,7 +153,7 @@ fun TabManagerSheetContent(
                 columns = GridCells.Fixed(2),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 400.dp),
+                    .heightIn(max = 420.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(bottom = 12.dp),
@@ -156,6 +161,7 @@ fun TabManagerSheetContent(
                 items(displayedTabs, key = { it.id }) { tab ->
                     VisualTabCard(
                         tab = tab,
+                        thumbnail = thumbnails[tab.id],
                         isSelected = tab.id == browserState.selectedTabId,
                         onSelect = { onSelectTab(tab.id) },
                         onTogglePin = if (tab.isStartPage) null else {
@@ -172,7 +178,6 @@ fun TabManagerSheetContent(
 
         Spacer(Modifier.height(10.dp))
 
-        // Floating Segmented Filter Pill + Accent New-Tab FAB (One UI 8.5 pattern)
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -256,6 +261,7 @@ private fun FilterSegmentPill(
 @Composable
 private fun VisualTabCard(
     tab: KronoTab,
+    thumbnail: Bitmap?,
     isSelected: Boolean,
     onSelect: () -> Unit,
     onTogglePin: (() -> Unit)?,
@@ -263,14 +269,9 @@ private fun VisualTabCard(
     onClose: () -> Unit,
 ) {
     val borderColor = when {
-        tab.isPinned -> KronoColors.ChronoAmber.copy(alpha = 0.7f)
-        isSelected -> KronoColors.SignalEmerald.copy(alpha = 0.7f)
+        tab.isPinned -> KronoColors.ChronoAmber.copy(alpha = 0.75f)
+        isSelected -> KronoColors.SignalEmerald.copy(alpha = 0.75f)
         else -> KronoColors.Hairline
-    }
-    val tintTop = when (tab.lifecycleState) {
-        TabLifecycleState.PINNED_LONG_TASK -> KronoColors.ChronoAmber.copy(alpha = 0.12f)
-        TabLifecycleState.ACTIVE -> KronoColors.SignalEmerald.copy(alpha = 0.06f)
-        TabLifecycleState.FROZEN -> Color.Transparent
     }
     val favColor = remember(tab.displayHost) { monogramColor(tab.displayHost) }
     val favLetter = tab.displayHost.firstOrNull()?.uppercaseChar()?.toString() ?: "K"
@@ -278,33 +279,26 @@ private fun VisualTabCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .alpha(if (tab.isFrozen) 0.74f else 1f)
+            .alpha(if (tab.isFrozen) 0.76f else 1f)
             .clip(RoundedCornerShape(KronoRadii.Card))
             .background(KronoColors.Surface)
             .border(1.dp, borderColor, RoundedCornerShape(KronoRadii.Card))
             .clickable(onClick = onSelect),
     ) {
-        // Card Header: Favicon Monogram + Title + Close
+        // Header with real website Favicon + Title + Close
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(20.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(favColor),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = favLetter,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
-                )
-            }
+            KronoFavicon(
+                urlOrHost = tab.url.ifBlank { tab.displayHost },
+                fallbackBadge = favLetter,
+                fallbackColor = favColor,
+                size = 20.dp,
+                cornerRadius = 6.dp,
+            )
             Spacer(Modifier.width(7.dp))
             Text(
                 text = tab.title.ifBlank { tab.displayHost },
@@ -325,42 +319,52 @@ private fun VisualTabCard(
             }
         }
 
-        // Mini Visual Page Preview Area
-        Column(
+        // Real Captured Webpage Preview OR Clean Host Preview
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(104.dp)
-                .background(Brush.verticalGradient(listOf(tintTop, Color.Transparent)))
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
+                .height(118.dp)
+                .background(KronoColors.SurfaceElevated),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(
-                    text = tab.displayHost,
-                    fontSize = 10.5.sp,
-                    color = KronoColors.InkMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            if (thumbnail != null && !thumbnail.isRecycled) {
+                Image(
+                    bitmap = thumbnail.asImageBitmap(),
+                    contentDescription = tab.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
                 )
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(0.75f)
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(KronoColors.SurfacePressed),
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f)),
+                            ),
+                        ),
                 )
+            } else {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(0.52f)
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(KronoColors.SurfaceElevated),
-                )
+                        .fillMaxSize()
+                        .padding(10.dp),
+                    contentAlignment = Alignment.TopStart,
+                ) {
+                    Text(
+                        text = tab.displayHost,
+                        fontSize = 11.sp,
+                        color = KronoColors.InkMuted,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
 
-            // Bottom state badge + quick Pin/Freeze icons
+            // Bottom Overlay: Status Badge + Quick Pin/Freeze Buttons
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -389,7 +393,7 @@ private fun VisualTabCard(
                                 imageVector = Icons.Filled.AcUnit,
                                 contentDescription = "Geler",
                                 tint = KronoColors.FrozenIce,
-                                modifier = Modifier.size(14.dp),
+                                modifier = Modifier.size(15.dp),
                             )
                         }
                     }
@@ -398,8 +402,8 @@ private fun VisualTabCard(
                             Icon(
                                 imageVector = Icons.Filled.Bolt,
                                 contentDescription = "Tâche Longue",
-                                tint = if (tab.isPinned) KronoColors.ChronoAmber else KronoColors.InkMuted,
-                                modifier = Modifier.size(15.dp),
+                                tint = if (tab.isPinned) KronoColors.ChronoAmber else Color.White,
+                                modifier = Modifier.size(16.dp),
                             )
                         }
                     }
