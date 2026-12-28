@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.MotionEvent
@@ -44,17 +45,17 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -109,6 +110,7 @@ import com.krono.browser.core.engine.KronoBrowserState
 import com.krono.browser.core.engine.KronoEngineManager
 import com.krono.browser.core.engine.KronoTab
 import com.krono.browser.core.engine.SplitPane
+import com.krono.browser.core.engine.WebFileUploadRequest
 import com.krono.browser.core.extensions.KronoExtensionManager
 import com.krono.browser.core.runtime.BatteryOptimizationHelper
 import com.krono.browser.core.runtime.KronoForegroundService
@@ -156,6 +158,9 @@ class MainActivity : ComponentActivity() {
     private var isBatteryExempt by mutableStateOf(false)
     private var wakeLockDesired by mutableStateOf(false)
     private var pendingPinTabId: String? = null
+    private var pendingFileUploadCallback: ((List<Uri>) -> Unit)? = null
+    private var pendingRuntimePermCallback: ((Boolean) -> Unit)? = null
+    private var pendingAudioPermCallback: (() -> Unit)? = null
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -163,6 +168,54 @@ class MainActivity : ComponentActivity() {
         pendingPinTabId?.let { tabId ->
             pendingPinTabId = null
             togglePinAndSyncService(tabId)
+        }
+    }
+
+    private val singleFileUploadLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        val cb = pendingFileUploadCallback
+        pendingFileUploadCallback = null
+        if (uri != null) {
+            runCatching {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            cb?.invoke(listOf(uri))
+        } else {
+            cb?.invoke(emptyList())
+        }
+    }
+
+    private val multiFileUploadLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris ->
+        val cb = pendingFileUploadCallback
+        pendingFileUploadCallback = null
+        uris.forEach { uri ->
+            runCatching {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        }
+        cb?.invoke(uris)
+    }
+
+    private val runtimePermissionsLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { results ->
+        val cb = pendingRuntimePermCallback
+        pendingRuntimePermCallback = null
+        cb?.invoke(results.values.all { it })
+    }
+
+    private val audioPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        val cb = pendingAudioPermCallback
+        pendingAudioPermCallback = null
+        if (granted) {
+            cb?.invoke()
+        } else {
+            Toast.makeText(this, "Autorisez le micro pour parler à Krono IA", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -226,6 +279,9 @@ class MainActivity : ComponentActivity() {
                     updateManager = app.updateManager,
                     updateState = updateState,
                     onEnsureNotificationPermission = { ensureNotificationPermissionIfNeeded() },
+                    onLaunchFilePicker = { req -> launchFilePicker(req) },
+                    onRequestRuntimePermissions = { perms, cb -> requestRuntimePermissions(perms, cb) },
+                    onRequestAudioPermission = { onGranted -> requestAudioPermission(onGranted) },
                     extensionManagerProvider = { app.extensionManager },
                     downloadEngineProvider = { app.downloadEngine },
                     aiManagerProvider = { app.aiManager },
@@ -325,6 +381,7 @@ class MainActivity : ComponentActivity() {
             startActivity(BatteryOptimizationHelper.createBatterySettingsFallbackIntent())
         }
     }
+
     private fun ensureNotificationPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
@@ -334,6 +391,57 @@ class MainActivity : ComponentActivity() {
             if (!granted) {
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
+        }
+    }
+
+    private fun launchFilePicker(request: WebFileUploadRequest) {
+        pendingFileUploadCallback = { uris ->
+            if (uris.isEmpty()) request.onCancel() else request.onConfirmUris(uris)
+        }
+        val mimes = request.mimeTypes
+            .map { if (it.contains("/")) it else "*/*" }
+            .distinct()
+            .ifEmpty { listOf("*/*") }
+            .toTypedArray()
+        runCatching {
+            if (request.allowMultiple) {
+                multiFileUploadLauncher.launch(mimes)
+            } else {
+                singleFileUploadLauncher.launch(mimes)
+            }
+        }.onFailure {
+            pendingFileUploadCallback = null
+            request.onCancel()
+            Toast.makeText(this, "Impossible d'ouvrir le sélecteur de fichiers", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun requestRuntimePermissions(permissions: List<String>, onResult: (Boolean) -> Unit) {
+        if (permissions.isEmpty()) {
+            onResult(true)
+            return
+        }
+        val allGranted = permissions.all {
+            ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
+        }
+        if (allGranted) {
+            onResult(true)
+            return
+        }
+        pendingRuntimePermCallback = onResult
+        runtimePermissionsLauncher.launch(permissions.toTypedArray())
+    }
+
+    private fun requestAudioPermission(onGranted: () -> Unit) {
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.RECORD_AUDIO,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            onGranted()
+        } else {
+            pendingAudioPermCallback = onGranted
+            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 }
@@ -348,6 +456,9 @@ private fun KronoBrowserShell(
     updateManager: KronoUpdateManager,
     updateState: KronoUpdateState,
     onEnsureNotificationPermission: () -> Unit,
+    onLaunchFilePicker: (WebFileUploadRequest) -> Unit,
+    onRequestRuntimePermissions: (List<String>, (Boolean) -> Unit) -> Unit,
+    onRequestAudioPermission: (onGranted: () -> Unit) -> Unit,
     extensionManagerProvider: () -> KronoExtensionManager,
     downloadEngineProvider: () -> KronoDownloadEngine,
     aiManagerProvider: () -> KronoAiManager,
@@ -367,12 +478,43 @@ private fun KronoBrowserShell(
     val context = LocalContext.current
     val focusedTab = browserState.focusedTab
     val contextMenuReq by engineManager.contextMenu.collectAsStateWithLifecycle()
+    val fileUploadReq by engineManager.fileUploadRequest.collectAsStateWithLifecycle()
+    val webPermissionReq by engineManager.permissionRequest.collectAsStateWithLifecycle()
+    val androidPermReq by engineManager.androidPermissionRequest.collectAsStateWithLifecycle()
+    val webDialogReq by engineManager.dialogRequest.collectAsStateWithLifecycle()
+    val externalDownloadReq by engineManager.externalDownload.collectAsStateWithLifecycle()
     val thumbnails by engineManager.thumbnails.collectAsStateWithLifecycle()
 
     val dlEngine = remember { downloadEngineProvider() }
     val downloads by dlEngine.downloads.collectAsStateWithLifecycle()
     val activeDownload = downloads.firstOrNull {
         it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.PAUSED
+    }
+
+    LaunchedEffect(fileUploadReq?.id) {
+        val req = fileUploadReq ?: return@LaunchedEffect
+        onLaunchFilePicker(req)
+    }
+
+    LaunchedEffect(androidPermReq?.id) {
+        val req = androidPermReq ?: return@LaunchedEffect
+        onRequestRuntimePermissions(req.permissions, req.onResult)
+    }
+
+    LaunchedEffect(externalDownloadReq?.id) {
+        val req = externalDownloadReq ?: return@LaunchedEffect
+        onEnsureNotificationPermission()
+        dlEngine.enqueue(
+            rawUrl = req.url,
+            requestedSegments = 1,
+            customFileName = req.suggestedFileName,
+        )
+        engineManager.clearExternalDownload()
+        Toast.makeText(
+            context,
+            "Téléchargement lancé dans Téléchargements/Krono",
+            Toast.LENGTH_SHORT,
+        ).show()
     }
 
     var bookmarks by remember { mutableStateOf(storageRepository.loadBookmarks()) }
@@ -712,7 +854,7 @@ private fun KronoBrowserShell(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Download,
+                            imageVector = Icons.Rounded.Download,
                             contentDescription = null,
                             tint = Color(0xFF111111),
                             modifier = Modifier.size(16.dp),
@@ -726,6 +868,21 @@ private fun KronoBrowserShell(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                }
+
+                // 2.8 Real-Time Floating Voice + Action AI Orb (bottom-right above dock)
+                if (settings.voiceOrbEnabled && !isEditingUrl) {
+                    val voiceAiManager = remember { aiManagerProvider() }
+                    KronoVoiceAiOrbOverlay(
+                        engineManager = engineManager,
+                        aiManager = voiceAiManager,
+                        browserState = browserState,
+                        onRequestAudioPermission = onRequestAudioPermission,
+                        onOpenFullAiChat = { currentPage = KronoPageRoute.AI },
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(bottom = if (socialPlatform != null) 122.dp else 74.dp),
+                    )
                 }
 
                 // 3. Flagship v2 Floating Pill Bottom Toolbar (with explicit Go button + Loader)
@@ -899,6 +1056,16 @@ private fun KronoBrowserShell(
             )
         }
     }
+
+    // Native Website Permission Dialog (Mic, Camera, Location, Notifications, Storage)
+    webPermissionReq?.let { permReq ->
+        KronoWebPermissionDialog(request = permReq)
+    }
+
+    // Native JavaScript & HTML Prompt Dialogs (Alert, Confirm, TextInput, <select> ChoicePicker)
+    webDialogReq?.let { dlgReq ->
+        KronoWebDialogHost(request = dlgReq)
+    }
 }
 
 @Composable
@@ -971,10 +1138,10 @@ private fun SplitScreenViewport(
             ) {
                 IconButton(onClick = onSwapPanes, modifier = Modifier.size(28.dp)) {
                     Icon(
-                        imageVector = Icons.Filled.SwapVert,
+                        imageVector = Icons.Rounded.SwapVert,
                         contentDescription = "Inverser les volets",
                         tint = KronoColors.InkSecondary,
-                        modifier = Modifier.size(17.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
 
@@ -988,10 +1155,10 @@ private fun SplitScreenViewport(
 
                 IconButton(onClick = onExitSplit, modifier = Modifier.size(28.dp)) {
                     Icon(
-                        imageVector = Icons.Filled.Close,
+                        imageVector = Icons.Rounded.Close,
                         contentDescription = "Quitter l'écran partagé",
                         tint = KronoColors.InkSecondary,
-                        modifier = Modifier.size(17.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
@@ -1162,49 +1329,67 @@ private fun FloatingPillBottomToolbar(
         else -> KronoColors.HairlineStrong
     }
 
-    // On Start Page: clean minimal Chrome-style action dock (NO duplicate search bar!)
+    // On Start Page: clean minimal Chrome-style action dock with unified rounded glass icon style
     if (isStartPage && !isEditingUrl) {
         Row(
             modifier = modifier
                 .fillMaxWidth()
-                .height(54.dp)
+                .height(56.dp)
                 .shadow(14.dp, RoundedCornerShape(KronoRadii.Pill), clip = false)
                 .clip(RoundedCornerShape(KronoRadii.Pill))
                 .background(KronoColors.Glass)
                 .border(1.dp, KronoColors.HairlineStrong, RoundedCornerShape(KronoRadii.Pill))
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
-            IconButton(onClick = onOpenIzyDownloader, modifier = Modifier.size(42.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(KronoColors.ChronoAmber.copy(alpha = 0.14f))
+                    .border(1.dp, KronoColors.ChronoAmber.copy(alpha = 0.32f), CircleShape)
+                    .clickable(onClick = onOpenIzyDownloader),
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(
-                    imageVector = Icons.Filled.Movie,
+                    imageVector = Icons.Rounded.Movie,
                     contentDescription = "IzyDownloader",
                     tint = KronoColors.ChronoAmber,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-            IconButton(onClick = onOpenDownloads, modifier = Modifier.size(42.dp)) {
-                Icon(
-                    imageVector = Icons.Filled.Download,
-                    contentDescription = "Téléchargements",
-                    tint = KronoColors.InkPrimary,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(20.dp),
                 )
             }
             Box(
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
+                    .background(KronoColors.SurfaceElevated.copy(alpha = 0.7f))
+                    .border(1.dp, KronoColors.Hairline, CircleShape)
+                    .clickable(onClick = onOpenDownloads),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Download,
+                    contentDescription = "Téléchargements",
+                    tint = KronoColors.InkPrimary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(KronoColors.SurfaceElevated.copy(alpha = 0.7f))
+                    .border(1.dp, KronoColors.Hairline, CircleShape)
                     .clickable(onClick = onOpenTabs),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
                     modifier = Modifier
-                        .size(24.dp)
+                        .size(22.dp)
                         .clip(RoundedCornerShape(7.dp))
                         .border(
-                            1.8.dp,
+                            1.7.dp,
                             if (pinnedCount > 0) KronoColors.ChronoAmber else KronoColors.InkPrimary,
                             RoundedCornerShape(7.dp),
                         ),
@@ -1212,18 +1397,30 @@ private fun FloatingPillBottomToolbar(
                 ) {
                     Text(
                         text = totalTabCount.toString(),
-                        fontSize = 11.5.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = KronoColors.InkPrimary,
                     )
                 }
             }
-            IconButton(onClick = onOpenTools, modifier = Modifier.size(42.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(KronoColors.SurfaceElevated.copy(alpha = 0.7f))
+                    .border(
+                        1.dp,
+                        if (pinnedCount > 0) KronoColors.ChronoAmber.copy(alpha = 0.55f) else KronoColors.Hairline,
+                        CircleShape,
+                    )
+                    .clickable(onClick = onOpenTools),
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(
-                    imageVector = Icons.Filled.GridView,
+                    imageVector = Icons.Rounded.GridView,
                     contentDescription = "Menu Krono",
                     tint = if (pinnedCount > 0) KronoColors.ChronoAmber else KronoColors.InkPrimary,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }
@@ -1280,10 +1477,10 @@ private fun FloatingPillBottomToolbar(
                 )
                 IconButton(onClick = onCancelEditUrl, modifier = Modifier.size(32.dp)) {
                     Icon(
-                        imageVector = Icons.Filled.Close,
+                        imageVector = Icons.Rounded.Close,
                         contentDescription = "Annuler",
                         tint = KronoColors.InkSecondary,
-                        modifier = Modifier.size(17.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
                 Box(
@@ -1295,16 +1492,16 @@ private fun FloatingPillBottomToolbar(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                         contentDescription = "Aller",
-                        tint = Color(0xFF111111),
+                        tint = Color.White,
                         modifier = Modifier.size(18.dp),
                     )
                 }
             } else {
                 IconButton(onClick = onGoBack, modifier = Modifier.size(34.dp)) {
                     Icon(
-                        imageVector = if (selectedTab?.canGoBack == true) Icons.AutoMirrored.Filled.ArrowBack else Icons.Filled.Home,
+                        imageVector = if (selectedTab?.canGoBack == true) Icons.AutoMirrored.Rounded.ArrowBack else Icons.Rounded.Home,
                         contentDescription = "Retour",
                         tint = KronoColors.InkPrimary,
                         modifier = Modifier.size(19.dp),
@@ -1335,18 +1532,18 @@ private fun FloatingPillBottomToolbar(
 
                 IconButton(onClick = onTogglePinCurrent, modifier = Modifier.size(34.dp)) {
                     Icon(
-                        imageVector = Icons.Filled.Bolt,
+                        imageVector = Icons.Rounded.Bolt,
                         contentDescription = "Mode Tâche Longue",
                         tint = if (isPinned) KronoColors.ChronoAmber else KronoColors.InkSecondary,
-                        modifier = Modifier.size(19.dp),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
                 IconButton(onClick = onReloadOrStop, modifier = Modifier.size(34.dp)) {
                     Icon(
-                        imageVector = if (isLoading) Icons.Filled.Close else Icons.Filled.Refresh,
+                        imageVector = if (isLoading) Icons.Rounded.Close else Icons.Rounded.Refresh,
                         contentDescription = "Recharger",
                         tint = KronoColors.InkSecondary,
-                        modifier = Modifier.size(17.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
 
@@ -1362,7 +1559,7 @@ private fun FloatingPillBottomToolbar(
                             .size(22.dp)
                             .clip(RoundedCornerShape(7.dp))
                             .border(
-                                1.8.dp,
+                                1.7.dp,
                                 if (pinnedCount > 0) KronoColors.ChronoAmber else KronoColors.InkPrimary,
                                 RoundedCornerShape(7.dp),
                             ),
@@ -1395,7 +1592,7 @@ private fun FloatingPillBottomToolbar(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Filled.GridView,
+                    imageVector = Icons.Rounded.GridView,
                     contentDescription = "Menu Krono",
                     tint = when {
                         isSplitScreen -> KronoColors.FrozenIce
@@ -1481,7 +1678,7 @@ private fun GeckoViewHost(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Filled.Refresh,
+                    imageVector = Icons.Rounded.Refresh,
                     contentDescription = "Actualiser",
                     tint = if (pullProgress >= 1f) KronoColors.ChronoAmber else KronoColors.InkPrimary,
                     modifier = Modifier

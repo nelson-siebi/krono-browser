@@ -49,6 +49,7 @@ data class KronoSettings(
     val trackingProtectionStrict: Boolean = true,
     val wakeLockByDefault: Boolean = false,
     val autoFreezeRestoredTabs: Boolean = true,
+    val voiceOrbEnabled: Boolean = true,
 )
 
 class KronoSettingsRepository(appContext: Context) {
@@ -86,6 +87,7 @@ class KronoSettingsRepository(appContext: Context) {
             trackingProtectionStrict = prefs.getBoolean(KEY_TRACKING_STRICT, true),
             wakeLockByDefault = prefs.getBoolean(KEY_WAKELOCK_DEFAULT, false),
             autoFreezeRestoredTabs = prefs.getBoolean(KEY_AUTO_FREEZE, true),
+            voiceOrbEnabled = prefs.getBoolean(KEY_VOICE_ORB, true),
         )
     }
 
@@ -100,6 +102,7 @@ class KronoSettingsRepository(appContext: Context) {
             .putBoolean(KEY_TRACKING_STRICT, s.trackingProtectionStrict)
             .putBoolean(KEY_WAKELOCK_DEFAULT, s.wakeLockByDefault)
             .putBoolean(KEY_AUTO_FREEZE, s.autoFreezeRestoredTabs)
+            .putBoolean(KEY_VOICE_ORB, s.voiceOrbEnabled)
             .apply()
     }
 
@@ -114,5 +117,6 @@ class KronoSettingsRepository(appContext: Context) {
         private const val KEY_TRACKING_STRICT = "tracking_strict"
         private const val KEY_WAKELOCK_DEFAULT = "wakelock_default"
         private const val KEY_AUTO_FREEZE = "auto_freeze"
+        private const val KEY_VOICE_ORB = "voice_orb_enabled"
     }
 }

@@ -19,6 +19,7 @@ import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.GeckoView
 import org.mozilla.geckoview.StorageController
 import org.mozilla.geckoview.WebRequestError
+import org.mozilla.geckoview.WebResponse
 
 /**
  * Process-scoped multi-tab GeckoView engine with:
@@ -29,7 +30,7 @@ import org.mozilla.geckoview.WebRequestError
  * - Real RAM freezing, disk persistence, and internal dual-pane Split-Screen
  */
 class KronoEngineManager(
-    appContext: Context,
+    private val appContext: Context,
     private val storage: KronoStorageRepository? = null,
     private val settingsRepo: KronoSettingsRepository? = null,
 ) {
@@ -50,8 +51,29 @@ class KronoEngineManager(
     private val _contextMenu = MutableStateFlow<ContextMenuRequest?>(null)
     val contextMenu: StateFlow<ContextMenuRequest?> = _contextMenu.asStateFlow()
 
+    private val _fileUploadRequest = MutableStateFlow<WebFileUploadRequest?>(null)
+    val fileUploadRequest: StateFlow<WebFileUploadRequest?> = _fileUploadRequest.asStateFlow()
+
+    private val _permissionRequest = MutableStateFlow<WebPermissionRequest?>(null)
+    val permissionRequest: StateFlow<WebPermissionRequest?> = _permissionRequest.asStateFlow()
+
+    private val _androidPermissionRequest = MutableStateFlow<AndroidRuntimePermissionRequest?>(null)
+    val androidPermissionRequest: StateFlow<AndroidRuntimePermissionRequest?> = _androidPermissionRequest.asStateFlow()
+
+    private val _dialogRequest = MutableStateFlow<WebDialogRequest?>(null)
+    val dialogRequest: StateFlow<WebDialogRequest?> = _dialogRequest.asStateFlow()
+
+    private val _externalDownload = MutableStateFlow<WebExternalDownloadRequest?>(null)
+    val externalDownload: StateFlow<WebExternalDownloadRequest?> = _externalDownload.asStateFlow()
+
     private val _thumbnails = MutableStateFlow<Map<String, Bitmap>>(emptyMap())
     val thumbnails: StateFlow<Map<String, Bitmap>> = _thumbnails.asStateFlow()
+
+    fun clearExternalDownload() { _externalDownload.value = null }
+    fun clearFileUploadRequest() { _fileUploadRequest.value = null }
+    fun clearPermissionRequest() { _permissionRequest.value = null }
+    fun clearAndroidPermissionRequest() { _androidPermissionRequest.value = null }
+    fun clearDialogRequest() { _dialogRequest.value = null }
 
     init {
         val runtimeSettings = GeckoRuntimeSettings.Builder()
@@ -361,6 +383,65 @@ class KronoEngineManager(
         syncSessionActiveStates()
     }
 
+    // --- VOICE & AI PAGE ACTION BRIDGE ---
+
+    fun runPageJavaScript(jsBody: String) {
+        val focused = _state.value.focusedTab ?: return
+        if (focused.isStartPage) return
+        val session = sessions[focused.id] ?: return
+        session.loadUri("javascript:(function(){try{$jsBody}catch(e){}})();")
+    }
+
+    fun pageScrollBy(deltaY: Int) {
+        runPageJavaScript("window.scrollBy({top:$deltaY,behavior:'smooth'});")
+    }
+
+    fun pageStartAutoScroll(pixelsPerTick: Int = 28) {
+        runPageJavaScript(
+            "if(window.__kronoScroll){clearInterval(window.__kronoScroll);}" +
+                "window.__kronoScroll=setInterval(function(){window.scrollBy(0,$pixelsPerTick);" +
+                "if((window.innerHeight+window.scrollY)>=document.body.scrollHeight-4){clearInterval(window.__kronoScroll);}},80);",
+        )
+    }
+
+    fun pageStopAutoScroll() {
+        runPageJavaScript("if(window.__kronoScroll){clearInterval(window.__kronoScroll);window.__kronoScroll=null;}")
+    }
+
+    fun pageClickElement(query: String) {
+        val safe = escapeJs(query.trim().lowercase())
+        runPageJavaScript(
+            "var q='$safe';var els=Array.from(document.querySelectorAll('button,input[type=submit],input[type=button],a,[role=button]'));" +
+                "var target=els.find(function(e){var t=((e.innerText||e.value||e.getAttribute('aria-label')||'')+'').toLowerCase();return t.indexOf(q)!==-1;});" +
+                "if(!target&&(q==='valider'||q==='valide'||q==='envoyer'||q==='ok')){target=document.querySelector('button[type=submit],input[type=submit]');}" +
+                "if(target){target.scrollIntoView({behavior:'smooth',block:'center'});target.click();}",
+        )
+    }
+
+    fun pageFillInput(fieldHint: String, value: String) {
+        val hint = escapeJs(fieldHint.trim().lowercase())
+        val valEsc = escapeJs(value)
+        runPageJavaScript(
+            "var h='$hint',v='$valEsc';" +
+                "var inputs=Array.from(document.querySelectorAll('input:not([type=hidden]):not([type=submit]):not([type=button]),textarea,[contenteditable=true]'));" +
+                "var target=inputs.find(function(el){var meta=((el.placeholder||'')+' '+(el.name||'')+' '+(el.id||'')+' '+(el.getAttribute('aria-label')||'')).toLowerCase();return h&&meta.indexOf(h)!==-1;})||document.activeElement||inputs[0];" +
+                "if(target){target.focus();if(target.isContentEditable){target.innerText=v;}else{" +
+                "var proto=target.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;" +
+                "var setter=Object.getOwnPropertyDescriptor(proto,'value')?.set;" +
+                "if(setter){setter.call(target,v);}else{target.value=v;}}" +
+                "target.dispatchEvent(new Event('input',{bubbles:true}));target.dispatchEvent(new Event('change',{bubbles:true}));}",
+        )
+    }
+
+    fun pageFindAndHighlight(query: String) {
+        val safe = escapeJs(query.trim())
+        if (safe.isBlank()) return
+        runPageJavaScript("window.find('$safe',false,false,true);")
+    }
+
+    private fun escapeJs(s: String): String =
+        s.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n").replace("\r", "")
+
     fun toggleDesktopMode(tabId: String) {
         val tab = _state.value.tabs.firstOrNull { it.id == tabId } ?: return
         val nextDesktop = !tab.isDesktopMode
@@ -643,6 +724,22 @@ class KronoEngineManager(
                             ?: element.altText?.takeIf { it.isNotBlank() },
                     )
                 }
+
+                override fun onExternalResponse(session: GeckoSession, response: WebResponse) {
+                    val uri = response.uri
+                    if (uri.isBlank() || uri.startsWith("blob:") || uri.startsWith("data:")) return
+                    val contentDisp = response.headers["content-disposition"]
+                        ?: response.headers["Content-Disposition"]
+                    val extractedName = contentDisp?.let { header ->
+                        Regex("filename\\*?=(?:UTF-8'')?\"?([^\";\\r\\n]+)\"?", RegexOption.IGNORE_CASE)
+                            .find(header)?.groupValues?.getOrNull(1)?.trim()
+                            ?.let { raw -> runCatching { java.net.URLDecoder.decode(raw, "UTF-8") }.getOrDefault(raw) }
+                    }
+                    _externalDownload.value = WebExternalDownloadRequest(
+                        url = uri,
+                        suggestedFileName = extractedName,
+                    )
+                }
             }
 
             progressDelegate = object : GeckoSession.ProgressDelegate {
@@ -678,6 +775,178 @@ class KronoEngineManager(
             scrollDelegate = object : GeckoSession.ScrollDelegate {
                 override fun onScrollChanged(session: GeckoSession, scrollX: Int, scrollY: Int) {
                     tabScrollY[tabId] = scrollY
+                }
+            }
+
+            // Full PromptDelegate: File Upload (<input type="file">), <select> dropdowns, Alert / Confirm / Prompt
+            promptDelegate = object : GeckoSession.PromptDelegate {
+                override fun onFilePrompt(
+                    session: GeckoSession,
+                    prompt: GeckoSession.PromptDelegate.FilePrompt,
+                ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> {
+                    val result = GeckoResult<GeckoSession.PromptDelegate.PromptResponse>()
+                    val allowMulti = prompt.type == GeckoSession.PromptDelegate.FilePrompt.Type.MULTIPLE
+                    val mimes = prompt.mimeTypes?.filter { it.isNotBlank() }?.ifEmpty { listOf("*/*") } ?: listOf("*/*")
+                    _fileUploadRequest.value = WebFileUploadRequest(
+                        allowMultiple = allowMulti,
+                        mimeTypes = mimes,
+                        onConfirmUris = { uris ->
+                            _fileUploadRequest.value = null
+                            if (uris.isEmpty()) {
+                                result.complete(prompt.dismiss())
+                            } else if (allowMulti) {
+                                result.complete(prompt.confirm(appContext, uris.toTypedArray()))
+                            } else {
+                                result.complete(prompt.confirm(appContext, uris.first()))
+                            }
+                        },
+                        onCancel = {
+                            _fileUploadRequest.value = null
+                            result.complete(prompt.dismiss())
+                        },
+                    )
+                    return result
+                }
+
+                override fun onAlertPrompt(
+                    session: GeckoSession,
+                    prompt: GeckoSession.PromptDelegate.AlertPrompt,
+                ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> {
+                    val result = GeckoResult<GeckoSession.PromptDelegate.PromptResponse>()
+                    _dialogRequest.value = WebDialogRequest.Alert(
+                        title = prompt.title?.ifBlank { "Information" } ?: "Information",
+                        message = prompt.message ?: "",
+                        onDismiss = {
+                            _dialogRequest.value = null
+                            result.complete(prompt.dismiss())
+                        },
+                    )
+                    return result
+                }
+
+                override fun onButtonPrompt(
+                    session: GeckoSession,
+                    prompt: GeckoSession.PromptDelegate.ButtonPrompt,
+                ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> {
+                    val result = GeckoResult<GeckoSession.PromptDelegate.PromptResponse>()
+                    _dialogRequest.value = WebDialogRequest.Confirm(
+                        title = prompt.title?.ifBlank { "Confirmation" } ?: "Confirmation",
+                        message = prompt.message ?: "",
+                        onConfirm = {
+                            _dialogRequest.value = null
+                            result.complete(prompt.confirm(GeckoSession.PromptDelegate.ButtonPrompt.Type.POSITIVE))
+                        },
+                        onCancel = {
+                            _dialogRequest.value = null
+                            result.complete(prompt.confirm(GeckoSession.PromptDelegate.ButtonPrompt.Type.NEGATIVE))
+                        },
+                    )
+                    return result
+                }
+
+                override fun onTextPrompt(
+                    session: GeckoSession,
+                    prompt: GeckoSession.PromptDelegate.TextPrompt,
+                ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> {
+                    val result = GeckoResult<GeckoSession.PromptDelegate.PromptResponse>()
+                    _dialogRequest.value = WebDialogRequest.TextInput(
+                        title = prompt.title?.ifBlank { "Saisie requise" } ?: "Saisie requise",
+                        message = prompt.message ?: "",
+                        defaultValue = prompt.defaultValue ?: "",
+                        onConfirm = { text ->
+                            _dialogRequest.value = null
+                            result.complete(prompt.confirm(text))
+                        },
+                        onCancel = {
+                            _dialogRequest.value = null
+                            result.complete(prompt.dismiss())
+                        },
+                    )
+                    return result
+                }
+
+                override fun onChoicePrompt(
+                    session: GeckoSession,
+                    prompt: GeckoSession.PromptDelegate.ChoicePrompt,
+                ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> {
+                    val result = GeckoResult<GeckoSession.PromptDelegate.PromptResponse>()
+                    val options = prompt.choices.map { c ->
+                        WebChoiceOption(id = c.id, label = c.label, selected = c.selected)
+                    }
+                    _dialogRequest.value = WebDialogRequest.ChoicePicker(
+                        title = prompt.title?.ifBlank { "Sélectionner une option" } ?: "Sélectionner une option",
+                        options = options,
+                        onSelect = { chosenId ->
+                            _dialogRequest.value = null
+                            result.complete(prompt.confirm(chosenId))
+                        },
+                        onCancel = {
+                            _dialogRequest.value = null
+                            result.complete(prompt.dismiss())
+                        },
+                    )
+                    return result
+                }
+            }
+
+            // Full PermissionDelegate: Site Permissions (Mic, Camera, Storage, Clipboard, Geo) & Android Runtime Permissions
+            permissionDelegate = object : GeckoSession.PermissionDelegate {
+                override fun onContentPermissionRequest(
+                    session: GeckoSession,
+                    perm: GeckoSession.PermissionDelegate.ContentPermission,
+                ): GeckoResult<Int> {
+                    val result = GeckoResult<Int>()
+                    val host = perm.uri.removePrefix("https://").removePrefix("http://").substringBefore("/")
+                    val label = when (perm.permission) {
+                        GeckoSession.PermissionDelegate.PERMISSION_GEOLOCATION -> "Position géographique"
+                        GeckoSession.PermissionDelegate.PERMISSION_DESKTOP_NOTIFICATION -> "Notifications"
+                        GeckoSession.PermissionDelegate.PERMISSION_PERSISTENT_STORAGE -> "Stockage persistant (Google Colab / Apps)"
+                        GeckoSession.PermissionDelegate.PERMISSION_STORAGE_ACCESS -> "Accès aux cookies / stockage tiers"
+                        GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE,
+                        GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_INAUDIBLE -> "Lecture automatique média"
+                        else -> "Autorisation du site"
+                    }
+                    // Auto-allow persistent storage & media autoplay for smooth Colab/YouTube UX, prompt for sensitive perms
+                    if (perm.permission == GeckoSession.PermissionDelegate.PERMISSION_PERSISTENT_STORAGE ||
+                        perm.permission == GeckoSession.PermissionDelegate.PERMISSION_STORAGE_ACCESS ||
+                        perm.permission == GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE ||
+                        perm.permission == GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_INAUDIBLE
+                    ) {
+                        result.complete(GeckoSession.PermissionDelegate.ContentPermission.VALUE_ALLOW)
+                        return result
+                    }
+                    _permissionRequest.value = WebPermissionRequest(
+                        host = host.ifBlank { perm.uri },
+                        permissionLabel = label,
+                        onGrant = {
+                            _permissionRequest.value = null
+                            result.complete(GeckoSession.PermissionDelegate.ContentPermission.VALUE_ALLOW)
+                        },
+                        onDeny = {
+                            _permissionRequest.value = null
+                            result.complete(GeckoSession.PermissionDelegate.ContentPermission.VALUE_DENY)
+                        },
+                    )
+                    return result
+                }
+
+                override fun onAndroidPermissionsRequest(
+                    session: GeckoSession,
+                    permissions: Array<out String>?,
+                    callback: GeckoSession.PermissionDelegate.Callback,
+                ) {
+                    val list = permissions?.filter { it.isNotBlank() } ?: emptyList()
+                    if (list.isEmpty()) {
+                        callback.grant()
+                        return
+                    }
+                    _androidPermissionRequest.value = AndroidRuntimePermissionRequest(
+                        permissions = list,
+                        onResult = { granted ->
+                            _androidPermissionRequest.value = null
+                            if (granted) callback.grant() else callback.reject()
+                        },
+                    )
                 }
             }
         }

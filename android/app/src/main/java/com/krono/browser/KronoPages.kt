@@ -270,6 +270,12 @@ fun AdvancedSettingsPage(
             // 3. Browsing, Profile & RAM Policy Switches
             KronoSectionHeader(title = "Navigation & Expérience")
             SettingToggleRow(
+                title = "Bulle IA Vocale flottante",
+                subtitle = "Parlez à Krono IA pour scroller, remplir un formulaire, valider ou chercher",
+                checked = settings.voiceOrbEnabled,
+                onCheckedChange = { v -> onUpdateSettings { it.copy(voiceOrbEnabled = v) } },
+            )
+            SettingToggleRow(
                 title = "Mode Développeur / Avancé",
                 subtitle = "Active les options avancées (extensions, tâches longues, outils pro)",
                 checked = settings.developerMode,

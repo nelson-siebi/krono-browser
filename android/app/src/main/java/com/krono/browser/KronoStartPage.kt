@@ -25,16 +25,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -164,24 +164,40 @@ fun KronoStartPage(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    IconButton(onClick = onOpenIzyDownloaderPage, modifier = Modifier.size(40.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(KronoColors.ChronoAmber.copy(alpha = 0.14f))
+                            .border(1.dp, KronoColors.ChronoAmber.copy(alpha = 0.32f), CircleShape)
+                            .clickable(onClick = onOpenIzyDownloaderPage),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Icon(
-                            imageVector = Icons.Filled.Movie,
+                            imageVector = Icons.Rounded.Movie,
                             contentDescription = "IzyDownloader",
                             tint = KronoColors.ChronoAmber,
-                            modifier = Modifier.size(21.dp),
+                            modifier = Modifier.size(19.dp),
                         )
                     }
 
                     Box {
-                        IconButton(onClick = { showTopMenu = true }, modifier = Modifier.size(40.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(KronoColors.Glass)
+                                .border(1.dp, KronoColors.HairlineStrong, CircleShape)
+                                .clickable { showTopMenu = true },
+                            contentAlignment = Alignment.Center,
+                        ) {
                             Icon(
-                                imageVector = Icons.Filled.MoreVert,
+                                imageVector = Icons.Rounded.MoreVert,
                                 contentDescription = "Menu",
                                 tint = KronoColors.InkPrimary,
-                                modifier = Modifier.size(22.dp),
+                                modifier = Modifier.size(20.dp),
                             )
                         }
 
@@ -193,7 +209,7 @@ fun KronoStartPage(
                             DropdownMenuItem(
                                 text = { Text("Téléchargements", color = KronoColors.InkPrimary, fontSize = 14.sp) },
                                 leadingIcon = {
-                                    Icon(Icons.Filled.Download, null, tint = KronoColors.SignalEmerald, modifier = Modifier.size(20.dp))
+                                    Icon(Icons.Rounded.Download, null, tint = KronoColors.SignalEmerald, modifier = Modifier.size(20.dp))
                                 },
                                 onClick = {
                                     showTopMenu = false
@@ -203,7 +219,7 @@ fun KronoStartPage(
                             DropdownMenuItem(
                                 text = { Text("IzyDownloader (Vidéos HD)", color = KronoColors.InkPrimary, fontSize = 14.sp) },
                                 leadingIcon = {
-                                    Icon(Icons.Filled.Movie, null, tint = KronoColors.ChronoAmber, modifier = Modifier.size(20.dp))
+                                    Icon(Icons.Rounded.Movie, null, tint = KronoColors.ChronoAmber, modifier = Modifier.size(20.dp))
                                 },
                                 onClick = {
                                     showTopMenu = false
@@ -213,7 +229,7 @@ fun KronoStartPage(
                             DropdownMenuItem(
                                 text = { Text("Historique", color = KronoColors.InkPrimary, fontSize = 14.sp) },
                                 leadingIcon = {
-                                    Icon(Icons.Filled.History, null, tint = KronoColors.InkSecondary, modifier = Modifier.size(20.dp))
+                                    Icon(Icons.Rounded.History, null, tint = KronoColors.InkSecondary, modifier = Modifier.size(20.dp))
                                 },
                                 onClick = {
                                     showTopMenu = false
@@ -223,7 +239,7 @@ fun KronoStartPage(
                             DropdownMenuItem(
                                 text = { Text("Extensions (.xpi)", color = KronoColors.InkPrimary, fontSize = 14.sp) },
                                 leadingIcon = {
-                                    Icon(Icons.Filled.Extension, null, tint = KronoColors.InkSecondary, modifier = Modifier.size(20.dp))
+                                    Icon(Icons.Rounded.Extension, null, tint = KronoColors.InkSecondary, modifier = Modifier.size(20.dp))
                                 },
                                 onClick = {
                                     showTopMenu = false
@@ -233,7 +249,7 @@ fun KronoStartPage(
                             DropdownMenuItem(
                                 text = { Text("Assistant IA", color = KronoColors.InkPrimary, fontSize = 14.sp) },
                                 leadingIcon = {
-                                    Icon(Icons.Filled.AutoAwesome, null, tint = KronoColors.InkSecondary, modifier = Modifier.size(20.dp))
+                                    Icon(Icons.Rounded.AutoAwesome, null, tint = KronoColors.InkSecondary, modifier = Modifier.size(20.dp))
                                 },
                                 onClick = {
                                     showTopMenu = false
@@ -244,7 +260,7 @@ fun KronoStartPage(
                             DropdownMenuItem(
                                 text = { Text("Paramètres", color = KronoColors.InkPrimary, fontSize = 14.sp) },
                                 leadingIcon = {
-                                    Icon(Icons.Filled.Settings, null, tint = KronoColors.InkPrimary, modifier = Modifier.size(20.dp))
+                                    Icon(Icons.Rounded.Settings, null, tint = KronoColors.InkPrimary, modifier = Modifier.size(20.dp))
                                 },
                                 onClick = {
                                     showTopMenu = false
@@ -377,7 +393,7 @@ fun KronoStartPage(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Download,
+                        imageVector = Icons.Rounded.Download,
                         contentDescription = null,
                         tint = KronoColors.SignalEmerald,
                         modifier = Modifier.size(20.dp),
@@ -429,7 +445,7 @@ fun KronoStartPage(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Download,
+                            imageVector = Icons.Rounded.Download,
                             contentDescription = null,
                             tint = KronoColors.SignalEmerald,
                             modifier = Modifier.size(18.dp),

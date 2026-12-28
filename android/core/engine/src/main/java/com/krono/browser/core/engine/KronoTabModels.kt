@@ -1,5 +1,6 @@
 package com.krono.browser.core.engine
 
+import android.net.Uri
 import java.util.UUID
 
 enum class TabLifecycleState {
@@ -31,6 +32,70 @@ data class ContextMenuRequest(
     val mediaUri: String?,
     val mediaType: ContextMediaType,
     val title: String?,
+)
+
+data class WebFileUploadRequest(
+    val id: String = UUID.randomUUID().toString(),
+    val allowMultiple: Boolean,
+    val mimeTypes: List<String>,
+    val onConfirmUris: (List<Uri>) -> Unit,
+    val onCancel: () -> Unit,
+)
+
+data class WebPermissionRequest(
+    val id: String = UUID.randomUUID().toString(),
+    val host: String,
+    val permissionLabel: String,
+    val onGrant: () -> Unit,
+    val onDeny: () -> Unit,
+)
+
+data class AndroidRuntimePermissionRequest(
+    val id: String = UUID.randomUUID().toString(),
+    val permissions: List<String>,
+    val onResult: (granted: Boolean) -> Unit,
+)
+
+data class WebChoiceOption(
+    val id: String,
+    val label: String,
+    val selected: Boolean,
+)
+
+sealed interface WebDialogRequest {
+    data class Alert(
+        val title: String,
+        val message: String,
+        val onDismiss: () -> Unit,
+    ) : WebDialogRequest
+
+    data class Confirm(
+        val title: String,
+        val message: String,
+        val onConfirm: () -> Unit,
+        val onCancel: () -> Unit,
+    ) : WebDialogRequest
+
+    data class TextInput(
+        val title: String,
+        val message: String,
+        val defaultValue: String,
+        val onConfirm: (String) -> Unit,
+        val onCancel: () -> Unit,
+    ) : WebDialogRequest
+
+    data class ChoicePicker(
+        val title: String,
+        val options: List<WebChoiceOption>,
+        val onSelect: (String) -> Unit,
+        val onCancel: () -> Unit,
+    ) : WebDialogRequest
+}
+
+data class WebExternalDownloadRequest(
+    val id: String = UUID.randomUUID().toString(),
+    val url: String,
+    val suggestedFileName: String?,
 )
 
 data class KronoTab(

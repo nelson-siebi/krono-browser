@@ -9,20 +9,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.DesktopWindows
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.ViewAgenda
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.DesktopWindows
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -106,7 +106,7 @@ fun TaskControlSheetContent(
 
             KronoActionChip(
                 label = if (isDarkTheme) "Clair" else "Sombre",
-                icon = if (isDarkTheme) Icons.Filled.LightMode else Icons.Filled.DarkMode,
+                icon = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
                 active = false,
                 onClick = onToggleTheme,
             )
@@ -121,14 +121,14 @@ fun TaskControlSheetContent(
         ) {
             KronoQuickTile(
                 label = "Tâche Longue",
-                icon = Icons.Filled.Bolt,
+                icon = Icons.Rounded.Bolt,
                 active = isCurrentPinned,
                 onClick = onTogglePinCurrentTab,
                 modifier = Modifier.weight(1f),
             )
             KronoQuickTile(
                 label = if (browserState.isSplitScreen) "Quitter Split" else "Écran partagé",
-                icon = Icons.Filled.ViewAgenda,
+                icon = Icons.Rounded.ViewAgenda,
                 active = browserState.isSplitScreen,
                 activeColor = KronoColors.FrozenIce,
                 activeBg = KronoColors.FrozenIceDim,
@@ -137,7 +137,7 @@ fun TaskControlSheetContent(
             )
             KronoQuickTile(
                 label = "Mode PC",
-                icon = Icons.Filled.DesktopWindows,
+                icon = Icons.Rounded.DesktopWindows,
                 active = isDesktop,
                 onClick = onToggleDesktopModeCurrentTab,
                 modifier = Modifier.weight(1f),
@@ -153,7 +153,7 @@ fun TaskControlSheetContent(
         ) {
             KronoQuickTile(
                 label = "IzyDownloader",
-                icon = Icons.Filled.Movie,
+                icon = Icons.Rounded.Movie,
                 active = true,
                 activeColor = KronoColors.ChronoAmber,
                 activeBg = KronoColors.ChronoAmberDim,
@@ -162,7 +162,7 @@ fun TaskControlSheetContent(
             )
             KronoQuickTile(
                 label = if (activeDownloadCount > 0) "IDM ($activeDownloadCount)" else "Télécharg.",
-                icon = Icons.Filled.Download,
+                icon = Icons.Rounded.Download,
                 active = activeDownloadCount > 0,
                 activeColor = KronoColors.SignalEmerald,
                 activeBg = KronoColors.SignalEmeraldDim,
@@ -171,7 +171,7 @@ fun TaskControlSheetContent(
             )
             KronoQuickTile(
                 label = "Extensions",
-                icon = Icons.Filled.Extension,
+                icon = Icons.Rounded.Extension,
                 active = false,
                 onClick = onOpenExtensions,
                 modifier = Modifier.weight(1f),
@@ -187,21 +187,21 @@ fun TaskControlSheetContent(
         ) {
             KronoQuickTile(
                 label = "Historique",
-                icon = Icons.Filled.History,
+                icon = Icons.Rounded.History,
                 active = false,
                 onClick = onOpenHistory,
                 modifier = Modifier.weight(1f),
             )
             KronoQuickTile(
                 label = "Assistant IA",
-                icon = Icons.Filled.AutoAwesome,
+                icon = Icons.Rounded.AutoAwesome,
                 active = false,
                 onClick = onOpenAi,
                 modifier = Modifier.weight(1f),
             )
             KronoQuickTile(
                 label = "Paramètres",
-                icon = Icons.Filled.Settings,
+                icon = Icons.Rounded.Settings,
                 active = false,
                 onClick = onOpenSettings,
                 modifier = Modifier.weight(1f),
@@ -217,7 +217,7 @@ fun TaskControlSheetContent(
         ) {
             KronoActionChip(
                 label = if (isBatteryExempt) "Doze OK" else "Doze",
-                icon = Icons.Filled.Shield,
+                icon = Icons.Rounded.Shield,
                 active = isBatteryExempt,
                 activeAccent = KronoColors.SignalEmerald,
                 activeBg = KronoColors.SignalEmeraldDim,
@@ -226,7 +226,7 @@ fun TaskControlSheetContent(
             )
             KronoActionChip(
                 label = if (wakeLockEnabled) "CPU Lock ON" else "CPU Lock",
-                icon = Icons.Filled.Memory,
+                icon = Icons.Rounded.Memory,
                 active = wakeLockEnabled,
                 onClick = { onToggleWakeLock(!wakeLockEnabled) },
                 modifier = Modifier.weight(1f),
@@ -234,7 +234,7 @@ fun TaskControlSheetContent(
             if (browserState.pinnedCount > 0) {
                 KronoActionChip(
                     label = "Libérer",
-                    icon = Icons.Filled.PowerSettingsNew,
+                    icon = Icons.Rounded.PowerSettingsNew,
                     active = true,
                     activeAccent = KronoColors.AlertTerracotta,
                     activeBg = KronoColors.AlertTerracottaDim,
