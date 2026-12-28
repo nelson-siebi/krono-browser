@@ -42,11 +42,13 @@ jobs:
           gradle-version: "8.8"
 
       - name: Decode persistent Krono signing keystore
-        if: ${{ secrets.KRONO_KEYSTORE_B64 != '' }}
         env:
           KRONO_KEYSTORE_B64: ${{ secrets.KRONO_KEYSTORE_B64 }}
         run: |
-          printf "%s" "$KRONO_KEYSTORE_B64" | base64 --decode > /tmp/krono-signing.jks
+          if [ -n "$KRONO_KEYSTORE_B64" ]; then
+            printf "%s" "$KRONO_KEYSTORE_B64" | base64 --decode > /tmp/krono-signing.jks
+            echo "Decoded persistent signing keystore."
+          fi
 
       - name: Build split signed APKs
         working-directory: android
