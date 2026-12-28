@@ -1,11 +1,11 @@
 const CHAPTERS = [
   {
     title: "Vos tâches longues continuent, même écran éteint.",
-    body: "Sur les navigateurs classiques, quitter une page coupe votre session Google Colab, votre export cloud ou votre téléchargement. Krono épingle les onglets critiques via un service Android dédié tout en gelant les onglets inactifs à 0 Mo de RAM.",
+    body: "Sur les navigateurs classiques, quitter une page coupe votre session Google Colab, votre export cloud ou votre téléchargement. Krono épingle les onglets critiques via un service Android dédié, récupère automatiquement les processus tués (zéro écran blanc) et gèle les onglets inactifs à 0 Mo de RAM.",
     facts: [
       { val: "0 Mo", lbl: "RAM par onglet gelé" },
       { val: "GeckoView", lbl: "Moteur Firefox natif" },
-      { val: "1 tap", lbl: "Épinglage Tâche Longue" }
+      { val: "Auto", lbl: "Récupération anti-écran blanc" }
     ]
   },
   {
@@ -18,24 +18,48 @@ const CHAPTERS = [
     ]
   },
   {
-    title: "Téléchargeur IDM multi-segments avec temps restant en direct.",
-    body: "Vos fichiers lourds sont découpés jusqu'à 8 flux HTTP Range parallèles avec barre de progression et temps restant (ETA) dans la barre de notification Android. Même si vous fermez le navigateur ou perdez le réseau, la reprise repart exactement au même octet.",
+    title: "Téléchargeur IDM multi-segments avec icônes par type de fichier.",
+    body: "Vos fichiers lourds sont découpés jusqu'à 8 flux HTTP Range parallèles avec barre de progression, temps restant (ETA) et badge visuel selon le type de fichier (MP4, MP3, PDF, APK, ZIP) directement dans la barre de notification Android.",
     facts: [
       { val: "8 flux", lbl: "Accélération HTTP Range" },
-      { val: "ETA live", lbl: "Barre de notification" },
+      { val: "Badges", lbl: "Icône par type de fichier" },
       { val: "100%", lbl: "Reprise après coupure" }
     ]
   },
   {
-    title: "IA Universelle (y compris Colab) & Extensions Firefox (.xpi).",
-    body: "Connectez Gemini, OpenAI, Claude ou votre propre modèle hébergé sur Google Colab / Ollama, avec accès optionnel à vos sessions ouvertes. Ajoutez des extensions Firefox (.xpi) sans rien coder en dur et gérez la confidentialité site par site.",
+    title: "Bulle IA Vocale temps réel, Colab & Extensions Firefox (.xpi).",
+    body: "Parlez directement à la boule IA flottante pour scroller progressivement, remplir un formulaire, valider un bouton ou interroger Gemini, OpenAI, Claude ou votre serveur Google Colab / Ollama. Ajoutez des extensions .xpi et gérez la confidentialité par site.",
     facts: [
+      { val: "Voix + JS", lbl: "Actions live sur la page" },
       { val: "Colab / BYOK", lbl: "N'importe quelle IA" },
-      { val: ".xpi", lbl: "Extensions Firefox natives" },
-      { val: "Par site", lbl: "Effacement cookies & cache" }
+      { val: ".xpi", lbl: "Extensions Firefox natives" }
     ]
   }
 ];
+
+const SIM_TABS = {
+  colab: {
+    url: "https://colab.research.google.com/drive/krono-training-v1",
+    title: "Session Google Colab protégée en arrière-plan",
+    desc: "Upload de fichiers natif (<input type=\"file\">), permissions micro/caméra et récupération anti-écran blanc.",
+    code: "[Epoch 14/20] loss=0.0412 • GPU T4 connecté\nKrono Service: CPU WakeLock ON • 0 coupure en 2h",
+    ram: "RAM 142 Mo • 4 onglets gelés (0 Mo)"
+  },
+  izy: {
+    url: "https://www.youtube.com/watch?v=krono-demo-4k",
+    title: "Vidéo HD détectée par IzyDownloader",
+    desc: "Prévisualisation instantanée avant téléchargement, choix 1080p / MP3 et export automatique dans Téléchargements/Krono/.",
+    code: "IzyDownloader • 1080p MP4 (48.2 Mo) • 8 segments actifs\nNotification: Badge [MP4] • 6.8 Mo/s • ~4s restantes",
+    ram: "RAM 118 Mo • Téléchargement IDM actif"
+  },
+  form: {
+    url: "https://nelsiuspay.com/dashboard/workspace",
+    title: "Formulaire piloté à la voix par Krono IA",
+    desc: "Dites « remplis email avec contact@nelsius.com » puis « valide » — la bulle IA exécute l'action en direct sur le DOM.",
+    code: "Champ détecté: input[name=\"email\"]\nStatut: Prêt pour saisie vocale ou validation IA",
+    ram: "RAM 104 Mo • Bulle IA Vocale active"
+  }
+};
 
 function initMobileNav() {
   const btn = document.getElementById("menuToggle");
@@ -45,6 +69,106 @@ function initMobileNav() {
     const open = drawer.classList.toggle("open");
     btn.setAttribute("aria-expanded", String(open));
   });
+  drawer.querySelectorAll("a").forEach(a => {
+    a.addEventListener("click", () => {
+      drawer.classList.remove("open");
+      btn.setAttribute("aria-expanded", "false");
+    });
+  });
+}
+
+function initScrollReveal() {
+  const els = document.querySelectorAll(".reveal");
+  if (!els.length || !("IntersectionObserver" in window)) {
+    els.forEach(el => el.classList.add("visible"));
+    return;
+  }
+  const obs = new IntersectionObserver(
+    entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("visible");
+          obs.unobserve(entry.target);
+        }
+      });
+    },
+    { threshold: 0.12 }
+  );
+  els.forEach(el => obs.observe(el));
+}
+
+function initKronoSimulator() {
+  const sim = document.getElementById("kronoSim");
+  if (!sim) return;
+
+  const urlEl = document.getElementById("simUrl");
+  const titleEl = document.getElementById("simPageTitle");
+  const descEl = document.getElementById("simPageDesc");
+  const codeEl = document.getElementById("simPageCode");
+  const ramEl = document.getElementById("simRamBadge");
+  const clockEl = document.getElementById("simClock");
+  const pageStage = document.getElementById("simPageStage");
+  const transcriptEl = document.getElementById("simAiTranscript");
+
+  let currentTab = "colab";
+  let currentUa = "Android";
+  let seconds = 102;
+
+  setInterval(() => {
+    seconds += 1;
+    const m = String(Math.floor(seconds / 60)).padStart(2, "0");
+    const s = String(seconds % 60).padStart(2, "0");
+    if (clockEl) clockEl.textContent = `${m}:${s}`;
+  }, 1000);
+
+  function renderTab(key) {
+    currentTab = key;
+    const t = SIM_TABS[key] || SIM_TABS.colab;
+    sim.querySelectorAll(".sim-tab").forEach(b => b.classList.toggle("active", b.dataset.simTab === key));
+    if (urlEl) urlEl.textContent = t.url;
+    if (titleEl) titleEl.textContent = t.title;
+    if (descEl) descEl.textContent = t.desc;
+    if (codeEl) codeEl.innerHTML = escapeHtml(t.code).replace(/\n/g, "<br/>") + `<br/>User-Agent actif: ${escapeHtml(currentUa)}`;
+    if (ramEl) ramEl.textContent = t.ram;
+  }
+
+  sim.querySelectorAll(".sim-tab").forEach(btn => {
+    btn.addEventListener("click", () => renderTab(btn.dataset.simTab));
+  });
+
+  sim.querySelectorAll(".sim-ua-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      currentUa = btn.dataset.ua || "Android";
+      sim.querySelectorAll(".sim-ua-btn").forEach(b => b.classList.toggle("active", b === btn));
+      renderTab(currentTab);
+      if (transcriptEl) {
+        transcriptEl.innerHTML = `<span>USER-AGENT MIS À JOUR</span>Identité de l'onglet basculée sur <strong>${escapeHtml(currentUa)}</strong> — page rechargée instantanément.`;
+      }
+    });
+  });
+
+  sim.querySelectorAll(".ai-cmd-chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      const cmd = chip.dataset.aiCmd;
+      pageStage.classList.remove("scrolling");
+      void pageStage.offsetWidth;
+      if (cmd === "scroll") {
+        pageStage.classList.add("scrolling");
+        transcriptEl.innerHTML = `<span>KRONO IA • ACTION EXÉCUTÉE</span>« Scroll progressivement » → Défilement fluide activé sur la page active. Dites « stop » pour arrêter.`;
+      } else if (cmd === "fill") {
+        renderTab("form");
+        codeEl.innerHTML = `input[name="email"].value = "contact@nelsius.com" ✓<br/>Événements DOM input/change déclenchés • Prêt à valider`;
+        transcriptEl.innerHTML = `<span>KRONO IA • FORMULAIRE REMPLI</span>« Remplis email » → Champ détecté et rempli automatiquement avec <strong>contact@nelsius.com</strong>.`;
+      } else if (cmd === "find") {
+        pageStage.classList.add("scrolling");
+        transcriptEl.innerHTML = `<span>KRONO IA • RECHERCHE PAGE</span>« Où est le bouton ? » → Élément localisé, centré à l'écran et mis en surbrillance.`;
+      } else if (cmd === "summary") {
+        transcriptEl.innerHTML = `<span>KRONO IA • LECTURE VOCALE</span>Vous avez 3 onglets actifs : votre entraînement GPU Colab (Epoch 14), une vidéo YouTube HD prête dans IzyDownloader, et NelsiusPay.`;
+      }
+    });
+  });
+
+  renderTab("colab");
 }
 
 function initChapters() {
@@ -75,7 +199,7 @@ async function hydrateReleaseData() {
     const res = await fetch("/api/release");
     if (!res.ok) return;
     const data = await res.json();
-    const version = data.version || "v0.7.0";
+    const version = data.version || "v1.0.0";
     const arm64Size = data.downloads?.androidArm64?.size || "~100 Mo";
     const armv7Size = data.downloads?.androidArmv7?.size || "~96 Mo";
 
@@ -151,12 +275,14 @@ async function hydrateReleasesHistory() {
       `;
     }).join("");
   } catch {
-    container.innerHTML = `<p style="color:var(--ink-muted);padding:24px 0;">Impossible de charger l'historique en direct. <a href="https://github.com/nelson-siebi/krono-browser/releases" style="color:var(--cyan);text-decoration:underline;">Voir les releases sur GitHub →</a></p>`;
+    container.innerHTML = `<p style="color:var(--ink-muted);padding:24px 0;">Impossible de charger l'historique en direct. <a href="https://github.com/nelson-siebi/krono-browser/releases" style="color:var(--sky);text-decoration:underline;">Voir les releases sur GitHub →</a></p>`;
   }
 }
 
 document.addEventListener("DOMContentLoaded", () => {
   initMobileNav();
+  initScrollReveal();
+  initKronoSimulator();
   initChapters();
   hydrateReleaseData();
   hydrateReleasesHistory();
