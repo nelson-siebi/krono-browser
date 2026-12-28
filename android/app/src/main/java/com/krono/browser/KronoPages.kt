@@ -553,113 +553,363 @@ fun AdvancedSettingsPage(
     }
 }
 
+/**
+ * True Full-Screen 3-Step Welcome Onboarding Flow (NOT a modal):
+ * - Step 1: Brand welcome + Live Theme selector (System / Dark / Light)
+ * - Step 2: Live Start Background selector + Default Search Engine
+ * - Step 3: Profile choice (Essentiel vs Développeur / Avancé)
+ */
 @Composable
-fun KronoOnboardingDialog(
+fun KronoOnboardingScreen(
     settings: KronoSettings,
     onUpdateSettings: ((KronoSettings) -> KronoSettings) -> Unit,
     onFinish: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onFinish,
-        containerColor = KronoColors.Surface,
-        titleContentColor = KronoColors.InkPrimary,
-        textContentColor = KronoColors.InkSecondary,
-        icon = {
-            Image(
-                painter = painterResource(id = R.mipmap.ic_launcher),
-                contentDescription = "Krono",
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(14.dp)),
-            )
-        },
-        title = {
-            Text(
-                text = "Bienvenue dans Krono",
-                fontWeight = FontWeight.Bold,
-                fontSize = 19.sp,
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "Personnalise ton navigateur en 5 secondes (modifiable à tout moment dans Paramètres).",
-                    fontSize = 13.sp,
-                )
+    var step by remember { mutableStateOf(0) }
+    val ambientPrimary = Color(settings.startBackground.primaryHex).copy(alpha = 0.28f)
+    val ambientSecondary = Color(settings.startBackground.secondaryHex).copy(alpha = 0.16f)
 
-                Text("Thème", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = KronoColors.InkPrimary)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ThemePreference.entries.forEach { pref ->
-                        val active = settings.themePreference == pref
-                        Box(
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(KronoColors.Canvas)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(ambientPrimary, ambientSecondary, Color.Transparent),
+                ),
+            ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 24.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            // Top bar: Step indicator + Skip
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Étape ${step + 1} sur 3",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = KronoColors.InkSecondary,
+                )
+                TextButton(onClick = onFinish) {
+                    Text(
+                        text = "Passer",
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = KronoColors.InkSecondary,
+                    )
+                }
+            }
+
+            // Center Step Content
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                when (step) {
+                    0 -> {
+                        Image(
+                            painter = painterResource(id = R.mipmap.ic_launcher),
+                            contentDescription = "Krono Browser",
                             modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(KronoRadii.Pill))
-                                .background(if (active) KronoColors.ChronoAmberDim else KronoColors.SurfaceElevated)
-                                .border(1.dp, if (active) KronoColors.ChronoAmber else KronoColors.Hairline, RoundedCornerShape(KronoRadii.Pill))
-                                .clickable { onUpdateSettings { it.copy(themePreference = pref) } }
-                                .padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center,
+                                .size(72.dp)
+                                .clip(RoundedCornerShape(20.dp)),
+                        )
+                        Spacer(Modifier.height(22.dp))
+                        Text(
+                            text = "Bienvenue dans Krono",
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.5).sp,
+                            color = KronoColors.InkPrimary,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "Développé par Nelsius Studio. Rapide au quotidien, conçu pour les tâches longues et les téléchargements sans coupure.",
+                            fontSize = 15.sp,
+                            lineHeight = 22.sp,
+                            color = KronoColors.InkSecondary,
+                        )
+                        Spacer(Modifier.height(28.dp))
+                        Text(
+                            text = "Choisis ton thème",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = KronoColors.InkPrimary,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Text(
-                                text = pref.label,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (active) KronoColors.ChronoAmber else KronoColors.InkSecondary,
-                            )
+                            ThemePreference.entries.forEach { pref ->
+                                val active = settings.themePreference == pref
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(KronoRadii.Card))
+                                        .background(if (active) KronoColors.ChronoAmberDim else KronoColors.Surface)
+                                        .border(
+                                            if (active) 2.dp else 1.dp,
+                                            if (active) KronoColors.ChronoAmber else KronoColors.Hairline,
+                                            RoundedCornerShape(KronoRadii.Card),
+                                        )
+                                        .clickable { onUpdateSettings { it.copy(themePreference = pref) } }
+                                        .padding(vertical = 18.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = pref.label,
+                                        fontSize = 14.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (active) KronoColors.ChronoAmber else KronoColors.InkPrimary,
+                                    )
+                                }
+                            }
                         }
                     }
+
+                    1 -> {
+                        Text(
+                            text = "Personnalise ton accueil",
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.4).sp,
+                            color = KronoColors.InkPrimary,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "Sélectionne l'ambiance visuelle de ta page d'ouverture et ton moteur de recherche préféré.",
+                            fontSize = 14.5.sp,
+                            lineHeight = 21.sp,
+                            color = KronoColors.InkSecondary,
+                        )
+                        Spacer(Modifier.height(24.dp))
+                        Text(
+                            text = "Fond d'accueil (aperçu en direct)",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = KronoColors.InkPrimary,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        val bgRows = StartBackgroundStyle.entries.chunked(3)
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            bgRows.forEach { row ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    row.forEach { style ->
+                                        val active = settings.startBackground == style
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(KronoRadii.Card))
+                                                .background(KronoColors.Surface)
+                                                .border(
+                                                    if (active) 2.dp else 1.dp,
+                                                    if (active) KronoColors.ChronoAmber else KronoColors.Hairline,
+                                                    RoundedCornerShape(KronoRadii.Card),
+                                                )
+                                                .clickable { onUpdateSettings { it.copy(startBackground = style) } }
+                                                .padding(10.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(42.dp)
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(
+                                                        Brush.linearGradient(
+                                                            listOf(Color(style.primaryHex), Color(style.secondaryHex)),
+                                                        ),
+                                                    ),
+                                            )
+                                            Spacer(Modifier.height(6.dp))
+                                            Text(
+                                                text = style.label.substringBefore(" "),
+                                                fontSize = 11.5.sp,
+                                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (active) KronoColors.ChronoAmber else KronoColors.InkSecondary,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(24.dp))
+                        Text(
+                            text = "Moteur de recherche",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = KronoColors.InkPrimary,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            SearchEngine.entries.forEach { engine ->
+                                val active = settings.searchEngine == engine
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(KronoRadii.Pill))
+                                        .background(if (active) KronoColors.ChronoAmberDim else KronoColors.Surface)
+                                        .border(
+                                            1.dp,
+                                            if (active) KronoColors.ChronoAmber else KronoColors.Hairline,
+                                            RoundedCornerShape(KronoRadii.Pill),
+                                        )
+                                        .clickable { onUpdateSettings { it.copy(searchEngine = engine) } }
+                                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                                ) {
+                                    Text(
+                                        text = engine.displayName,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (active) KronoColors.ChronoAmber else KronoColors.InkPrimary,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    else -> {
+                        Text(
+                            text = "Comment utilises-tu ton navigateur ?",
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.4).sp,
+                            color = KronoColors.InkPrimary,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "Tout reste personnalisable à tout moment dans Paramètres.",
+                            fontSize = 14.5.sp,
+                            color = KronoColors.InkSecondary,
+                        )
+                        Spacer(Modifier.height(24.dp))
+
+                        OnboardingProfileCard(
+                            title = "Mode Essentiel",
+                            subtitle = "Interface épurée et rapide pour naviguer, télécharger des vidéos avec IzyDownloader et gérer tes fichiers simplement.",
+                            selected = !settings.developerMode,
+                            onClick = { onUpdateSettings { it.copy(developerMode = false) } },
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        OnboardingProfileCard(
+                            title = "Mode Développeur & Avancé",
+                            subtitle = "Active les outils pro : Tâches Longues (Colab), extensions Firefox (.xpi), écran partagé et IA universelle.",
+                            selected = settings.developerMode,
+                            onClick = { onUpdateSettings { it.copy(developerMode = true) } },
+                        )
+                    }
+                }
+            }
+
+            // Bottom Navigation Bar: Step Dots + Back / Next / Finish
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (step > 0) {
+                    TextButton(onClick = { step -= 1 }) {
+                        Text(
+                            text = "Précédent",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = KronoColors.InkSecondary,
+                        )
+                    }
+                } else {
+                    Spacer(Modifier.width(72.dp))
                 }
 
-                Text("Fond d'accueil", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = KronoColors.InkPrimary)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    StartBackgroundStyle.entries.forEach { style ->
-                        val active = settings.startBackground == style
+                // Step Dots
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (i in 0..2) {
                         Box(
                             modifier = Modifier
-                                .size(38.dp)
+                                .height(8.dp)
+                                .width(if (step == i) 22.dp else 8.dp)
                                 .clip(CircleShape)
-                                .background(Brush.linearGradient(listOf(Color(style.primaryHex), Color(style.secondaryHex))))
-                                .border(if (active) 2.5.dp else 1.dp, if (active) Color.White else KronoColors.Hairline, CircleShape)
-                                .clickable { onUpdateSettings { it.copy(startBackground = style) } },
+                                .background(if (step == i) KronoColors.ChronoAmber else KronoColors.HairlineStrong),
                         )
                     }
                 }
 
-                Text("Profil d'utilisation", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = KronoColors.InkPrimary)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(false to "Essentiel", true to "Développeur").forEach { (isDev, label) ->
-                        val active = settings.developerMode == isDev
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(KronoRadii.Pill))
-                                .background(if (active) KronoColors.ChronoAmberDim else KronoColors.SurfaceElevated)
-                                .border(1.dp, if (active) KronoColors.ChronoAmber else KronoColors.Hairline, RoundedCornerShape(KronoRadii.Pill))
-                                .clickable { onUpdateSettings { it.copy(developerMode = isDev) } }
-                                .padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = label,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (active) KronoColors.ChronoAmber else KronoColors.InkSecondary,
-                            )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(KronoRadii.Pill))
+                        .background(KronoColors.ChronoAmber)
+                        .clickable {
+                            if (step < 2) step += 1 else onFinish()
                         }
-                    }
+                        .padding(horizontal = 22.dp, vertical = 12.dp),
+                ) {
+                    Text(
+                        text = if (step < 2) "Suivant" else "Commencer",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                    )
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onFinish) {
-                Text("Commencer", color = KronoColors.ChronoAmber, fontWeight = FontWeight.Bold)
-            }
-        },
-    )
+        }
+    }
+}
+
+@Composable
+private fun OnboardingProfileCard(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(KronoRadii.Card))
+            .background(if (selected) KronoColors.ChronoAmberDim else KronoColors.Surface)
+            .border(
+                if (selected) 2.dp else 1.dp,
+                if (selected) KronoColors.ChronoAmber else KronoColors.Hairline,
+                RoundedCornerShape(KronoRadii.Card),
+            )
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+    ) {
+        Text(
+            text = title,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (selected) KronoColors.ChronoAmber else KronoColors.InkPrimary,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = subtitle,
+            fontSize = 13.sp,
+            lineHeight = 19.sp,
+            color = KronoColors.InkSecondary,
+        )
+    }
 }
 
 @Composable

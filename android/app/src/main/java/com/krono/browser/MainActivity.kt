@@ -8,8 +8,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.view.MotionEvent
 import android.view.ViewGroup
 import android.webkit.MimeTypeMap
+import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -31,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -64,13 +67,16 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -89,6 +95,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.krono.browser.core.designsystem.KronoColors
 import com.krono.browser.core.designsystem.KronoRadii
@@ -160,6 +168,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         val app = application as KronoApplication
         engineManager = app.engineManager
         settingsRepository = app.settingsRepository
@@ -173,6 +182,17 @@ class MainActivity : ComponentActivity() {
                 ThemePreference.SYSTEM -> systemDark
                 ThemePreference.DARK -> true
                 ThemePreference.LIGHT -> false
+            }
+
+            // Always keep status bar clock, Wi-Fi, and battery icons crisp & visible in Dark and Light modes
+            SideEffect {
+                @Suppress("DEPRECATION")
+                window.statusBarColor = android.graphics.Color.TRANSPARENT
+                @Suppress("DEPRECATION")
+                window.navigationBarColor = android.graphics.Color.TRANSPARENT
+                val controller = WindowInsetsControllerCompat(window, window.decorView)
+                controller.isAppearanceLightStatusBars = !isDark
+                controller.isAppearanceLightNavigationBars = !isDark
             }
 
             KronoTheme(darkTheme = isDark) {
@@ -415,6 +435,17 @@ private fun KronoBrowserShell(
             .imePadding(),
         color = KronoColors.Canvas,
     ) {
+        if (!settings.onboardingCompleted) {
+            KronoOnboardingScreen(
+                settings = settings,
+                onUpdateSettings = { transform -> settingsRepository.update(transform) },
+                onFinish = {
+                    settingsRepository.update { it.copy(onboardingCompleted = true) }
+                },
+            )
+            return@Surface
+        }
+
         when (currentPage) {
             KronoPageRoute.SETTINGS -> AdvancedSettingsPage(
                 settings = settings,
@@ -867,17 +898,6 @@ private fun KronoBrowserShell(
                 },
             )
         }
-    }
-
-    // First-Launch Welcome Setup (Theme, Background & Profile)
-    if (!settings.onboardingCompleted) {
-        KronoOnboardingDialog(
-            settings = settings,
-            onUpdateSettings = { transform -> settingsRepository.update(transform) },
-            onFinish = {
-                settingsRepository.update { it.copy(onboardingCompleted = true) }
-            },
-        )
     }
 }
 
@@ -1397,6 +1417,7 @@ private fun GeckoViewHost(
     modifier: Modifier = Modifier,
 ) {
     var viewRef by remember { mutableStateOf<GeckoView?>(null) }
+    var pullProgress by remember { mutableFloatStateOf(0f) }
 
     DisposableEffect(engineManager) {
         onDispose {
@@ -1408,21 +1429,121 @@ private fun GeckoViewHost(
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { context ->
-                GeckoView(context).apply {
+                val gecko = GeckoView(context).apply {
+                    layoutParams = FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                    )
+                }
+                PullToRefreshGeckoContainer(
+                    context = context,
+                    geckoView = gecko,
+                    isAtTop = { engineManager.isTabAtTop(tabId) },
+                    onPullProgress = { p -> pullProgress = p },
+                    onRefresh = {
+                        pullProgress = 0f
+                        engineManager.reloadFocusedTab()
+                    },
+                ).apply {
                     layoutParams = ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT,
                     )
-                    engineManager.attachTabToView(tabId, this)
-                    viewRef = this
-                    onViewReady(this)
+                    engineManager.attachTabToView(tabId, gecko)
+                    viewRef = gecko
+                    onViewReady(gecko)
                 }
             },
-            update = { view ->
-                engineManager.attachTabToView(tabId, view)
-                onViewReady(view)
+            update = { container ->
+                val gecko = container.geckoView
+                container.isAtTop = { engineManager.isTabAtTop(tabId) }
+                engineManager.attachTabToView(tabId, gecko)
+                onViewReady(gecko)
             },
         )
+
+        // Visual Pull-to-Refresh floating indicator
+        if (pullProgress > 0.08f) {
+            val yOffset = (pullProgress * 56f).dp
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(y = yOffset)
+                    .size(40.dp)
+                    .shadow(8.dp, CircleShape)
+                    .clip(CircleShape)
+                    .background(KronoColors.Surface)
+                    .border(
+                        1.5.dp,
+                        if (pullProgress >= 1f) KronoColors.ChronoAmber else KronoColors.HairlineStrong,
+                        CircleShape,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Refresh,
+                    contentDescription = "Actualiser",
+                    tint = if (pullProgress >= 1f) KronoColors.ChronoAmber else KronoColors.InkPrimary,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .rotate(pullProgress * 300f),
+                )
+            }
+        }
+    }
+}
+
+private class PullToRefreshGeckoContainer(
+    context: Context,
+    val geckoView: GeckoView,
+    var isAtTop: () -> Boolean,
+    private val onPullProgress: (Float) -> Unit,
+    private val onRefresh: () -> Unit,
+) : FrameLayout(context) {
+
+    private var startY = 0f
+    private var trackingPull = false
+    private val triggerThresholdPx = 175f
+
+    init {
+        addView(geckoView)
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                if (isAtTop()) {
+                    startY = ev.rawY
+                    trackingPull = true
+                } else {
+                    trackingPull = false
+                }
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (trackingPull) {
+                    val dy = ev.rawY - startY
+                    if (dy > 24f && isAtTop()) {
+                        val progress = ((dy - 24f) / triggerThresholdPx).coerceIn(0f, 1.15f)
+                        onPullProgress(progress)
+                    } else if (dy < -10f) {
+                        trackingPull = false
+                        onPullProgress(0f)
+                    }
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (trackingPull) {
+                    val dy = ev.rawY - startY
+                    trackingPull = false
+                    if (ev.actionMasked == MotionEvent.ACTION_UP && dy > (triggerThresholdPx + 24f) && isAtTop()) {
+                        onRefresh()
+                    } else {
+                        onPullProgress(0f)
+                    }
+                }
+            }
+        }
+        return super.dispatchTouchEvent(ev)
     }
 }
 

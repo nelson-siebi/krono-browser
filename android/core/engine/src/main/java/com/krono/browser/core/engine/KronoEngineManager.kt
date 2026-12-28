@@ -39,7 +39,10 @@ class KronoEngineManager(
     private val savedStates = HashMap<String, GeckoSession.SessionState>()
     private val attachedTabIds = HashSet<String>()
     private val pendingUrls = HashMap<String, String>()
+    private val tabScrollY = HashMap<String, Int>()
     private var hostInForeground: Boolean = true
+
+    fun isTabAtTop(tabId: String): Boolean = (tabScrollY[tabId] ?: 0) <= 4
 
     private val _state = MutableStateFlow(KronoBrowserState())
     val state: StateFlow<KronoBrowserState> = _state.asStateFlow()
@@ -669,6 +672,12 @@ class KronoEngineManager(
                     sessionState: GeckoSession.SessionState,
                 ) {
                     savedStates[tabId] = sessionState
+                }
+            }
+
+            scrollDelegate = object : GeckoSession.ScrollDelegate {
+                override fun onScrollChanged(session: GeckoSession, scrollX: Int, scrollY: Int) {
+                    tabScrollY[tabId] = scrollY
                 }
             }
         }
