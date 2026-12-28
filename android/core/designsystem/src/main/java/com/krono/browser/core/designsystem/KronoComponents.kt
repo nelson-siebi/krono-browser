@@ -14,9 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,38 +24,74 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun KronoStatusTag(
-    label: String,
-    dotColor: Color,
+fun KronoPillBadge(
+    text: String,
     containerColor: Color,
     contentColor: Color,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    Box(
         modifier = modifier
-            .clip(RoundedCornerShape(KronoRadii.Control))
+            .clip(RoundedCornerShape(KronoRadii.Pill))
             .background(containerColor)
-            .border(1.dp, dotColor.copy(alpha = 0.35f), RoundedCornerShape(KronoRadii.Control))
-            .padding(horizontal = 7.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .size(6.dp)
-                .clip(CircleShape)
-                .background(dotColor),
-        )
-        Spacer(Modifier.width(5.dp))
         Text(
-            text = label,
+            text = text,
             style = KronoType.MonoData.copy(fontSize = 11.sp),
             color = contentColor,
             maxLines = 1,
+        )
+    }
+}
+
+@Composable
+fun KronoQuickTile(
+    label: String,
+    icon: ImageVector,
+    active: Boolean,
+    activeColor: Color = KronoColors.ChronoAmber,
+    activeBg: Color = KronoColors.ChronoAmberDim,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val bg = if (active) activeBg else KronoColors.SurfaceElevated
+    val border = if (active) activeColor.copy(alpha = 0.55f) else KronoColors.Hairline
+    val iconColor = if (active) activeColor else KronoColors.InkPrimary
+    val textColor = if (active) activeColor else KronoColors.InkPrimary
+
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(KronoRadii.Squircle))
+            .background(bg)
+            .border(BorderStroke(1.dp, border), RoundedCornerShape(KronoRadii.Squircle))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = iconColor,
+            modifier = Modifier.size(21.dp),
+        )
+        Spacer(Modifier.height(7.dp))
+        Text(
+            text = label,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = textColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
         )
     }
 }
@@ -73,16 +107,16 @@ fun KronoActionChip(
     modifier: Modifier = Modifier,
 ) {
     val bg = if (active) activeBg else KronoColors.SurfaceElevated
-    val border = if (active) activeAccent.copy(alpha = 0.65f) else KronoColors.Hairline
+    val border = if (active) activeAccent.copy(alpha = 0.5f) else KronoColors.Hairline
     val fg = if (active) activeAccent else KronoColors.InkSecondary
 
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(KronoRadii.Control))
+            .clip(RoundedCornerShape(KronoRadii.Pill))
             .background(bg)
-            .border(BorderStroke(1.dp, border), RoundedCornerShape(KronoRadii.Control))
+            .border(BorderStroke(1.dp, border), RoundedCornerShape(KronoRadii.Pill))
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -96,39 +130,8 @@ fun KronoActionChip(
         Text(
             text = label,
             fontSize = 12.sp,
-            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (active) KronoColors.InkPrimary else KronoColors.InkSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-fun KronoMetricCell(
-    label: String,
-    value: String,
-    valueColor: Color = KronoColors.InkPrimary,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(KronoRadii.Control))
-            .background(KronoColors.SurfaceElevated)
-            .border(1.dp, KronoColors.Hairline, RoundedCornerShape(KronoRadii.Control))
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-    ) {
-        Text(
-            text = label.uppercase(),
-            style = KronoType.SectionLabel,
-            color = KronoColors.InkMuted,
-            maxLines = 1,
-        )
-        Spacer(Modifier.height(3.dp))
-        Text(
-            text = value,
-            style = KronoType.MonoMetric,
-            color = valueColor,
+            fontWeight = FontWeight.SemiBold,
+            color = if (active) activeAccent else KronoColors.InkPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -141,27 +144,43 @@ fun KronoSectionHeader(
     trailing: String? = null,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = KronoColors.InkPrimary,
+        )
+        if (trailing != null) {
             Text(
-                text = title.uppercase(),
-                style = KronoType.SectionLabel,
-                color = KronoColors.InkMuted,
+                text = trailing,
+                style = KronoType.MonoData.copy(fontSize = 11.sp),
+                color = KronoColors.InkSecondary,
             )
-            if (trailing != null) {
-                Text(
-                    text = trailing,
-                    style = KronoType.MonoData.copy(fontSize = 11.sp),
-                    color = KronoColors.InkSecondary,
-                )
-            }
         }
-        HorizontalDivider(thickness = 1.dp, color = KronoColors.Hairline)
+    }
+}
+
+@Composable
+fun KronoSheetHandle(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(38.dp)
+                .height(4.dp)
+                .clip(RoundedCornerShape(KronoRadii.Pill))
+                .background(KronoColors.SurfacePressed),
+        )
     }
 }

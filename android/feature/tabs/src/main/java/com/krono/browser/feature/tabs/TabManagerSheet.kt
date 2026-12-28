@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,34 +15,49 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.krono.browser.core.designsystem.KronoActionChip
 import com.krono.browser.core.designsystem.KronoColors
+import com.krono.browser.core.designsystem.KronoPillBadge
 import com.krono.browser.core.designsystem.KronoRadii
-import com.krono.browser.core.designsystem.KronoSectionHeader
-import com.krono.browser.core.designsystem.KronoType
+import com.krono.browser.core.designsystem.KronoSheetHandle
 import com.krono.browser.core.engine.KronoBrowserState
 import com.krono.browser.core.engine.KronoTab
 import com.krono.browser.core.engine.TabLifecycleState
+import kotlin.math.abs
+
+private enum class TabFilter {
+    ALL,
+    PINNED,
+    FROZEN,
+}
 
 @Composable
 fun TabManagerSheetContent(
@@ -54,17 +70,27 @@ fun TabManagerSheetContent(
     onNewTab: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val pinned = browserState.pinnedTabs
-    val active = browserState.activeStandardTabs
-    val frozen = browserState.frozenTabs
+    var filter by remember { mutableStateOf(TabFilter.ALL) }
+
+    val displayedTabs = when (filter) {
+        TabFilter.ALL -> browserState.tabs
+        TabFilter.PINNED -> browserState.pinnedTabs
+        TabFilter.FROZEN -> browserState.frozenTabs
+    }
+
+    val canFreezeAny = browserState.activeStandardTabs.any {
+        it.id != browserState.selectedTabId && !it.isStartPage
+    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(KronoColors.Surface)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .background(KronoColors.Canvas)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
-        // Sheet Header & Global Actions
+        KronoSheetHandle()
+
+        // Top Header + 1-Tap Freeze Action
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -72,117 +98,163 @@ fun TabManagerSheetContent(
         ) {
             Column {
                 Text(
-                    text = "Onglets & Mémoire",
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    text = "Onglets",
+                    fontSize = 21.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.4).sp,
                     color = KronoColors.InkPrimary,
                 )
                 Text(
-                    text = "${pinned.size} épinglé(s) • ${browserState.inMemorySessionCount} en RAM • ${frozen.size} gelé(s)",
-                    style = KronoType.MonoData.copy(fontSize = 11.sp),
+                    text = "${browserState.pinnedCount} tâche(s) • ${browserState.inMemorySessionCount} en RAM • ${browserState.frozenTabs.size} gelé(s)",
+                    fontSize = 11.5.sp,
                     color = KronoColors.InkSecondary,
                 )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val canFreezeAny = active.any {
-                    it.id != browserState.selectedTabId && !it.isStartPage
-                }
-                if (canFreezeAny) {
-                    KronoActionChip(
-                        label = "Geler autres",
-                        icon = Icons.Filled.AcUnit,
-                        active = false,
-                        onClick = onFreezeAllBackground,
-                    )
-                }
+            if (canFreezeAny) {
                 KronoActionChip(
-                    label = "Nouveau",
-                    icon = Icons.Filled.Add,
+                    label = "Geler autres",
+                    icon = Icons.Filled.AcUnit,
                     active = true,
-                    activeAccent = KronoColors.ChronoAmber,
-                    activeBg = KronoColors.ChronoAmberDim,
-                    onClick = onNewTab,
+                    activeAccent = KronoColors.FrozenIce,
+                    activeBg = KronoColors.FrozenIceDim,
+                    onClick = onFreezeAllBackground,
                 )
             }
         }
 
         Spacer(Modifier.height(14.dp))
 
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 440.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (pinned.isNotEmpty()) {
-                item {
-                    KronoSectionHeader(
-                        title = "Tâches longues (Protégées en RAM)",
-                        trailing = "${pinned.size} ACTIF",
-                    )
-                }
-                items(pinned, key = { it.id }) { tab ->
-                    TabLedgerRow(
-                        tab = tab,
-                        isSelected = tab.id == browserState.selectedTabId,
-                        onSelect = { onSelectTab(tab.id) },
-                        onTogglePin = { onTogglePinTab(tab.id) },
-                        onFreeze = null,
-                        onClose = { onCloseTab(tab.id) },
-                    )
-                }
+        // 2-Column Visual Tab Card Grid
+        if (displayedTabs.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(180.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = when (filter) {
+                        TabFilter.PINNED -> "Aucun onglet épinglé en Tâche Longue."
+                        TabFilter.FROZEN -> "Aucun onglet gelé pour le moment."
+                        TabFilter.ALL -> "Aucun onglet ouvert."
+                    },
+                    fontSize = 13.sp,
+                    color = KronoColors.InkSecondary,
+                )
             }
-
-            if (active.isNotEmpty()) {
-                item {
-                    KronoSectionHeader(
-                        title = "Onglets standards",
-                        trailing = "${active.size}",
-                    )
-                }
-                items(active, key = { it.id }) { tab ->
-                    TabLedgerRow(
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 400.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(bottom = 12.dp),
+            ) {
+                items(displayedTabs, key = { it.id }) { tab ->
+                    VisualTabCard(
                         tab = tab,
                         isSelected = tab.id == browserState.selectedTabId,
                         onSelect = { onSelectTab(tab.id) },
                         onTogglePin = if (tab.isStartPage) null else {
                             { onTogglePinTab(tab.id) }
                         },
-                        onFreeze = if (tab.isStartPage || tab.id == browserState.selectedTabId) null else {
+                        onFreeze = if (tab.isStartPage || tab.isPinned || tab.isFrozen || tab.id == browserState.selectedTabId) null else {
                             { onFreezeTab(tab.id) }
                         },
                         onClose = { onCloseTab(tab.id) },
                     )
                 }
             }
+        }
 
-            if (frozen.isNotEmpty()) {
-                item {
-                    KronoSectionHeader(
-                        title = "Onglets gelés (0 Mo RAM)",
-                        trailing = "${frozen.size} VEILLE",
-                    )
-                }
-                items(frozen, key = { it.id }) { tab ->
-                    TabLedgerRow(
-                        tab = tab,
-                        isSelected = tab.id == browserState.selectedTabId,
-                        onSelect = { onSelectTab(tab.id) },
-                        onTogglePin = { onTogglePinTab(tab.id) },
-                        onFreeze = null,
-                        onClose = { onCloseTab(tab.id) },
-                    )
-                }
+        Spacer(Modifier.height(10.dp))
+
+        // Floating Segmented Filter Pill + Accent New-Tab FAB (One UI 8.5 pattern)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(KronoRadii.Pill))
+                    .background(KronoColors.Surface)
+                    .border(1.dp, KronoColors.HairlineStrong, RoundedCornerShape(KronoRadii.Pill))
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                FilterSegmentPill(
+                    label = "Tous (${browserState.tabs.size})",
+                    selected = filter == TabFilter.ALL,
+                    onClick = { filter = TabFilter.ALL },
+                    modifier = Modifier.weight(1f),
+                )
+                FilterSegmentPill(
+                    label = "⚡ ${browserState.pinnedCount}",
+                    selected = filter == TabFilter.PINNED,
+                    onClick = { filter = TabFilter.PINNED },
+                    modifier = Modifier.weight(1f),
+                )
+                FilterSegmentPill(
+                    label = "❄ ${browserState.frozenTabs.size}",
+                    selected = filter == TabFilter.FROZEN,
+                    onClick = { filter = TabFilter.FROZEN },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(KronoColors.ChronoAmber)
+                    .clickable(onClick = onNewTab),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = "Nouvel onglet",
+                    tint = Color(0xFF111111),
+                    modifier = Modifier.size(24.dp),
+                )
             }
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
     }
 }
 
 @Composable
-private fun TabLedgerRow(
+private fun FilterSegmentPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(KronoRadii.Pill))
+            .background(if (selected) KronoColors.InkPrimary else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(vertical = 9.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (selected) KronoColors.Canvas else KronoColors.InkSecondary,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun VisualTabCard(
     tab: KronoTab,
     isSelected: Boolean,
     onSelect: () -> Unit,
@@ -190,94 +262,162 @@ private fun TabLedgerRow(
     onFreeze: (() -> Unit)?,
     onClose: () -> Unit,
 ) {
-    val accentColor = when (tab.lifecycleState) {
-        TabLifecycleState.PINNED_LONG_TASK -> KronoColors.ChronoAmber
-        TabLifecycleState.ACTIVE -> if (isSelected) KronoColors.SignalEmerald else KronoColors.HairlineStrong
-        TabLifecycleState.FROZEN -> KronoColors.FrozenAsh
+    val borderColor = when {
+        tab.isPinned -> KronoColors.ChronoAmber.copy(alpha = 0.7f)
+        isSelected -> KronoColors.SignalEmerald.copy(alpha = 0.7f)
+        else -> KronoColors.Hairline
     }
-    val rowBg = if (isSelected) KronoColors.SurfacePressed else KronoColors.SurfaceElevated
-    val borderColor = if (isSelected) accentColor.copy(alpha = 0.7f) else KronoColors.Hairline
+    val tintTop = when (tab.lifecycleState) {
+        TabLifecycleState.PINNED_LONG_TASK -> KronoColors.ChronoAmber.copy(alpha = 0.12f)
+        TabLifecycleState.ACTIVE -> KronoColors.SignalEmerald.copy(alpha = 0.06f)
+        TabLifecycleState.FROZEN -> Color.Transparent
+    }
+    val favColor = remember(tab.displayHost) { monogramColor(tab.displayHost) }
+    val favLetter = tab.displayHost.firstOrNull()?.uppercaseChar()?.toString() ?: "K"
 
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(KronoRadii.Control))
-            .background(rowBg)
-            .border(1.dp, borderColor, RoundedCornerShape(KronoRadii.Control))
-            .clickable(onClick = onSelect)
-            .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .alpha(if (tab.isFrozen) 0.74f else 1f)
+            .clip(RoundedCornerShape(KronoRadii.Card))
+            .background(KronoColors.Surface)
+            .border(1.dp, borderColor, RoundedCornerShape(KronoRadii.Card))
+            .clickable(onClick = onSelect),
     ) {
-        // Left vertical state rail (2dp precision indicator)
-        Box(
+        // Card Header: Favicon Monogram + Title + Close
+        Row(
             modifier = Modifier
-                .width(3.dp)
-                .height(30.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(accentColor),
-        )
-
-        Spacer(Modifier.width(10.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+                .fillMaxWidth()
+                .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(20.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(favColor),
+                contentAlignment = Alignment.Center,
+            ) {
                 Text(
-                    text = tab.title.ifBlank { tab.displayHost },
-                    fontSize = 14.sp,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (tab.isFrozen) KronoColors.InkSecondary else KronoColors.InkPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+                    text = favLetter,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
                 )
-                if (tab.isDesktopMode) {
-                    Spacer(Modifier.width(6.dp))
-                    Icon(
-                        imageVector = Icons.Filled.DesktopWindows,
-                        contentDescription = "Mode PC",
-                        tint = KronoColors.InkMuted,
-                        modifier = Modifier.size(13.dp),
-                    )
-                }
             }
+            Spacer(Modifier.width(7.dp))
             Text(
-                text = if (tab.isFrozen) "${tab.displayHost} • GELÉ (0 Mo)" else tab.displayHost,
-                style = KronoType.MonoData.copy(fontSize = 11.sp),
-                color = if (tab.isPinned) KronoColors.ChronoAmber else KronoColors.InkMuted,
+                text = tab.title.ifBlank { tab.displayHost },
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = KronoColors.InkPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
-        }
-
-        if (onFreeze != null) {
-            IconButton(onClick = onFreeze, modifier = Modifier.size(34.dp)) {
+            IconButton(onClick = onClose, modifier = Modifier.size(26.dp)) {
                 Icon(
-                    imageVector = Icons.Filled.AcUnit,
-                    contentDescription = "Geler l'onglet",
-                    tint = KronoColors.InkSecondary,
-                    modifier = Modifier.size(17.dp),
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = "Fermer",
+                    tint = KronoColors.InkMuted,
+                    modifier = Modifier.size(14.dp),
                 )
             }
         }
 
-        if (onTogglePin != null) {
-            IconButton(onClick = onTogglePin, modifier = Modifier.size(34.dp)) {
-                Icon(
-                    imageVector = Icons.Filled.Bolt,
-                    contentDescription = if (tab.isPinned) "Retirer de Tâche Longue" else "Épingler en Tâche Longue",
-                    tint = if (tab.isPinned) KronoColors.ChronoAmber else KronoColors.InkMuted,
-                    modifier = Modifier.size(18.dp),
+        // Mini Visual Page Preview Area
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(104.dp)
+                .background(Brush.verticalGradient(listOf(tintTop, Color.Transparent)))
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(
+                    text = tab.displayHost,
+                    fontSize = 10.5.sp,
+                    color = KronoColors.InkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.75f)
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(KronoColors.SurfacePressed),
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.52f)
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(KronoColors.SurfaceElevated),
                 )
             }
-        }
 
-        IconButton(onClick = onClose, modifier = Modifier.size(34.dp)) {
-            Icon(
-                imageVector = Icons.Filled.Close,
-                contentDescription = "Fermer l'onglet",
-                tint = KronoColors.InkMuted,
-                modifier = Modifier.size(17.dp),
-            )
+            // Bottom state badge + quick Pin/Freeze icons
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                when (tab.lifecycleState) {
+                    TabLifecycleState.PINNED_LONG_TASK -> KronoPillBadge(
+                        text = if (tab.isDesktopMode) "⚡ PC" else "⚡ Actif",
+                        containerColor = KronoColors.ChronoAmberDim,
+                        contentColor = KronoColors.ChronoAmber,
+                    )
+                    TabLifecycleState.FROZEN -> KronoPillBadge(
+                        text = "❄ 0 Mo",
+                        containerColor = KronoColors.FrozenIceDim,
+                        contentColor = KronoColors.FrozenIce,
+                    )
+                    TabLifecycleState.ACTIVE -> KronoPillBadge(
+                        text = if (tab.isStartPage) "Accueil" else "En RAM",
+                        containerColor = KronoColors.SignalEmeraldDim,
+                        contentColor = KronoColors.SignalEmerald,
+                    )
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (onFreeze != null) {
+                        IconButton(onClick = onFreeze, modifier = Modifier.size(26.dp)) {
+                            Icon(
+                                imageVector = Icons.Filled.AcUnit,
+                                contentDescription = "Geler",
+                                tint = KronoColors.FrozenIce,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    }
+                    if (onTogglePin != null) {
+                        IconButton(onClick = onTogglePin, modifier = Modifier.size(26.dp)) {
+                            Icon(
+                                imageVector = Icons.Filled.Bolt,
+                                contentDescription = "Tâche Longue",
+                                tint = if (tab.isPinned) KronoColors.ChronoAmber else KronoColors.InkMuted,
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
+}
+
+private fun monogramColor(host: String): Color {
+    val palette = listOf(
+        Color(0xFFE37400),
+        Color(0xFF10A37F),
+        Color(0xFF3B82F6),
+        Color(0xFF6366F1),
+        Color(0xFFD946EF),
+        Color(0xFF0EA5E9),
+        Color(0xFFEF4444),
+    )
+    return palette[abs(host.hashCode()) % palette.size]
 }

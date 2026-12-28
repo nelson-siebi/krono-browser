@@ -12,9 +12,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,13 +32,12 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -56,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -73,7 +73,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.krono.browser.core.designsystem.KronoColors
 import com.krono.browser.core.designsystem.KronoRadii
 import com.krono.browser.core.designsystem.KronoTheme
-import com.krono.browser.core.designsystem.KronoType
+import com.krono.browser.core.downloader.DownloadStatus
 import com.krono.browser.core.downloader.KronoDownloadEngine
 import com.krono.browser.core.engine.KronoBrowserState
 import com.krono.browser.core.engine.KronoEngineManager
@@ -102,6 +102,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var engineManager: KronoEngineManager
     private var isBatteryExempt by mutableStateOf(false)
     private var wakeLockDesired by mutableStateOf(false)
+    private var darkThemeOverride by mutableStateOf<Boolean?>(null)
     private var pendingPinTabId: String? = null
 
     private val notificationPermissionLauncher = registerForActivityResult(
@@ -119,12 +120,14 @@ class MainActivity : ComponentActivity() {
         refreshLocalRuntimeState()
 
         setContent {
-            KronoTheme {
+            val systemDark = isSystemInDarkTheme()
+            val isDark = darkThemeOverride ?: systemDark
+
+            KronoTheme(darkTheme = isDark) {
                 val app = application as KronoApplication
                 val browserState by engineManager.state.collectAsStateWithLifecycle()
                 val runtimeMetrics by RuntimeTelemetry.metrics.collectAsStateWithLifecycle()
 
-                // If user stopped the ForegroundService from the Android notification, unpin all tabs
                 LaunchedEffect(runtimeMetrics.isServiceRunning) {
                     if (!runtimeMetrics.isServiceRunning && browserState.pinnedCount > 0) {
                         engineManager.unpinAllLongTasks()
@@ -139,18 +142,16 @@ class MainActivity : ComponentActivity() {
                     runtimeMetrics = runtimeMetrics,
                     isBatteryExempt = isBatteryExempt,
                     wakeLockDesired = wakeLockDesired,
-                    onTogglePinTab = { tabId ->
-                        requestTogglePinTab(tabId)
-                    },
+                    isDarkTheme = isDark,
+                    onToggleTheme = { darkThemeOverride = !isDark },
+                    onTogglePinTab = { tabId -> requestTogglePinTab(tabId) },
                     onToggleWakeLock = { enabled ->
                         wakeLockDesired = enabled
                         if (runtimeMetrics.isServiceRunning) {
                             KronoForegroundService.setWakeLock(this, enabled)
                         }
                     },
-                    onRequestBatteryExemption = {
-                        openBatteryOptimizationSettings()
-                    },
+                    onRequestBatteryExemption = { openBatteryOptimizationSettings() },
                     onReleaseAllTasks = {
                         engineManager.unpinAllLongTasks()
                         KronoForegroundService.stop(this)
@@ -238,6 +239,8 @@ private fun KronoBrowserShell(
     runtimeMetrics: RuntimeMetrics,
     isBatteryExempt: Boolean,
     wakeLockDesired: Boolean,
+    isDarkTheme: Boolean,
+    onToggleTheme: () -> Unit,
     onTogglePinTab: (String) -> Unit,
     onToggleWakeLock: (Boolean) -> Unit,
     onRequestBatteryExemption: () -> Unit,
@@ -245,6 +248,12 @@ private fun KronoBrowserShell(
     onCloseTab: (String) -> Unit,
 ) {
     val selectedTab = browserState.selectedTab
+    val dlEngine = remember { downloadEngineProvider() }
+    val downloads by dlEngine.downloads.collectAsStateWithLifecycle()
+    val activeDownload = downloads.firstOrNull {
+        it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.PAUSED
+    }
+
     var activeSheet by remember { mutableStateOf(ActiveSheet.NONE) }
     var isEditingUrl by remember { mutableStateOf(false) }
     var urlDraft by remember(selectedTab?.id, selectedTab?.url) {
@@ -279,52 +288,51 @@ private fun KronoBrowserShell(
             .imePadding(),
         color = KronoColors.Canvas,
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            // 1. Flush Full-Bleed Viewport (Start Page OR GeckoView)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-            ) {
-                if (selectedTab == null || selectedTab.isStartPage) {
-                    KronoStartPage(
-                        browserState = browserState,
-                        metrics = runtimeMetrics,
-                        onOpenWorkspace = { url, desktopMode ->
-                            if (desktopMode && selectedTab != null && !selectedTab.isDesktopMode) {
-                                engineManager.toggleDesktopMode(selectedTab.id)
-                            }
-                            engineManager.loadInputInSelectedTab(url)
-                        },
-                        onFocusOmnibar = {
-                            urlDraft = ""
-                            isEditingUrl = true
-                        },
-                    )
-                } else {
-                    GeckoViewHost(
-                        engineManager = engineManager,
-                        selectedTabId = selectedTab.id,
-                    )
-                }
+        Box(modifier = Modifier.fillMaxSize()) {
+            // 1. Full-bleed Viewport (Start Page OR GeckoView)
+            if (selectedTab == null || selectedTab.isStartPage) {
+                KronoStartPage(
+                    browserState = browserState,
+                    metrics = runtimeMetrics,
+                    activeDownload = activeDownload,
+                    onOpenWorkspace = { url, desktopMode ->
+                        if (desktopMode && selectedTab != null && !selectedTab.isDesktopMode) {
+                            engineManager.toggleDesktopMode(selectedTab.id)
+                        }
+                        engineManager.loadInputInSelectedTab(url)
+                    },
+                    onSelectPinnedTab = { tabId -> engineManager.selectTab(tabId) },
+                    onOpenDownloads = { activeSheet = ActiveSheet.DOWNLOADS },
+                    onFocusOmnibar = {
+                        urlDraft = ""
+                        isEditingUrl = true
+                    },
+                )
+            } else {
+                GeckoViewHost(
+                    engineManager = engineManager,
+                    selectedTabId = selectedTab.id,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(bottom = 76.dp),
+                )
             }
 
-            // 2. Thin 2dp Loading Progress Rail
+            // 2. Top thin progress indicator when loading a web page
             if (selectedTab?.isLoading == true) {
                 LinearProgressIndicator(
                     progress = { (selectedTab.progress / 100f).coerceIn(0.05f, 1f) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(2.dp),
+                        .height(2.5.dp)
+                        .align(Alignment.TopCenter),
                     color = KronoColors.ChronoAmber,
-                    trackColor = KronoColors.Surface,
+                    trackColor = Color.Transparent,
                 )
-            } else {
-                HorizontalDivider(thickness = 1.dp, color = KronoColors.Hairline)
             }
 
-            // 3. Thumb-First Bottom Chronometer Dock
-            BottomChronometerDock(
+            // 3. Flagship v2 Floating Pill Bottom Toolbar (Material 3 Expressive / One UI 8.5)
+            FloatingPillBottomToolbar(
                 selectedTab = selectedTab,
                 totalTabCount = browserState.tabs.size,
                 pinnedCount = browserState.pinnedCount,
@@ -345,7 +353,6 @@ private fun KronoBrowserShell(
                     isEditingUrl = false
                     focusManager.clearFocus()
                 },
-                onBack = { engineManager.goBackSelectedTab() },
                 onReloadOrStop = {
                     if (selectedTab?.isLoading == true) engineManager.stopSelectedTab()
                     else engineManager.reloadSelectedTab()
@@ -354,7 +361,10 @@ private fun KronoBrowserShell(
                     selectedTab?.let { if (!it.isStartPage) onTogglePinTab(it.id) }
                 },
                 onOpenTabs = { activeSheet = ActiveSheet.TABS },
-                onOpenTasks = { activeSheet = ActiveSheet.TASKS },
+                onOpenTools = { activeSheet = ActiveSheet.TASKS },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
             )
         }
     }
@@ -364,7 +374,7 @@ private fun KronoBrowserShell(
         ModalBottomSheet(
             onDismissRequest = { activeSheet = ActiveSheet.NONE },
             sheetState = sheetState,
-            containerColor = KronoColors.Surface,
+            containerColor = if (activeSheet == ActiveSheet.TABS) KronoColors.Canvas else KronoColors.Surface,
             shape = RoundedCornerShape(topStart = KronoRadii.Sheet, topEnd = KronoRadii.Sheet),
             dragHandle = null,
         ) {
@@ -387,19 +397,21 @@ private fun KronoBrowserShell(
                 ActiveSheet.TASKS -> TaskControlSheetContent(
                     browserState = browserState,
                     metrics = runtimeMetrics,
+                    activeDownloadCount = downloads.count { it.status == DownloadStatus.RUNNING },
                     wakeLockEnabled = wakeLockDesired,
                     isBatteryExempt = isBatteryExempt,
+                    isDarkTheme = isDarkTheme,
+                    onTogglePinCurrentTab = {
+                        selectedTab?.let { if (!it.isStartPage) onTogglePinTab(it.id) }
+                    },
                     onToggleWakeLock = onToggleWakeLock,
                     onRequestBatteryExemption = onRequestBatteryExemption,
                     onToggleDesktopModeCurrentTab = {
                         selectedTab?.let { engineManager.toggleDesktopMode(it.id) }
                     },
+                    onToggleTheme = onToggleTheme,
                     onOpenExtensions = { activeSheet = ActiveSheet.EXTENSIONS },
                     onOpenDownloads = { activeSheet = ActiveSheet.DOWNLOADS },
-                    onSelectPinnedTab = { tabId ->
-                        engineManager.selectTab(tabId)
-                        activeSheet = ActiveSheet.NONE
-                    },
                     onReleaseAllTasks = onReleaseAllTasks,
                 )
                 ActiveSheet.EXTENSIONS -> {
@@ -413,8 +425,6 @@ private fun KronoBrowserShell(
                     )
                 }
                 ActiveSheet.DOWNLOADS -> {
-                    val dlEngine = remember { downloadEngineProvider() }
-                    val downloads by dlEngine.downloads.collectAsStateWithLifecycle()
                     DownloadsSheetContent(
                         downloads = downloads,
                         onStartDownload = { url, segs -> dlEngine.enqueue(url, segs) },
@@ -430,7 +440,7 @@ private fun KronoBrowserShell(
 }
 
 @Composable
-private fun BottomChronometerDock(
+private fun FloatingPillBottomToolbar(
     selectedTab: KronoTab?,
     totalTabCount: Int,
     pinnedCount: Int,
@@ -441,51 +451,36 @@ private fun BottomChronometerDock(
     onStartEditingUrl: () -> Unit,
     onSubmitUrl: () -> Unit,
     onCancelEditUrl: () -> Unit,
-    onBack: () -> Unit,
     onReloadOrStop: () -> Unit,
     onTogglePinCurrent: () -> Unit,
     onOpenTabs: () -> Unit,
-    onOpenTasks: () -> Unit,
+    onOpenTools: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(KronoColors.Surface)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        if (!isEditingUrl) {
-            IconButton(
-                onClick = onBack,
-                enabled = selectedTab?.canGoBack == true,
-                modifier = Modifier.size(36.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Retour",
-                    tint = if (selectedTab?.canGoBack == true) KronoColors.InkPrimary else KronoColors.InkMuted,
-                    modifier = Modifier.size(19.dp),
-                )
-            }
-        }
+    val isPinned = selectedTab?.isPinned == true
+    val isStartPage = selectedTab == null || selectedTab.isStartPage
+    val pillBorder = when {
+        isEditingUrl -> KronoColors.ChronoAmber
+        isPinned -> KronoColors.ChronoAmber.copy(alpha = 0.65f)
+        else -> KronoColors.HairlineStrong
+    }
 
-        // Omnibar Pill
-        val isPinned = selectedTab?.isPinned == true
-        val omnibarBorder = when {
-            isEditingUrl -> KronoColors.ChronoAmber
-            isPinned -> KronoColors.ChronoAmber.copy(alpha = 0.6f)
-            else -> KronoColors.HairlineStrong
-        }
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        // Main Floating Pill Omnibar
         Row(
             modifier = Modifier
                 .weight(1f)
-                .height(40.dp)
-                .clip(RoundedCornerShape(KronoRadii.Surface))
-                .background(KronoColors.SurfaceElevated)
-                .border(1.dp, omnibarBorder, RoundedCornerShape(KronoRadii.Surface))
+                .height(54.dp)
+                .shadow(14.dp, RoundedCornerShape(KronoRadii.Pill), clip = false)
+                .clip(RoundedCornerShape(KronoRadii.Pill))
+                .background(KronoColors.Glass)
+                .border(1.dp, pillBorder, RoundedCornerShape(KronoRadii.Pill))
                 .clickable(enabled = !isEditingUrl, onClick = onStartEditingUrl)
-                .padding(horizontal = 12.dp),
+                .padding(start = 15.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (isEditingUrl) {
@@ -499,110 +494,114 @@ private fun BottomChronometerDock(
                     textStyle = TextStyle(
                         color = KronoColors.InkPrimary,
                         fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
                     ),
                     cursorBrush = SolidColor(KronoColors.ChronoAmber),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = { onSubmitUrl() }),
+                    decorationBox = { inner ->
+                        if (urlDraft.isEmpty()) {
+                            Text(
+                                text = "Rechercher ou URL…",
+                                fontSize = 14.sp,
+                                color = KronoColors.InkMuted,
+                            )
+                        }
+                        inner()
+                    },
                 )
-                IconButton(onClick = onCancelEditUrl, modifier = Modifier.size(28.dp)) {
+                IconButton(onClick = onCancelEditUrl, modifier = Modifier.size(36.dp)) {
                     Icon(
                         imageVector = Icons.Filled.Close,
                         contentDescription = "Annuler",
                         tint = KronoColors.InkSecondary,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             } else {
+                Icon(
+                    imageVector = Icons.Filled.Search,
+                    contentDescription = null,
+                    tint = if (isPinned) KronoColors.ChronoAmber else KronoColors.InkMuted,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(9.dp))
                 Text(
-                    text = selectedTab?.displayHost ?: "krono://start",
-                    style = KronoType.MonoData.copy(fontSize = 12.5.sp),
-                    color = if (selectedTab?.isStartPage == true) KronoColors.InkMuted else KronoColors.InkPrimary,
+                    text = if (isStartPage) "Rechercher ou URL…" else selectedTab.displayHost,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (isStartPage) KronoColors.InkMuted else KronoColors.InkPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                if (selectedTab != null && !selectedTab.isStartPage) {
-                    IconButton(onClick = onReloadOrStop, modifier = Modifier.size(28.dp)) {
+
+                if (!isStartPage) {
+                    IconButton(onClick = onTogglePinCurrent, modifier = Modifier.size(36.dp)) {
+                        Icon(
+                            imageVector = Icons.Filled.Bolt,
+                            contentDescription = "Mode Tâche Longue",
+                            tint = if (isPinned) KronoColors.ChronoAmber else KronoColors.InkSecondary,
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
+                    IconButton(onClick = onReloadOrStop, modifier = Modifier.size(34.dp)) {
                         Icon(
                             imageVector = if (selectedTab.isLoading) Icons.Filled.Close else Icons.Filled.Refresh,
                             contentDescription = "Recharger",
                             tint = KronoColors.InkSecondary,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(17.dp),
+                        )
+                    }
+                }
+
+                // Bordered Tab Counter Square inside Pill
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onOpenTabs),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(23.dp)
+                            .clip(RoundedCornerShape(7.dp))
+                            .border(
+                                1.8.dp,
+                                if (pinnedCount > 0) KronoColors.ChronoAmber else KronoColors.InkPrimary,
+                                RoundedCornerShape(7.dp),
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = totalTabCount.toString(),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = KronoColors.InkPrimary,
                         )
                     }
                 }
             }
         }
 
+        // Separate Circular Quick-Tools FAB (One UI 8.5 / Material 3 Expressive)
         if (!isEditingUrl) {
-            // 1-Tap Long-Task Pin Toggle
             Box(
                 modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(KronoRadii.Control))
-                    .background(if (isPinned) KronoColors.ChronoAmberDim else KronoColors.SurfaceElevated)
-                    .border(
-                        1.dp,
-                        if (isPinned) KronoColors.ChronoAmber else KronoColors.Hairline,
-                        RoundedCornerShape(KronoRadii.Control),
-                    )
-                    .clickable(enabled = selectedTab != null && !selectedTab.isStartPage, onClick = onTogglePinCurrent),
+                    .size(54.dp)
+                    .shadow(14.dp, CircleShape, clip = false)
+                    .clip(CircleShape)
+                    .background(KronoColors.Glass)
+                    .border(1.dp, KronoColors.HairlineStrong, CircleShape)
+                    .clickable(onClick = onOpenTools),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Filled.Bolt,
-                    contentDescription = "Mode Tâche Longue",
-                    tint = when {
-                        isPinned -> KronoColors.ChronoAmber
-                        selectedTab?.isStartPage == true -> KronoColors.InkMuted.copy(alpha = 0.45f)
-                        else -> KronoColors.InkSecondary
-                    },
-                    modifier = Modifier.size(19.dp),
-                )
-            }
-
-            // Tab Counter Badge (Tabular Monospace)
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(KronoRadii.Control))
-                    .background(KronoColors.SurfaceElevated)
-                    .border(1.dp, KronoColors.Hairline, RoundedCornerShape(KronoRadii.Control))
-                    .clickable(onClick = onOpenTabs),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = totalTabCount.toString(),
-                    style = KronoType.MonoData.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp),
-                    color = KronoColors.InkPrimary,
-                )
-                if (pinnedCount > 0) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(4.dp)
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(KronoColors.ChronoAmber),
-                    )
-                }
-            }
-
-            // Task & Runtime Control Center
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(KronoRadii.Control))
-                    .background(KronoColors.SurfaceElevated)
-                    .border(1.dp, KronoColors.Hairline, RoundedCornerShape(KronoRadii.Control))
-                    .clickable(onClick = onOpenTasks),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Tune,
-                    contentDescription = "Centre de contrôle",
-                    tint = if (pinnedCount > 0) KronoColors.ChronoAmber else KronoColors.InkSecondary,
-                    modifier = Modifier.size(18.dp),
+                    imageVector = Icons.Filled.GridView,
+                    contentDescription = "Outils Krono",
+                    tint = if (pinnedCount > 0) KronoColors.ChronoAmber else KronoColors.InkPrimary,
+                    modifier = Modifier.size(21.dp),
                 )
             }
         }
@@ -613,20 +612,18 @@ private fun BottomChronometerDock(
 private fun GeckoViewHost(
     engineManager: KronoEngineManager,
     selectedTabId: String,
+    modifier: Modifier = Modifier,
 ) {
     var viewRef by remember { mutableStateOf<GeckoView?>(null) }
 
     DisposableEffect(engineManager) {
         onDispose {
-            // Release visual surface only; keep all open GeckoSessions alive in KronoEngineManager
             viewRef?.let { engineManager.detachFromView(it) }
         }
     }
 
     AndroidView(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black),
+        modifier = modifier.background(Color.Black),
         factory = { context ->
             GeckoView(context).apply {
                 layoutParams = ViewGroup.LayoutParams(
@@ -638,8 +635,7 @@ private fun GeckoViewHost(
             }
         },
         update = { view ->
-            // Re-bind whenever the selected tab changes
-            selectedTabId.length // ensure Compose tracks selectedTabId
+            selectedTabId.length
             engineManager.attachSelectedToView(view)
         },
     )
