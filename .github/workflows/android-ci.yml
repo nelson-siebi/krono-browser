@@ -14,9 +14,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Run Rust Core unit & E2E tests
-        working-directory: core-rust
-        run: cargo test -- --nocapture
+      - name: Run Rust Core & Desktop tests
+        run: |
+          cargo test --manifest-path core-rust/Cargo.toml -- --nocapture
+          cargo test --manifest-path desktop/Cargo.toml -- --nocapture
 
   build-android:
     runs-on: ubuntu-latest

@@ -69,6 +69,7 @@ dependencies {
     implementation(project(":feature:tasks"))
     implementation(project(":feature:extensions"))
     implementation(project(":feature:downloads"))
+    implementation(project(":feature:ai"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

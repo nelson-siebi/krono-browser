@@ -92,6 +92,8 @@ import com.krono.browser.core.runtime.BatteryOptimizationHelper
 import com.krono.browser.core.runtime.KronoForegroundService
 import com.krono.browser.core.runtime.RuntimeMetrics
 import com.krono.browser.core.runtime.RuntimeTelemetry
+import com.krono.browser.feature.ai.AiAssistantSheetContent
+import com.krono.browser.feature.ai.KronoAiManager
 import com.krono.browser.feature.downloads.DownloadsSheetContent
 import com.krono.browser.feature.extensions.ExtensionsSheetContent
 import com.krono.browser.feature.tabs.TabManagerSheetContent
@@ -104,6 +106,7 @@ private enum class ActiveSheet {
     TASKS,
     EXTENSIONS,
     DOWNLOADS,
+    AI,
 }
 
 class MainActivity : ComponentActivity() {
@@ -147,6 +150,7 @@ class MainActivity : ComponentActivity() {
                     engineManager = engineManager,
                     extensionManagerProvider = { app.extensionManager },
                     downloadEngineProvider = { app.downloadEngine },
+                    aiManagerProvider = { app.aiManager },
                     browserState = browserState,
                     runtimeMetrics = runtimeMetrics,
                     isBatteryExempt = isBatteryExempt,
@@ -244,6 +248,7 @@ private fun KronoBrowserShell(
     engineManager: KronoEngineManager,
     extensionManagerProvider: () -> KronoExtensionManager,
     downloadEngineProvider: () -> KronoDownloadEngine,
+    aiManagerProvider: () -> KronoAiManager,
     browserState: KronoBrowserState,
     runtimeMetrics: RuntimeMetrics,
     isBatteryExempt: Boolean,
@@ -450,6 +455,7 @@ private fun KronoBrowserShell(
                     onToggleTheme = onToggleTheme,
                     onOpenExtensions = { activeSheet = ActiveSheet.EXTENSIONS },
                     onOpenDownloads = { activeSheet = ActiveSheet.DOWNLOADS },
+                    onOpenAi = { activeSheet = ActiveSheet.AI },
                     onReleaseAllTasks = onReleaseAllTasks,
                 )
                 ActiveSheet.EXTENSIONS -> {
@@ -469,6 +475,26 @@ private fun KronoBrowserShell(
                         onPause = { id -> dlEngine.pause(id) },
                         onResume = { id -> dlEngine.resume(id) },
                         onRemove = { id -> dlEngine.remove(id) },
+                    )
+                }
+                ActiveSheet.AI -> {
+                    val aiManager = remember { aiManagerProvider() }
+                    val aiState by aiManager.state.collectAsStateWithLifecycle()
+                    AiAssistantSheetContent(
+                        uiState = aiState,
+                        activeTabTitle = focusedTab?.takeIf { !it.isStartPage }?.title,
+                        activeTabUrl = focusedTab?.takeIf { !it.isStartPage }?.url,
+                        onSendPrompt = { prompt ->
+                            aiManager.sendPrompt(
+                                userPrompt = prompt,
+                                activeTabTitle = focusedTab?.takeIf { !it.isStartPage }?.title,
+                                activeTabUrl = focusedTab?.takeIf { !it.isStartPage }?.url,
+                            )
+                        },
+                        onSaveConfig = { provider, key, model, endpoint ->
+                            aiManager.updateConfig(provider, key, model, endpoint)
+                        },
+                        onClearChat = { aiManager.clearConversation() },
                     )
                 }
                 ActiveSheet.NONE -> Unit

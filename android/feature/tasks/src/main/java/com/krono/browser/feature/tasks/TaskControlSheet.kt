@@ -54,6 +54,7 @@ fun TaskControlSheetContent(
     onToggleTheme: () -> Unit,
     onOpenExtensions: () -> Unit,
     onOpenDownloads: () -> Unit,
+    onOpenAi: () -> Unit,
     onReleaseAllTasks: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -97,10 +98,11 @@ fun TaskControlSheetContent(
                 )
             }
 
-            KronoPillBadge(
-                text = if (browserState.pinnedCount > 0) "⚡ ${browserState.pinnedCount} actif(s)" else "Veille",
-                containerColor = if (browserState.pinnedCount > 0) KronoColors.ChronoAmberDim else KronoColors.SurfaceElevated,
-                contentColor = if (browserState.pinnedCount > 0) KronoColors.ChronoAmber else KronoColors.InkSecondary,
+            KronoActionChip(
+                label = "Krono IA",
+                icon = Icons.Filled.Bolt,
+                active = true,
+                onClick = onOpenAi,
             )
         }
 
