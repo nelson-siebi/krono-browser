@@ -265,10 +265,12 @@ class KronoForegroundService : Service() {
             val speedPart = if (downloadSpeedBps > 0L) "${formatBytes(downloadSpeedBps)}/s" else "Connexion…"
             val etaPart = formatEta(downloadEtaSeconds)
             val extraTasks = if (pinnedTaskCount > 0) " • $pinnedTaskCount tâche(s) ⚡" else ""
-            val contentText = "$sizePart • $speedPart • $etaPart$extraTasks"
+            val fileTypeLabel = detectFileCategoryLabel(downloadFileName)
+            val contentText = "$fileTypeLabel • $sizePart • $speedPart • $etaPart$extraTasks"
 
             return NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.stat_sys_download)
+                .setLargeIcon(buildFileTypeBadgeBitmap(downloadFileName))
                 .setContentTitle(title)
                 .setContentText(contentText)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(contentText))
@@ -416,10 +418,12 @@ class KronoForegroundService : Service() {
                     )
                 }
 
+                val catLabel = detectFileCategoryLabel(fileName)
                 val notification = NotificationCompat.Builder(context, CHANNEL_DONE_ID)
                     .setSmallIcon(android.R.drawable.stat_sys_download_done)
-                    .setContentTitle("Téléchargement terminé")
-                    .setContentText("$fileName (${formatBytes(sizeBytes)}) • Toucher pour ouvrir")
+                    .setLargeIcon(buildFileTypeBadgeBitmap(fileName))
+                    .setContentTitle("$catLabel téléchargé")
+                    .setContentText("$fileName (${formatBytes(sizeBytes)}) • Enregistré dans Téléchargements/Krono")
                     .setAutoCancel(true)
                     .setContentIntent(pi)
                     .build()
@@ -443,6 +447,57 @@ class KronoForegroundService : Service() {
                 action = ACTION_STOP
             }
             runCatching { context.startService(intent) }
+        }
+
+        private fun detectFileCategoryLabel(fileName: String): String {
+            val ext = fileName.substringAfterLast('.', "").lowercase()
+            return when (ext) {
+                "mp4", "mkv", "webm", "mov", "avi", "m4v" -> "Vidéo"
+                "mp3", "m4a", "wav", "ogg", "flac", "aac" -> "Audio"
+                "jpg", "jpeg", "png", "webp", "gif", "bmp", "svg" -> "Image"
+                "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv" -> "Document"
+                "apk", "xapk", "apkm" -> "Application APK"
+                "zip", "rar", "7z", "tar", "gz" -> "Archive"
+                else -> "Fichier"
+            }
+        }
+
+        private fun buildFileTypeBadgeBitmap(fileName: String): android.graphics.Bitmap {
+            val ext = fileName.substringAfterLast('.', "").lowercase()
+            val (bgHex, shortTag) = when (ext) {
+                "mp4", "mkv", "webm", "mov", "avi", "m4v" -> 0xFF4F46E5.toInt() to (ext.uppercase().take(4).ifBlank { "VID" })
+                "mp3", "m4a", "wav", "ogg", "flac", "aac" -> 0xFF0891B2.toInt() to (ext.uppercase().take(4).ifBlank { "AUD" })
+                "jpg", "jpeg", "png", "webp", "gif", "bmp" -> 0xFF059669.toInt() to (ext.uppercase().take(4).ifBlank { "IMG" })
+                "pdf" -> 0xFFDC2626.toInt() to "PDF"
+                "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv" -> 0xFF2563EB.toInt() to (ext.uppercase().take(4).ifBlank { "DOC" })
+                "apk", "xapk", "apkm" -> 0xFF16A34A.toInt() to "APK"
+                "zip", "rar", "7z", "tar", "gz" -> 0xFFD97706.toInt() to (ext.uppercase().take(4).ifBlank { "ZIP" })
+                else -> 0xFF334155.toInt() to (ext.uppercase().take(4).ifBlank { "FILE" })
+            }
+            val size = 128
+            val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(bmp)
+            val bgPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = bgHex
+            }
+            val rect = android.graphics.RectF(4f, 4f, size - 4f, size - 4f)
+            canvas.drawRoundRect(rect, 30f, 30f, bgPaint)
+
+            // Crisp corner fold accent
+            val accentPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0x33FFFFFF
+            }
+            canvas.drawRoundRect(android.graphics.RectF(18f, 18f, size - 18f, 44f), 10f, 10f, accentPaint)
+
+            val textPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.WHITE
+                textSize = if (shortTag.length <= 3) 38f else 31f
+                typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+                textAlign = android.graphics.Paint.Align.CENTER
+            }
+            val yPos = (size / 2f) - ((textPaint.descent() + textPaint.ascent()) / 2f) + 12f
+            canvas.drawText(shortTag, size / 2f, yPos, textPaint)
+            return bmp
         }
 
         private fun formatBytes(bytes: Long): String {

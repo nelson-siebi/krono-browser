@@ -6,6 +6,9 @@ on:
     tags:
       - "v*"
 
+permissions:
+  contents: write
+
 jobs:
   build-desktop:
     strategy:
@@ -37,7 +40,7 @@ jobs:
         with:
           projectPath: desktop/src-tauri
           tagName: v__VERSION__
-          releaseName: "Krono Browser Desktop v__VERSION__"
-          releaseBody: "Installateurs natifs Windows & Linux pour Krono Browser."
-          releaseDraft: true
-          prerelease: true
+          releaseName: "Krono Browser v__VERSION__"
+          releaseBody: "Installateurs natifs Windows (.exe/.msi) & Linux (.deb/.AppImage) pour Krono Browser par Nelsius Studio."
+          releaseDraft: false
+          prerelease: false

@@ -40,6 +40,7 @@ class KronoEngineManager(
     private val savedStates = HashMap<String, GeckoSession.SessionState>()
     private val attachedTabIds = HashSet<String>()
     private val pendingUrls = HashMap<String, String>()
+    private val deadSessionTabIds = HashSet<String>()
     private val tabScrollY = HashMap<String, Int>()
     private var hostInForeground: Boolean = true
 
@@ -270,6 +271,7 @@ class KronoEngineManager(
     }
 
     fun closeTab(tabId: String) {
+        val closingTab = _state.value.tabs.firstOrNull { it.id == tabId }
         sessions.remove(tabId)?.let { session ->
             session.setActive(false)
             session.close()
@@ -277,14 +279,25 @@ class KronoEngineManager(
         savedStates.remove(tabId)
         attachedTabIds.remove(tabId)
         pendingUrls.remove(tabId)
+        deadSessionTabIds.remove(tabId)
         _thumbnails.update { it - tabId }
 
         _state.update { current ->
+            val updatedRecent = if (closingTab != null && !closingTab.isStartPage && closingTab.url.isNotBlank()) {
+                val rec = ClosedTabRecord(
+                    url = closingTab.url,
+                    title = closingTab.title.ifBlank { closingTab.displayHost },
+                )
+                (listOf(rec) + current.recentlyClosedTabs.filterNot { it.url == closingTab.url }).take(15)
+            } else {
+                current.recentlyClosedTabs
+            }
             val remaining = current.tabs.filterNot { it.id == tabId }
             if (remaining.isEmpty()) {
                 val fresh = KronoTab()
                 current.copy(
                     tabs = listOf(fresh),
+                    recentlyClosedTabs = updatedRecent,
                     selectedTabId = fresh.id,
                     secondaryTabId = null,
                     activePane = SplitPane.PRIMARY,
@@ -309,6 +322,7 @@ class KronoEngineManager(
                 }
                 current.copy(
                     tabs = remaining,
+                    recentlyClosedTabs = updatedRecent,
                     selectedTabId = nextPrimary,
                     secondaryTabId = nextSecondary,
                     activePane = nextPane,
@@ -316,6 +330,24 @@ class KronoEngineManager(
             }
         }
         syncSessionActiveStates()
+    }
+
+    fun reopenClosedTab(closedId: String) {
+        val record = _state.value.recentlyClosedTabs.firstOrNull { it.id == closedId } ?: return
+        _state.update { cur ->
+            cur.copy(recentlyClosedTabs = cur.recentlyClosedTabs.filterNot { it.id == closedId })
+        }
+        createTab(url = record.url, select = true)
+    }
+
+    fun closeTabs(tabIds: Set<String>) {
+        tabIds.forEach { closeTab(it) }
+    }
+
+    fun freezeTabs(tabIds: Set<String>): Int {
+        var count = 0
+        tabIds.forEach { if (freezeTab(it)) count++ }
+        return count
     }
 
     fun loadInputInFocusedTab(rawInput: String) {
@@ -328,6 +360,7 @@ class KronoEngineManager(
         val normalizedUrl = normalizeInputToUrl(rawInput, currentSearchEngine())
         if (normalizedUrl.isEmpty()) return
 
+        deadSessionTabIds.remove(tab.id)
         // Set loading state IMMEDIATELY so the user sees an instant loader & progress bar
         updateTab(tab.id) {
             it.copy(
@@ -340,7 +373,7 @@ class KronoEngineManager(
             )
         }
 
-        ensureSessionOpen(tab.id, tab.isDesktopMode)
+        ensureSessionOpen(tab.id, tab.isDesktopMode, tab.userAgentProfile)
         scheduleOrLoadUrl(tab.id, normalizedUrl)
         syncSessionActiveStates()
     }
@@ -349,7 +382,17 @@ class KronoEngineManager(
         val focused = _state.value.focusedTab ?: return
         if (focused.isStartPage) return
         updateTab(focused.id) { it.copy(isLoading = true, progress = 15) }
-        sessions[focused.id]?.reload()
+        val existing = sessions[focused.id]
+        if (focused.id in deadSessionTabIds || existing == null || !existing.isOpen) {
+            val fresh = recoverDeadSession(focused.id)
+            if (fresh != null && focused.url.isNotBlank()) {
+                fresh.setActive(true)
+                fresh.loadUri(focused.url)
+            }
+        } else {
+            existing.setActive(true)
+            existing.reload()
+        }
     }
 
     fun stopFocusedTab() {
@@ -444,17 +487,36 @@ class KronoEngineManager(
 
     fun toggleDesktopMode(tabId: String) {
         val tab = _state.value.tabs.firstOrNull { it.id == tabId } ?: return
-        val nextDesktop = !tab.isDesktopMode
-        updateTab(tabId) { it.copy(isDesktopMode = nextDesktop) }
+        val nextProfile = if (tab.isDesktopMode) {
+            DeviceUserAgentProfile.ANDROID_MOBILE
+        } else {
+            DeviceUserAgentProfile.WINDOWS_DESKTOP
+        }
+        setUserAgentProfile(tabId, nextProfile)
+    }
+
+    fun setUserAgentProfile(tabId: String, profile: DeviceUserAgentProfile) {
+        val tab = _state.value.tabs.firstOrNull { it.id == tabId } ?: return
+        updateTab(tabId) {
+            it.copy(
+                isDesktopMode = profile.isDesktopViewport,
+                userAgentProfile = profile,
+            )
+        }
         sessions[tabId]?.let { session ->
-            session.settings.userAgentMode = if (nextDesktop) {
+            session.settings.userAgentMode = if (profile.isDesktopViewport) {
                 GeckoSessionSettings.USER_AGENT_MODE_DESKTOP
             } else {
                 GeckoSessionSettings.USER_AGENT_MODE_MOBILE
             }
+            session.settings.userAgentOverride = profile.customUserAgent
             if (!tab.isStartPage) {
                 updateTab(tabId) { it.copy(isLoading = true, progress = 15) }
-                session.reload()
+                if (tabId in deadSessionTabIds || !session.isOpen) {
+                    recoverDeadSession(tabId)?.loadUri(tab.url)
+                } else {
+                    session.reload()
+                }
             }
         }
     }
@@ -546,8 +608,10 @@ class KronoEngineManager(
         val tab = _state.value.tabs.firstOrNull { it.id == tabId }
         val session = if (tab == null || tab.isStartPage || tab.isFrozen) {
             null
+        } else if (tabId in deadSessionTabIds || sessions[tabId]?.isOpen == false) {
+            recoverDeadSession(tabId)
         } else {
-            sessions[tabId] ?: ensureSessionOpen(tab.id, tab.isDesktopMode)
+            sessions[tabId] ?: ensureSessionOpen(tab.id, tab.isDesktopMode, tab.userAgentProfile)
         }
         if (session == null) {
             releaseViewSession(geckoView)
@@ -559,12 +623,33 @@ class KronoEngineManager(
         }
         attachedTabIds.add(tabId)
         session.setActive(true)
+        session.setFocused(true)
 
         // Flush any URL that was requested before GeckoView attached its GeckoDisplay
         val queuedUrl = pendingUrls.remove(tabId)
         if (!queuedUrl.isNullOrBlank()) {
             session.loadUri(queuedUrl)
         }
+    }
+
+    private fun recoverDeadSession(tabId: String): GeckoSession? {
+        val tab = _state.value.tabs.firstOrNull { it.id == tabId } ?: return null
+        deadSessionTabIds.remove(tabId)
+        sessions.remove(tabId)?.let { old ->
+            runCatching { old.setActive(false) }
+            runCatching { old.close() }
+        }
+        val fresh = ensureSessionOpen(tab.id, tab.isDesktopMode, tab.userAgentProfile)
+        fresh.setActive(true)
+        val saved = savedStates[tabId]
+        if (saved != null) {
+            updateTab(tabId) { it.copy(isLoading = true, progress = 18) }
+            fresh.restoreState(saved)
+        } else if (tab.url.isNotBlank()) {
+            updateTab(tabId) { it.copy(isLoading = true, progress = 18) }
+            pendingUrls[tabId] = tab.url
+        }
+        return fresh
     }
 
     fun detachFromView(geckoView: GeckoView) {
@@ -593,6 +678,7 @@ class KronoEngineManager(
     }
 
     private fun wakeFrozenTab(tab: KronoTab) {
+        deadSessionTabIds.remove(tab.id)
         updateTab(tab.id) {
             it.copy(
                 lifecycleState = TabLifecycleState.ACTIVE,
@@ -600,7 +686,7 @@ class KronoEngineManager(
                 progress = 15,
             )
         }
-        val session = ensureSessionOpen(tab.id, tab.isDesktopMode)
+        val session = ensureSessionOpen(tab.id, tab.isDesktopMode, tab.userAgentProfile)
         session.setActive(true)
         val saved = savedStates[tab.id]
         if (saved != null) {
@@ -610,17 +696,34 @@ class KronoEngineManager(
         }
     }
 
-    private fun ensureSessionOpen(tabId: String, desktopMode: Boolean): GeckoSession {
-        sessions[tabId]?.let { return it }
+    private fun ensureSessionOpen(
+        tabId: String,
+        desktopMode: Boolean,
+        userAgentProfile: DeviceUserAgentProfile = if (desktopMode) {
+            DeviceUserAgentProfile.WINDOWS_DESKTOP
+        } else {
+            DeviceUserAgentProfile.ANDROID_MOBILE
+        },
+    ): GeckoSession {
+        sessions[tabId]?.let { existing ->
+            if (existing.isOpen && tabId !in deadSessionTabIds) return existing
+            sessions.remove(tabId)
+            runCatching { existing.close() }
+        }
+        deadSessionTabIds.remove(tabId)
 
         val strictTracking = settingsRepo?.settings?.value?.trackingProtectionStrict ?: true
-        val settings = GeckoSessionSettings.Builder()
+        val effectiveDesktop = desktopMode || userAgentProfile.isDesktopViewport
+        val settingsBuilder = GeckoSessionSettings.Builder()
             .useTrackingProtection(strictTracking)
             .userAgentMode(
-                if (desktopMode) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP
+                if (effectiveDesktop) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP
                 else GeckoSessionSettings.USER_AGENT_MODE_MOBILE,
             )
-            .build()
+        if (!userAgentProfile.customUserAgent.isNullOrBlank()) {
+            settingsBuilder.userAgentOverride(userAgentProfile.customUserAgent)
+        }
+        val settings = settingsBuilder.build()
 
         val session = GeckoSession(settings).apply {
             navigationDelegate = object : GeckoSession.NavigationDelegate {
@@ -686,16 +789,39 @@ class KronoEngineManager(
                 }
 
                 override fun onCrash(session: GeckoSession) {
+                    deadSessionTabIds.add(tabId)
                     updateTab(tabId) { it.copy(isLoading = false, progress = 0) }
-                    runCatching {
-                        if (!session.isOpen) session.open(geckoRuntime)
-                        val url = _state.value.tabs.firstOrNull { it.id == tabId }?.url
-                        if (!url.isNullOrBlank()) session.loadUri(url)
+                    if (tabId in attachedTabIds) {
+                        runCatching {
+                            if (!session.isOpen) session.open(geckoRuntime)
+                            deadSessionTabIds.remove(tabId)
+                            val url = _state.value.tabs.firstOrNull { it.id == tabId }?.url
+                            if (!url.isNullOrBlank()) {
+                                updateTab(tabId) { it.copy(isLoading = true, progress = 18) }
+                                session.loadUri(url)
+                            }
+                        }
                     }
                 }
 
                 override fun onKill(session: GeckoSession) {
+                    deadSessionTabIds.add(tabId)
                     updateTab(tabId) { it.copy(isLoading = false, progress = 0) }
+                    if (tabId in attachedTabIds) {
+                        runCatching {
+                            if (!session.isOpen) session.open(geckoRuntime)
+                            deadSessionTabIds.remove(tabId)
+                            val saved = savedStates[tabId]
+                            val url = _state.value.tabs.firstOrNull { it.id == tabId }?.url
+                            if (saved != null) {
+                                updateTab(tabId) { it.copy(isLoading = true, progress = 18) }
+                                session.restoreState(saved)
+                            } else if (!url.isNullOrBlank()) {
+                                updateTab(tabId) { it.copy(isLoading = true, progress = 18) }
+                                session.loadUri(url)
+                            }
+                        }
+                    }
                 }
 
                 override fun onContextMenu(

@@ -26,17 +26,27 @@ enum class ThemePreference(val label: String) {
     LIGHT("Clair"),
 }
 
+enum class StartBackgroundPattern {
+    AURORA_MESH,
+    ARCH_GRID,
+    TOPO_WAVES,
+    PRISM_GLASS,
+    CONSTELLATION,
+    PURE_MINIMAL,
+}
+
 enum class StartBackgroundStyle(
     val label: String,
     val primaryHex: Long,
     val secondaryHex: Long,
+    val pattern: StartBackgroundPattern,
 ) {
-    COBALT_AURORA("Aurore Cobalt", 0xFF4F46E5L, 0xFF06B6D4L),
-    PURE_MINIMAL("Minimal Pur", 0xFF1E293BL, 0xFF0F172AL),
-    CYAN_NEBULA("Nébuleuse Cyan", 0xFF0891B2L, 0xFF2563EBL),
-    EMERALD_NIGHT("Émeraude Nuit", 0xFF059669L, 0xFF0284C7L),
-    VIOLET_DUSK("Crépuscule Indigo", 0xFF7C3AEDL, 0xFF4F46E5L),
-    WARM_GRAPHITE("Graphite Doux", 0xFF334155L, 0xFF1E293BL),
+    COBALT_AURORA("Aurore Cobalt", 0xFF2563EBL, 0xFF06B6D4L, StartBackgroundPattern.AURORA_MESH),
+    PURE_MINIMAL("Grille Studio", 0xFF3B82F6L, 0xFF1E293BL, StartBackgroundPattern.ARCH_GRID),
+    CYAN_NEBULA("Ondes Topo", 0xFF0891B2L, 0xFF4F46E5L, StartBackgroundPattern.TOPO_WAVES),
+    EMERALD_NIGHT("Prisme Verre", 0xFF059669L, 0xFF0284C7L, StartBackgroundPattern.PRISM_GLASS),
+    VIOLET_DUSK("Constellation", 0xFF6366F1L, 0xFF22D3EEL, StartBackgroundPattern.CONSTELLATION),
+    WARM_GRAPHITE("Minimal Pur", 0xFF334155L, 0xFF0F172AL, StartBackgroundPattern.PURE_MINIMAL),
 }
 
 data class KronoSettings(

@@ -963,6 +963,12 @@ private fun KronoBrowserShell(
                     onTogglePinTab = onTogglePinTab,
                     onFreezeTab = { tabId -> engineManager.freezeTab(tabId) },
                     onFreezeAllBackground = { engineManager.freezeAllNonPinnedBackgroundTabs() },
+                    onCloseTabsBulk = { ids -> engineManager.closeTabs(ids) },
+                    onFreezeTabsBulk = { ids -> engineManager.freezeTabs(ids) },
+                    onReopenClosedTab = { closedId ->
+                        engineManager.reopenClosedTab(closedId)
+                        activeSheet = ActiveSheet.NONE
+                    },
                     onNewTab = {
                         engineManager.createTab(url = null, select = true)
                         activeSheet = ActiveSheet.NONE
@@ -986,6 +992,10 @@ private fun KronoBrowserShell(
                     onRequestBatteryExemption = onRequestBatteryExemption,
                     onToggleDesktopModeCurrentTab = {
                         focusedTab?.let { engineManager.toggleDesktopMode(it.id) }
+                    },
+                    onSelectUserAgentProfile = { profile ->
+                        focusedTab?.let { engineManager.setUserAgentProfile(it.id, profile) }
+                        activeSheet = ActiveSheet.NONE
                     },
                     onToggleTheme = onToggleTheme,
                     onOpenExtensions = {

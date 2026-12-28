@@ -152,350 +152,480 @@ fun AdvancedSettingsPage(
     var siteHostInput by remember { mutableStateOf("") }
     var confirmClearAll by remember { mutableStateOf(false) }
     var confirmClearHost by remember { mutableStateOf<String?>(null) }
+    var activeGroup by remember { mutableStateOf("HUB") }
+
+    val pageTitle = when (activeGroup) {
+        "APPEARANCE" -> "Apparence & Accueil"
+        "NAVIGATION" -> "Moteur & Navigation"
+        "PERFORMANCE" -> "Tâches Longues & Batterie"
+        "PRIVACY" -> "Confidentialité & Données"
+        "ABOUT" -> "Mises à jour & À propos"
+        else -> "Paramètres"
+    }
+    val pageSubtitle = when (activeGroup) {
+        "APPEARANCE" -> "Thème, styles visuels d'accueil & Bulle IA Vocale"
+        "NAVIGATION" -> "Moteur de recherche, Mode PC & options avancées"
+        "PERFORMANCE" -> "Gestion RAM, gel d'onglets & optimisation Doze"
+        "PRIVACY" -> "Anti-pistage, nettoyage par site & cache global"
+        "ABOUT" -> "Krono Browser par Nelsius Studio"
+        else -> "Personnalisez Krono par catégorie"
+    }
 
     KronoFullPageScaffold(
-        title = "Paramètres",
-        subtitle = "Apparence, confidentialité par site & moteur",
-        onBack = onBack,
+        title = pageTitle,
+        subtitle = pageSubtitle,
+        onBack = {
+            if (activeGroup != "HUB") activeGroup = "HUB" else onBack()
+        },
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // 1. Search Engine Selector (Google default)
-            KronoSectionHeader(title = "Moteur de recherche")
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                SearchEngine.entries.forEach { engine ->
-                    val selected = settings.searchEngine == engine
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(KronoRadii.Pill))
-                            .background(if (selected) KronoColors.ChronoAmberDim else KronoColors.Surface)
-                            .border(
-                                1.dp,
-                                if (selected) KronoColors.ChronoAmber else KronoColors.Hairline,
-                                RoundedCornerShape(KronoRadii.Pill),
-                            )
-                            .clickable { onUpdateSettings { it.copy(searchEngine = engine) } }
-                            .padding(horizontal = 14.dp, vertical = 9.dp),
-                    ) {
-                        Text(
-                            text = engine.displayName,
-                            fontSize = 13.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (selected) KronoColors.ChronoAmber else KronoColors.InkPrimary,
-                        )
-                    }
-                }
-            }
-
-            // 2. Theme & Configurable Start Page Background
-            KronoSectionHeader(title = "Apparence & Fond d'accueil")
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ThemePreference.entries.forEach { pref ->
-                    val selected = settings.themePreference == pref
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(KronoRadii.Pill))
-                            .background(if (selected) KronoColors.ChronoAmberDim else KronoColors.Surface)
-                            .border(
-                                1.dp,
-                                if (selected) KronoColors.ChronoAmber else KronoColors.Hairline,
-                                RoundedCornerShape(KronoRadii.Pill),
-                            )
-                            .clickable { onUpdateSettings { it.copy(themePreference = pref) } }
-                            .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = pref.label,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (selected) KronoColors.ChronoAmber else KronoColors.InkPrimary,
-                        )
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                StartBackgroundStyle.entries.forEach { style ->
-                    val selected = settings.startBackground == style
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.clickable { onUpdateSettings { it.copy(startBackground = style) } },
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(50.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(Color(style.primaryHex), Color(style.secondaryHex)),
-                                    ),
-                                )
-                                .border(
-                                    if (selected) 2.5.dp else 1.dp,
-                                    if (selected) KronoColors.InkPrimary else KronoColors.Hairline,
-                                    RoundedCornerShape(14.dp),
-                                ),
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = style.label.substringBefore(" "),
-                            fontSize = 11.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                            color = if (selected) KronoColors.ChronoAmber else KronoColors.InkSecondary,
-                        )
-                    }
-                }
-            }
-
-            // 3. Browsing, Profile & RAM Policy Switches
-            KronoSectionHeader(title = "Navigation & Expérience")
-            SettingToggleRow(
-                title = "Bulle IA Vocale flottante",
-                subtitle = "Parlez à Krono IA pour scroller, remplir un formulaire, valider ou chercher",
-                checked = settings.voiceOrbEnabled,
-                onCheckedChange = { v -> onUpdateSettings { it.copy(voiceOrbEnabled = v) } },
-            )
-            SettingToggleRow(
-                title = "Mode Développeur / Avancé",
-                subtitle = "Active les options avancées (extensions, tâches longues, outils pro)",
-                checked = settings.developerMode,
-                onCheckedChange = { v -> onUpdateSettings { it.copy(developerMode = v) } },
-            )
-            SettingToggleRow(
-                title = "Mode PC (Desktop) par défaut",
-                subtitle = "Charge les sites en version ordinateur",
-                checked = settings.desktopModeByDefault,
-                onCheckedChange = { v -> onUpdateSettings { it.copy(desktopModeByDefault = v) } },
-            )
-            SettingToggleRow(
-                title = "Protection anti-pistage stricte",
-                subtitle = "Bloque les traqueurs et scripts publicitaires",
-                checked = settings.trackingProtectionStrict,
-                onCheckedChange = { v -> onUpdateSettings { it.copy(trackingProtectionStrict = v) } },
-            )
-            SettingToggleRow(
-                title = "Geler les onglets au redémarrage",
-                subtitle = "0 Mo RAM sur les anciens onglets jusqu'au clic",
-                checked = settings.autoFreezeRestoredTabs,
-                onCheckedChange = { v -> onUpdateSettings { it.copy(autoFreezeRestoredTabs = v) } },
-            )
-            SettingToggleRow(
-                title = "CPU Lock par défaut en Tâche Longue",
-                subtitle = "Garde le processeur réveillé écran éteint",
-                checked = settings.wakeLockByDefault,
-                onCheckedChange = { v -> onUpdateSettings { it.copy(wakeLockByDefault = v) } },
-            )
-
-            // 4. Privacy & Per-Site Data Management
-            KronoSectionHeader(title = "Confidentialité & Données des sites")
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(KronoRadii.Card))
-                    .background(KronoColors.Surface)
-                    .border(1.dp, KronoColors.Hairline, RoundedCornerShape(KronoRadii.Card))
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    text = "Effacer les données d'un site précis (cookies, cache, stockage)",
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = KronoColors.InkPrimary,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+            when (activeGroup) {
+                "HUB" -> {
+                    // Compact Brand & Update Status Header Card
                     Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .height(42.dp)
-                            .clip(RoundedCornerShape(KronoRadii.Control))
-                            .background(KronoColors.SurfaceElevated)
-                            .border(1.dp, KronoColors.Hairline, RoundedCornerShape(KronoRadii.Control))
-                            .padding(horizontal = 10.dp),
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(KronoRadii.Card))
+                            .background(KronoColors.Surface)
+                            .border(
+                                1.dp,
+                                if (updateState.availableUpdate != null) KronoColors.SignalEmerald.copy(alpha = 0.5f) else KronoColors.Hairline,
+                                RoundedCornerShape(KronoRadii.Card),
+                            )
+                            .clickable { activeGroup = "ABOUT" }
+                            .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Language,
-                            contentDescription = null,
-                            tint = KronoColors.InkMuted,
-                            modifier = Modifier.size(16.dp),
+                        Image(
+                            painter = painterResource(id = R.mipmap.ic_launcher),
+                            contentDescription = "Krono",
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(11.dp)),
                         )
-                        Spacer(Modifier.width(8.dp))
-                        BasicTextField(
-                            value = siteHostInput,
-                            onValueChange = { siteHostInput = it },
-                            singleLine = true,
-                            textStyle = TextStyle(color = KronoColors.InkPrimary, fontSize = 13.sp),
-                            cursorBrush = SolidColor(KronoColors.ChronoAmber),
-                            modifier = Modifier.fillMaxWidth(),
-                            decorationBox = { inner ->
-                                if (siteHostInput.isEmpty()) Text("ex: youtube.com", fontSize = 12.5.sp, color = KronoColors.InkMuted)
-                                inner()
-                            },
-                        )
-                    }
-                    KronoActionChip(
-                        label = "Effacer",
-                        icon = Icons.Filled.DeleteOutline,
-                        active = siteHostInput.isNotBlank(),
-                        activeAccent = KronoColors.AlertTerracotta,
-                        activeBg = KronoColors.AlertTerracottaDim,
-                        onClick = {
-                            if (siteHostInput.isNotBlank()) confirmClearHost = siteHostInput.trim()
-                        },
-                    )
-                }
-
-                if (clearedBanner != null) {
-                    Text(
-                        text = clearedBanner ?: "",
-                        fontSize = 12.sp,
-                        color = KronoColors.SignalEmerald,
-                    )
-                }
-
-                HorizontalDivider(color = KronoColors.Hairline)
-
-                KronoActionChip(
-                    label = "Effacer les données de tous les sites",
-                    icon = Icons.Filled.DeleteOutline,
-                    active = true,
-                    activeAccent = KronoColors.AlertTerracotta,
-                    activeBg = KronoColors.AlertTerracottaDim,
-                    onClick = { confirmClearAll = true },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-
-            KronoActionChip(
-                label = if (isBatteryExempt) "Batterie (Doze) : Exemptée ✓" else "Exclure Krono de l'optimisation batterie",
-                icon = Icons.Filled.Shield,
-                active = isBatteryExempt,
-                activeAccent = KronoColors.SignalEmerald,
-                activeBg = KronoColors.SignalEmeraldDim,
-                onClick = onRequestBatteryExemption,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            // 5. About Krono & In-App Auto-Updater
-            KronoSectionHeader(title = "Mises à jour & Version")
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(KronoRadii.Card))
-                    .background(KronoColors.Surface)
-                    .border(
-                        1.dp,
-                        if (updateState.availableUpdate != null) KronoColors.SignalEmerald.copy(alpha = 0.5f) else KronoColors.Hairline,
-                        RoundedCornerShape(KronoRadii.Card),
-                    )
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Image(
-                        painter = painterResource(id = R.mipmap.ic_launcher),
-                        contentDescription = "Krono",
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(RoundedCornerShape(10.dp)),
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Krono Browser v${updateState.currentVersion}",
-                            fontSize = 14.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = KronoColors.InkPrimary,
-                        )
-                        Text(
-                            text = "Développé par Nelsius Studio • ABI ${KronoUpdateManager.preferredAbiTag()}",
-                            fontSize = 11.5.sp,
-                            color = KronoColors.InkSecondary,
-                        )
-                    }
-                }
-
-                if (!updateState.statusMessage.isNullOrBlank()) {
-                    Text(
-                        text = updateState.statusMessage,
-                        fontSize = 12.sp,
-                        color = if (updateState.availableUpdate != null) KronoColors.SignalEmerald else KronoColors.InkSecondary,
-                    )
-                }
-
-                val readyApk = updateState.readyToInstallApkPath
-                val available = updateState.availableUpdate
-                when {
-                    readyApk != null -> {
-                        KronoActionChip(
-                            label = "Installer la mise à jour maintenant",
-                            icon = Icons.Filled.Download,
-                            active = true,
-                            activeAccent = KronoColors.SignalEmerald,
-                            activeBg = KronoColors.SignalEmeraldDim,
-                            onClick = { onInstallUpdate(readyApk) },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    available != null -> {
-                        if (available.releaseNotes.isNotBlank()) {
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = available.releaseNotes,
-                                fontSize = 11.5.sp,
-                                color = KronoColors.InkSecondary,
-                                maxLines = 4,
-                                overflow = TextOverflow.Ellipsis,
+                                text = "Krono Browser v${updateState.currentVersion}",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = KronoColors.InkPrimary,
+                            )
+                            Text(
+                                text = if (updateState.availableUpdate != null) {
+                                    "Mise à jour ${updateState.availableUpdate.tagName} disponible"
+                                } else {
+                                    "Nelsius Studio • Tout est à jour"
+                                },
+                                fontSize = 12.sp,
+                                color = if (updateState.availableUpdate != null) KronoColors.SignalEmerald else KronoColors.InkSecondary,
                             )
                         }
+                        Text(
+                            text = "›",
+                            fontSize = 22.sp,
+                            color = KronoColors.InkMuted,
+                        )
+                    }
+
+                    Spacer(Modifier.height(2.dp))
+                    KronoSectionHeader(title = "Catégories")
+
+                    SettingsGroupCard(
+                        title = "Apparence & Accueil",
+                        subtitle = "${settings.themePreference.label} • ${settings.startBackground.label} • Bulle IA ${if (settings.voiceOrbEnabled) "ON" else "OFF"}",
+                        accent = KronoColors.ChronoAmber,
+                        onClick = { activeGroup = "APPEARANCE" },
+                    )
+                    SettingsGroupCard(
+                        title = "Moteur & Navigation",
+                        subtitle = "${settings.searchEngine.displayName} • ${if (settings.desktopModeByDefault) "Mode PC" else "Mode Mobile"}",
+                        accent = Color(0xFF06B6D4),
+                        onClick = { activeGroup = "NAVIGATION" },
+                    )
+                    SettingsGroupCard(
+                        title = "Tâches Longues & Batterie",
+                        subtitle = "${if (isBatteryExempt) "Doze OK" else "Doze actif"} • Gel auto ${if (settings.autoFreezeRestoredTabs) "ON" else "OFF"}",
+                        accent = KronoColors.SignalEmerald,
+                        onClick = { activeGroup = "PERFORMANCE" },
+                    )
+                    SettingsGroupCard(
+                        title = "Confidentialité & Données",
+                        subtitle = if (settings.trackingProtectionStrict) "Protection stricte • Nettoyage par site" else "Protection standard • Cookies & cache",
+                        accent = Color(0xFF8B5CF6),
+                        onClick = { activeGroup = "PRIVACY" },
+                    )
+                    SettingsGroupCard(
+                        title = "Mises à jour & À propos",
+                        subtitle = "v${updateState.currentVersion} • ABI ${KronoUpdateManager.preferredAbiTag()}",
+                        accent = Color(0xFF3B82F6),
+                        onClick = { activeGroup = "ABOUT" },
+                    )
+                }
+
+                "APPEARANCE" -> {
+                    KronoSectionHeader(title = "Thème de l'interface")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ThemePreference.entries.forEach { pref ->
+                            val selected = settings.themePreference == pref
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(KronoRadii.Pill))
+                                    .background(if (selected) KronoColors.ChronoAmberDim else KronoColors.Surface)
+                                    .border(
+                                        1.dp,
+                                        if (selected) KronoColors.ChronoAmber else KronoColors.Hairline,
+                                        RoundedCornerShape(KronoRadii.Pill),
+                                    )
+                                    .clickable { onUpdateSettings { it.copy(themePreference = pref) } }
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = pref.label,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (selected) KronoColors.ChronoAmber else KronoColors.InkPrimary,
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(4.dp))
+                    KronoSectionHeader(title = "Style & Motif de la page d'accueil")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        StartBackgroundStyle.entries.forEach { style ->
+                            val selected = settings.startBackground == style
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable { onUpdateSettings { it.copy(startBackground = style) } }
+                                    .padding(4.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(62.dp)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(
+                                            Brush.linearGradient(
+                                                listOf(Color(style.primaryHex), Color(style.secondaryHex)),
+                                            ),
+                                        )
+                                        .border(
+                                            if (selected) 2.5.dp else 1.dp,
+                                            if (selected) KronoColors.InkPrimary else KronoColors.Hairline,
+                                            RoundedCornerShape(16.dp),
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = when (style.pattern) {
+                                            com.krono.browser.core.storage.StartBackgroundPattern.ARCH_GRID -> "⊞"
+                                            com.krono.browser.core.storage.StartBackgroundPattern.TOPO_WAVES -> "◎"
+                                            com.krono.browser.core.storage.StartBackgroundPattern.PRISM_GLASS -> "◈"
+                                            com.krono.browser.core.storage.StartBackgroundPattern.CONSTELLATION -> "✦"
+                                            com.krono.browser.core.storage.StartBackgroundPattern.AURORA_MESH -> "◐"
+                                            com.krono.browser.core.storage.StartBackgroundPattern.PURE_MINIMAL -> "◯"
+                                        },
+                                        fontSize = 20.sp,
+                                        color = Color.White.copy(alpha = 0.9f),
+                                    )
+                                }
+                                Spacer(Modifier.height(5.dp))
+                                Text(
+                                    text = style.label,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) KronoColors.ChronoAmber else KronoColors.InkSecondary,
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(4.dp))
+                    KronoSectionHeader(title = "Assistant Vocal")
+                    SettingToggleRow(
+                        title = "Bulle IA Vocale flottante",
+                        subtitle = "Parlez à Krono IA pour scroller, remplir un formulaire, valider ou chercher",
+                        checked = settings.voiceOrbEnabled,
+                        onCheckedChange = { v -> onUpdateSettings { it.copy(voiceOrbEnabled = v) } },
+                    )
+                }
+
+                "NAVIGATION" -> {
+                    KronoSectionHeader(title = "Moteur de recherche par défaut")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        SearchEngine.entries.forEach { engine ->
+                            val selected = settings.searchEngine == engine
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(KronoRadii.Pill))
+                                    .background(if (selected) KronoColors.ChronoAmberDim else KronoColors.Surface)
+                                    .border(
+                                        1.dp,
+                                        if (selected) KronoColors.ChronoAmber else KronoColors.Hairline,
+                                        RoundedCornerShape(KronoRadii.Pill),
+                                    )
+                                    .clickable { onUpdateSettings { it.copy(searchEngine = engine) } }
+                                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                            ) {
+                                Text(
+                                    text = engine.displayName,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) KronoColors.ChronoAmber else KronoColors.InkPrimary,
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(4.dp))
+                    SettingToggleRow(
+                        title = "Mode PC (Desktop) par défaut",
+                        subtitle = "Charge automatiquement les sites en version ordinateur",
+                        checked = settings.desktopModeByDefault,
+                        onCheckedChange = { v -> onUpdateSettings { it.copy(desktopModeByDefault = v) } },
+                    )
+                    SettingToggleRow(
+                        title = "Mode Développeur / Avancé",
+                        subtitle = "Active les outils avancés (extensions, tâches longues, debug)",
+                        checked = settings.developerMode,
+                        onCheckedChange = { v -> onUpdateSettings { it.copy(developerMode = v) } },
+                    )
+                }
+
+                "PERFORMANCE" -> {
+                    SettingToggleRow(
+                        title = "Geler les onglets au redémarrage",
+                        subtitle = "0 Mo RAM sur les anciens onglets jusqu'au clic",
+                        checked = settings.autoFreezeRestoredTabs,
+                        onCheckedChange = { v -> onUpdateSettings { it.copy(autoFreezeRestoredTabs = v) } },
+                    )
+                    SettingToggleRow(
+                        title = "CPU Lock par défaut en Tâche Longue",
+                        subtitle = "Garde le processeur réveillé écran éteint (Google Colab, builds)",
+                        checked = settings.wakeLockByDefault,
+                        onCheckedChange = { v -> onUpdateSettings { it.copy(wakeLockByDefault = v) } },
+                    )
+                    KronoActionChip(
+                        label = if (isBatteryExempt) "Batterie (Doze) : Exemptée ✓" else "Exclure Krono de l'optimisation batterie",
+                        icon = Icons.Filled.Shield,
+                        active = isBatteryExempt,
+                        activeAccent = KronoColors.SignalEmerald,
+                        activeBg = KronoColors.SignalEmeraldDim,
+                        onClick = onRequestBatteryExemption,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                "PRIVACY" -> {
+                    SettingToggleRow(
+                        title = "Protection anti-pistage stricte",
+                        subtitle = "Bloque les traqueurs et scripts publicitaires",
+                        checked = settings.trackingProtectionStrict,
+                        onCheckedChange = { v -> onUpdateSettings { it.copy(trackingProtectionStrict = v) } },
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(KronoRadii.Card))
+                            .background(KronoColors.Surface)
+                            .border(1.dp, KronoColors.Hairline, RoundedCornerShape(KronoRadii.Card))
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = "Effacer les données d'un site précis (cookies, cache, stockage)",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = KronoColors.InkPrimary,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(42.dp)
+                                    .clip(RoundedCornerShape(KronoRadii.Control))
+                                    .background(KronoColors.SurfaceElevated)
+                                    .border(1.dp, KronoColors.Hairline, RoundedCornerShape(KronoRadii.Control))
+                                    .padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Language,
+                                    contentDescription = null,
+                                    tint = KronoColors.InkMuted,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                BasicTextField(
+                                    value = siteHostInput,
+                                    onValueChange = { siteHostInput = it },
+                                    singleLine = true,
+                                    textStyle = TextStyle(color = KronoColors.InkPrimary, fontSize = 13.sp),
+                                    cursorBrush = SolidColor(KronoColors.ChronoAmber),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    decorationBox = { inner ->
+                                        if (siteHostInput.isEmpty()) Text("ex: youtube.com", fontSize = 12.5.sp, color = KronoColors.InkMuted)
+                                        inner()
+                                    },
+                                )
+                            }
+                            KronoActionChip(
+                                label = "Effacer",
+                                icon = Icons.Filled.DeleteOutline,
+                                active = siteHostInput.isNotBlank(),
+                                activeAccent = KronoColors.AlertTerracotta,
+                                activeBg = KronoColors.AlertTerracottaDim,
+                                onClick = {
+                                    if (siteHostInput.isNotBlank()) confirmClearHost = siteHostInput.trim()
+                                },
+                            )
+                        }
+
+                        if (clearedBanner != null) {
+                            Text(
+                                text = clearedBanner ?: "",
+                                fontSize = 12.sp,
+                                color = KronoColors.SignalEmerald,
+                            )
+                        }
+
+                        HorizontalDivider(color = KronoColors.Hairline)
+
                         KronoActionChip(
-                            label = if (updateState.activeDownloadTaskId != null) {
-                                "Téléchargement de ${available.tagName} en cours…"
-                            } else {
-                                "Mettre à jour vers ${available.tagName}"
-                            },
-                            icon = Icons.Filled.Download,
+                            label = "Effacer historique, cache & cookies (tous les sites)",
+                            icon = Icons.Filled.DeleteOutline,
                             active = true,
-                            activeAccent = KronoColors.SignalEmerald,
-                            activeBg = KronoColors.SignalEmeraldDim,
-                            onClick = {
-                                if (updateState.activeDownloadTaskId == null) onStartUpdate()
-                            },
+                            activeAccent = KronoColors.AlertTerracotta,
+                            activeBg = KronoColors.AlertTerracottaDim,
+                            onClick = { confirmClearAll = true },
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    else -> {
-                        KronoActionChip(
-                            label = if (updateState.isChecking) "Vérification en cours…" else "Vérifier les mises à jour",
-                            icon = Icons.Filled.Download,
-                            active = false,
-                            onClick = onCheckUpdates,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                }
+
+                "ABOUT" -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(KronoRadii.Card))
+                            .background(KronoColors.Surface)
+                            .border(
+                                1.dp,
+                                if (updateState.availableUpdate != null) KronoColors.SignalEmerald.copy(alpha = 0.5f) else KronoColors.Hairline,
+                                RoundedCornerShape(KronoRadii.Card),
+                            )
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Image(
+                                painter = painterResource(id = R.mipmap.ic_launcher),
+                                contentDescription = "Krono",
+                                modifier = Modifier
+                                    .size(46.dp)
+                                    .clip(RoundedCornerShape(11.dp)),
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Krono Browser v${updateState.currentVersion}",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = KronoColors.InkPrimary,
+                                )
+                                Text(
+                                    text = "Développé par Nelsius Studio • ABI ${KronoUpdateManager.preferredAbiTag()}",
+                                    fontSize = 11.5.sp,
+                                    color = KronoColors.InkSecondary,
+                                )
+                            }
+                        }
+
+                        if (!updateState.statusMessage.isNullOrBlank()) {
+                            Text(
+                                text = updateState.statusMessage,
+                                fontSize = 12.sp,
+                                color = if (updateState.availableUpdate != null) KronoColors.SignalEmerald else KronoColors.InkSecondary,
+                            )
+                        }
+
+                        val readyApk = updateState.readyToInstallApkPath
+                        val available = updateState.availableUpdate
+                        when {
+                            readyApk != null -> {
+                                KronoActionChip(
+                                    label = "Installer la mise à jour maintenant",
+                                    icon = Icons.Filled.Download,
+                                    active = true,
+                                    activeAccent = KronoColors.SignalEmerald,
+                                    activeBg = KronoColors.SignalEmeraldDim,
+                                    onClick = { onInstallUpdate(readyApk) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            available != null -> {
+                                if (available.releaseNotes.isNotBlank()) {
+                                    Text(
+                                        text = available.releaseNotes,
+                                        fontSize = 11.5.sp,
+                                        color = KronoColors.InkSecondary,
+                                        maxLines = 4,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                KronoActionChip(
+                                    label = if (updateState.activeDownloadTaskId != null) {
+                                        "Téléchargement de ${available.tagName} en cours…"
+                                    } else {
+                                        "Mettre à jour vers ${available.tagName}"
+                                    },
+                                    icon = Icons.Filled.Download,
+                                    active = true,
+                                    activeAccent = KronoColors.SignalEmerald,
+                                    activeBg = KronoColors.SignalEmeraldDim,
+                                    onClick = {
+                                        if (updateState.activeDownloadTaskId == null) onStartUpdate()
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            else -> {
+                                KronoActionChip(
+                                    label = if (updateState.isChecking) "Vérification en cours…" else "Vérifier les mises à jour",
+                                    icon = Icons.Filled.Download,
+                                    active = false,
+                                    onClick = onCheckUpdates,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -555,6 +685,55 @@ fun AdvancedSettingsPage(
                     Text("Annuler", color = KronoColors.InkSecondary)
                 }
             },
+        )
+    }
+}
+
+@Composable
+private fun SettingsGroupCard(
+    title: String,
+    subtitle: String,
+    accent: Color,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(KronoRadii.Card))
+            .background(KronoColors.Surface)
+            .border(1.dp, KronoColors.Hairline, RoundedCornerShape(KronoRadii.Card))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(10.dp)
+                .clip(CircleShape)
+                .background(accent),
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = KronoColors.InkPrimary,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                fontSize = 12.sp,
+                color = KronoColors.InkSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = "›",
+            fontSize = 22.sp,
+            color = KronoColors.InkMuted,
         )
     }
 }

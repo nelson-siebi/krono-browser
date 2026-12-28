@@ -174,14 +174,66 @@ fun DownloadsSheetContent(
             )
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
+
+        // Smart File-Type Filter Chips
+        val categories = listOf("Tous", "Vidéos", "Audio", "Images", "Docs", "Apps", "Archives")
+        var selectedCategory by remember { mutableStateOf("Tous") }
+        val filteredDownloads = remember(downloads, selectedCategory) {
+            if (selectedCategory == "Tous") {
+                downloads
+            } else {
+                downloads.filter { item ->
+                    val ext = item.fileName.substringAfterLast('.', "").lowercase()
+                    when (selectedCategory) {
+                        "Vidéos" -> ext in setOf("mp4", "mkv", "webm", "mov", "avi", "m4v")
+                        "Audio" -> ext in setOf("mp3", "m4a", "wav", "ogg", "flac", "aac")
+                        "Images" -> ext in setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "svg")
+                        "Docs" -> ext in setOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv")
+                        "Apps" -> ext in setOf("apk", "xapk", "apkm")
+                        "Archives" -> ext in setOf("zip", "rar", "7z", "tar", "gz")
+                        else -> true
+                    }
+                }
+            }
+        }
+
+        androidx.compose.foundation.lazy.LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            items(categories) { cat ->
+                val isSelected = selectedCategory == cat
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(KronoRadii.Pill))
+                        .background(if (isSelected) KronoColors.ChronoAmberDim else KronoColors.Surface)
+                        .border(
+                            1.dp,
+                            if (isSelected) KronoColors.ChronoAmber else KronoColors.Hairline,
+                            RoundedCornerShape(KronoRadii.Pill),
+                        )
+                        .clickable { selectedCategory = cat }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    Text(
+                        text = cat,
+                        fontSize = 12.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isSelected) KronoColors.ChronoAmber else KronoColors.InkSecondary,
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
         KronoSectionHeader(
-            title = "Fichiers téléchargés",
-            trailing = "${downloads.size}",
+            title = if (selectedCategory == "Tous") "Fichiers téléchargés" else "Fichiers • $selectedCategory",
+            trailing = "${filteredDownloads.size}",
         )
         Spacer(Modifier.height(8.dp))
 
-        if (downloads.isEmpty()) {
+        if (filteredDownloads.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -197,7 +249,7 @@ fun DownloadsSheetContent(
                     )
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        text = "Aucun téléchargement",
+                        text = if (selectedCategory == "Tous") "Aucun téléchargement" else "Aucun fichier ($selectedCategory)",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = KronoColors.InkPrimary,
@@ -217,7 +269,7 @@ fun DownloadsSheetContent(
                     .weight(1f, fill = false),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(downloads, key = { it.id }) { item ->
+                items(filteredDownloads, key = { it.id }) { item ->
                     DownloadItemRow(
                         item = item,
                         onPause = { onPause(item.id) },

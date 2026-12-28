@@ -1,6 +1,15 @@
 package com.krono.browser.feature.tasks
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import com.krono.browser.core.designsystem.KronoRadii
+import com.krono.browser.core.engine.DeviceUserAgentProfile
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -54,6 +63,7 @@ fun TaskControlSheetContent(
     onToggleWakeLock: (Boolean) -> Unit,
     onRequestBatteryExemption: () -> Unit,
     onToggleDesktopModeCurrentTab: () -> Unit,
+    onSelectUserAgentProfile: (DeviceUserAgentProfile) -> Unit = {},
     onToggleTheme: () -> Unit,
     onOpenExtensions: () -> Unit,
     onOpenDownloads: () -> Unit,
@@ -209,6 +219,47 @@ fun TaskControlSheetContent(
         }
 
         Spacer(Modifier.height(14.dp))
+
+        // Per-Page User-Agent Device Identity Selector (Android / Windows / macOS / iPhone / iPad)
+        if (focusedTab != null && !focusedTab.isStartPage) {
+            Text(
+                text = "Identité appareil (User-Agent) pour cette page",
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = KronoColors.InkSecondary,
+            )
+            Spacer(Modifier.height(7.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                DeviceUserAgentProfile.entries.forEach { profile ->
+                    val selected = focusedTab.userAgentProfile == profile
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(KronoRadii.Pill))
+                            .background(if (selected) KronoColors.ChronoAmberDim else KronoColors.SurfaceElevated)
+                            .border(
+                                1.dp,
+                                if (selected) KronoColors.ChronoAmber else KronoColors.Hairline,
+                                RoundedCornerShape(KronoRadii.Pill),
+                            )
+                            .clickable { onSelectUserAgentProfile(profile) }
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                    ) {
+                        Text(
+                            text = profile.shortLabel,
+                            fontSize = 12.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (selected) KronoColors.ChronoAmber else KronoColors.InkPrimary,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+        }
 
         // Bottom System Protection Row (Doze, CPU Lock, Release All)
         Row(

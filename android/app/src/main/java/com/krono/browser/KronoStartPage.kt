@@ -112,8 +112,10 @@ fun KronoStartPage(
     modifier: Modifier = Modifier,
 ) {
     val pinnedTab = browserState.pinnedTabs.firstOrNull()
-    val ambientPrimary = Color(startBackground.primaryHex).copy(alpha = 0.24f)
-    val ambientSecondary = Color(startBackground.secondaryHex).copy(alpha = 0.14f)
+    val primaryColor = Color(startBackground.primaryHex)
+    val secondaryColor = Color(startBackground.secondaryHex)
+    val ambientPrimary = primaryColor.copy(alpha = 0.24f)
+    val ambientSecondary = secondaryColor.copy(alpha = 0.14f)
     val canvasColor = KronoColors.Canvas
     val focusManager = LocalFocusManager.current
     var searchQuery by remember { mutableStateOf("") }
@@ -132,6 +134,86 @@ fun KronoStartPage(
                 ),
             ),
     ) {
+        // Rich architectural / geometric Canvas background (not just flat colors)
+        androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+            when (startBackground.pattern) {
+                com.krono.browser.core.storage.StartBackgroundPattern.ARCH_GRID -> {
+                    val step = 52.dp.toPx()
+                    val lineColor = primaryColor.copy(alpha = 0.10f)
+                    var x = 0f
+                    while (x < size.width) {
+                        drawLine(lineColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
+                        x += step
+                    }
+                    var y = 0f
+                    while (y < size.height) {
+                        drawLine(lineColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+                        y += step
+                    }
+                }
+                com.krono.browser.core.storage.StartBackgroundPattern.TOPO_WAVES -> {
+                    val waveColor = primaryColor.copy(alpha = 0.14f)
+                    for (i in 0..5) {
+                        val r = size.width * (0.32f + i * 0.18f)
+                        drawCircle(
+                            color = waveColor,
+                            radius = r,
+                            center = Offset(size.width * 0.85f, size.height * 0.14f),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6f),
+                        )
+                    }
+                }
+                com.krono.browser.core.storage.StartBackgroundPattern.PRISM_GLASS -> {
+                    val facet1 = primaryColor.copy(alpha = 0.09f)
+                    val facet2 = secondaryColor.copy(alpha = 0.08f)
+                    val path1 = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(0f, 0f)
+                        lineTo(size.width * 0.72f, 0f)
+                        lineTo(size.width * 0.28f, size.height * 0.45f)
+                        close()
+                    }
+                    val path2 = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(size.width, size.height * 0.12f)
+                        lineTo(size.width * 0.4f, size.height * 0.52f)
+                        lineTo(size.width, size.height * 0.78f)
+                        close()
+                    }
+                    drawPath(path1, facet1)
+                    drawPath(path2, facet2)
+                }
+                com.krono.browser.core.storage.StartBackgroundPattern.CONSTELLATION -> {
+                    val dotColor = secondaryColor.copy(alpha = 0.35f)
+                    val linkColor = primaryColor.copy(alpha = 0.12f)
+                    val pts = listOf(
+                        Offset(size.width * 0.14f, size.height * 0.12f),
+                        Offset(size.width * 0.38f, size.height * 0.08f),
+                        Offset(size.width * 0.78f, size.height * 0.16f),
+                        Offset(size.width * 0.62f, size.height * 0.28f),
+                        Offset(size.width * 0.22f, size.height * 0.34f),
+                        Offset(size.width * 0.84f, size.height * 0.46f),
+                        Offset(size.width * 0.18f, size.height * 0.68f),
+                        Offset(size.width * 0.72f, size.height * 0.75f),
+                    )
+                    for (i in 0 until pts.size - 1) {
+                        drawLine(linkColor, pts[i], pts[i + 1], strokeWidth = 1.2f)
+                    }
+                    pts.forEach { p -> drawCircle(dotColor, radius = 3.5f, center = p) }
+                }
+                com.krono.browser.core.storage.StartBackgroundPattern.AURORA_MESH -> {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            listOf(secondaryColor.copy(alpha = 0.16f), Color.Transparent),
+                            center = Offset(size.width * 0.12f, size.height * 0.82f),
+                            radius = size.width * 0.7f,
+                        ),
+                        radius = size.width * 0.7f,
+                        center = Offset(size.width * 0.12f, size.height * 0.82f),
+                    )
+                }
+                com.krono.browser.core.storage.StartBackgroundPattern.PURE_MINIMAL -> Unit
+            }
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()

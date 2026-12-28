@@ -16,24 +16,27 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,6 +44,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,10 +89,18 @@ fun AiAssistantSheetContent(
     var cfgEndpoint by remember(uiState.customEndpoint) { mutableStateOf(uiState.customEndpoint) }
     var cfgShareTabs by remember(uiState.shareOpenTabsContext) { mutableStateOf(uiState.shareOpenTabsContext) }
 
+    val listState = rememberLazyListState()
+    LaunchedEffect(uiState.messages.size) {
+        if (uiState.messages.isNotEmpty()) {
+            listState.animateScrollToItem(uiState.messages.lastIndex)
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(KronoColors.Canvas)
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
         // Compact status bar with icon buttons (less text, cleaner UX)
@@ -119,7 +131,7 @@ fun AiAssistantSheetContent(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { showConfig = !showConfig }, modifier = Modifier.size(36.dp)) {
                     Icon(
-                        imageVector = Icons.Filled.Tune,
+                        imageVector = Icons.Rounded.Tune,
                         contentDescription = "Configurer l'IA",
                         tint = if (showConfig) KronoColors.ChronoAmber else KronoColors.InkPrimary,
                         modifier = Modifier.size(20.dp),
@@ -128,7 +140,7 @@ fun AiAssistantSheetContent(
                 if (uiState.messages.isNotEmpty()) {
                     IconButton(onClick = onClearChat, modifier = Modifier.size(36.dp)) {
                         Icon(
-                            imageVector = Icons.Filled.DeleteOutline,
+                            imageVector = Icons.Rounded.DeleteOutline,
                             contentDescription = "Vider",
                             tint = KronoColors.InkSecondary,
                             modifier = Modifier.size(20.dp),
@@ -138,12 +150,14 @@ fun AiAssistantSheetContent(
             }
         }
 
-        // Universal Provider Config Panel (Gemini, OpenAI/Groq/DeepSeek, Claude, Colab/Ollama)
+        // Universal Provider Config Panel (scrollable when keyboard is open so input never gets crushed!)
         if (showConfig) {
             Spacer(Modifier.height(10.dp))
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
                     .clip(RoundedCornerShape(KronoRadii.Card))
                     .background(KronoColors.Surface)
                     .border(1.dp, KronoColors.HairlineStrong, RoundedCornerShape(KronoRadii.Card))
@@ -258,7 +272,7 @@ fun AiAssistantSheetContent(
                 ) {
                     KronoActionChip(
                         label = if (uiState.isTestingConnection) "Test…" else "Tester",
-                        icon = Icons.Filled.CheckCircle,
+                        icon = Icons.Rounded.CheckCircle,
                         active = false,
                         onClick = {
                             onSaveConfig(cfgProvider, cfgKey, cfgModel, cfgEndpoint, cfgShareTabs)
@@ -268,7 +282,7 @@ fun AiAssistantSheetContent(
                     )
                     KronoActionChip(
                         label = "Enregistrer",
-                        icon = Icons.Filled.AutoAwesome,
+                        icon = Icons.Rounded.AutoAwesome,
                         active = true,
                         onClick = {
                             onSaveConfig(cfgProvider, cfgKey, cfgModel, cfgEndpoint, cfgShareTabs)
@@ -301,7 +315,7 @@ fun AiAssistantSheetContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Icon(
-                    imageVector = Icons.Filled.AutoAwesome,
+                    imageVector = Icons.Rounded.AutoAwesome,
                     contentDescription = null,
                     tint = KronoColors.ChronoAmber,
                     modifier = Modifier.size(34.dp),
@@ -348,6 +362,7 @@ fun AiAssistantSheetContent(
             }
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
@@ -395,7 +410,7 @@ fun AiAssistantSheetContent(
                                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Filled.ContentCopy,
+                                            imageVector = Icons.Rounded.ContentCopy,
                                             contentDescription = "Copier",
                                             tint = KronoColors.InkMuted,
                                             modifier = Modifier.size(13.dp),
@@ -412,11 +427,11 @@ fun AiAssistantSheetContent(
 
         Spacer(Modifier.height(10.dp))
 
-        // Chat Input Bar
+        // Chat Input Bar (always anchored cleanly above the keyboard)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(50.dp)
                 .clip(RoundedCornerShape(KronoRadii.Pill))
                 .background(KronoColors.Surface)
                 .border(1.dp, KronoColors.HairlineStrong, RoundedCornerShape(KronoRadii.Pill))
@@ -454,7 +469,7 @@ fun AiAssistantSheetContent(
             )
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(38.dp)
                     .clip(CircleShape)
                     .background(if (promptDraft.isNotBlank()) KronoColors.ChronoAmber else KronoColors.SurfaceElevated)
                     .clickable(enabled = promptDraft.isNotBlank() && !uiState.isThinking) {
@@ -467,7 +482,7 @@ fun AiAssistantSheetContent(
                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
                 } else {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Send,
+                        imageVector = Icons.AutoMirrored.Rounded.Send,
                         contentDescription = "Envoyer",
                         tint = if (promptDraft.isNotBlank()) Color.White else KronoColors.InkMuted,
                         modifier = Modifier.size(17.dp),

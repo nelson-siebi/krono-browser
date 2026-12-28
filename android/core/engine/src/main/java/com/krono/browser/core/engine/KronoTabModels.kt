@@ -98,6 +98,51 @@ data class WebExternalDownloadRequest(
     val suggestedFileName: String?,
 )
 
+enum class DeviceUserAgentProfile(
+    val label: String,
+    val shortLabel: String,
+    val isDesktopViewport: Boolean,
+    val customUserAgent: String?,
+) {
+    ANDROID_MOBILE(
+        label = "Android Mobile",
+        shortLabel = "Android",
+        isDesktopViewport = false,
+        customUserAgent = null,
+    ),
+    WINDOWS_DESKTOP(
+        label = "PC Windows",
+        shortLabel = "Windows",
+        isDesktopViewport = true,
+        customUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    ),
+    MACOS_DESKTOP(
+        label = "macOS Desktop",
+        shortLabel = "macOS",
+        isDesktopViewport = true,
+        customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+    ),
+    IPHONE_IOS(
+        label = "iPhone (iOS)",
+        shortLabel = "iPhone",
+        isDesktopViewport = false,
+        customUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+    ),
+    IPAD_TABLET(
+        label = "iPad (Tablette)",
+        shortLabel = "iPad",
+        isDesktopViewport = true,
+        customUserAgent = "Mozilla/5.0 (iPad; CPU OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+    ),
+}
+
+data class ClosedTabRecord(
+    val id: String = UUID.randomUUID().toString(),
+    val url: String,
+    val title: String,
+    val closedAtMs: Long = System.currentTimeMillis(),
+)
+
 data class KronoTab(
     val id: String = UUID.randomUUID().toString(),
     val url: String = "",
@@ -107,6 +152,7 @@ data class KronoTab(
     val canGoBack: Boolean = false,
     val canGoForward: Boolean = false,
     val isDesktopMode: Boolean = false,
+    val userAgentProfile: DeviceUserAgentProfile = DeviceUserAgentProfile.ANDROID_MOBILE,
     val lifecycleState: TabLifecycleState = TabLifecycleState.ACTIVE,
     val pinnedSinceEpochMs: Long? = null,
     val isStartPage: Boolean = true,
@@ -129,6 +175,7 @@ data class KronoTab(
 
 data class KronoBrowserState(
     val tabs: List<KronoTab> = emptyList(),
+    val recentlyClosedTabs: List<ClosedTabRecord> = emptyList(),
     val selectedTabId: String = "",
     val secondaryTabId: String? = null,
     val activePane: SplitPane = SplitPane.PRIMARY,
