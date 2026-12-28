@@ -1,0 +1,13 @@
+{
+  "name": "krono-browser-website",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Site officiel de Krono Browser (Android & PC)",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
