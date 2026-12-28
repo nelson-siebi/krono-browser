@@ -12,6 +12,7 @@ import android.speech.tts.UtteranceProgressListener
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -21,6 +22,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,20 +31,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -52,14 +54,19 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,23 +78,133 @@ import com.krono.browser.core.designsystem.KronoColors
 import com.krono.browser.core.designsystem.KronoRadii
 import com.krono.browser.core.engine.KronoBrowserState
 import com.krono.browser.core.engine.KronoEngineManager
+import com.krono.browser.feature.ai.AiAgentStep
 import com.krono.browser.feature.ai.AiOpenTabContext
 import com.krono.browser.feature.ai.KronoAiManager
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 private enum class VoiceOrbPhase {
     IDLE,
     LISTENING,
-    THINKING,
+    WORKING,
     SPEAKING,
     ACTION_DONE,
 }
 
 /**
- * Real-Time Voice + Action AI Orb floating cleanly above the bottom dock.
- * - Uses Android SpeechRecognizer (fr-FR) + TextToSpeech (Locale.FRENCH)
- * - Executes live on-page commands (progressive scroll, fill inputs, click/validate, find info, open/search)
- * - Delegates open questions / off-site research to [KronoAiManager] and speaks the answer aloud.
+ * Full-screen animated rotating gradient border aura (Cobalt -> Indigo -> Cyan -> Violet)
+ * displayed while the autonomous Voice AI Agent is listening, thinking, or manipulating the visible webpage!
+ */
+@Composable
+fun AiWorkingAuraOverlay(
+    visible: Boolean,
+    statusLabel: String?,
+    modifier: Modifier = Modifier,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(260)),
+        exit = fadeOut(tween(340)),
+        modifier = modifier.fillMaxSize(),
+    ) {
+        val infinite = rememberInfiniteTransition(label = "aiAura")
+        val angle by infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(2600, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "auraAngle",
+        )
+        val glowAlpha by infinite.animateFloat(
+            initialValue = 0.55f,
+            targetValue = 0.95f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1100, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "auraAlpha",
+        )
+
+        Box(modifier = Modifier.fillMaxSize()) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val colors = listOf(
+                    Color(0xFF2563EB).copy(alpha = glowAlpha),
+                    Color(0xFF4F46E5).copy(alpha = glowAlpha),
+                    Color(0xFF06B6D4).copy(alpha = glowAlpha),
+                    Color(0xFF8B5CF6).copy(alpha = glowAlpha),
+                    Color(0xFF22D3EE).copy(alpha = glowAlpha),
+                    Color(0xFF2563EB).copy(alpha = glowAlpha),
+                )
+                rotate(degrees = angle, pivot = center) {
+                    val sweep = Brush.sweepGradient(colors = colors, center = center)
+                    drawRoundRect(
+                        brush = sweep,
+                        cornerRadius = CornerRadius(24.dp.toPx(), 24.dp.toPx()),
+                        style = Stroke(width = 7.dp.toPx()),
+                    )
+                }
+                // Soft inner cyan-cobalt shimmer edge
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        listOf(
+                            Color(0xFF06B6D4).copy(alpha = 0.14f * glowAlpha),
+                            Color.Transparent,
+                            Color(0xFF4F46E5).copy(alpha = 0.16f * glowAlpha),
+                        ),
+                    ),
+                    cornerRadius = CornerRadius(20.dp.toPx(), 20.dp.toPx()),
+                    style = Stroke(width = 16.dp.toPx()),
+                )
+            }
+
+            if (!statusLabel.isNullOrBlank()) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 10.dp, start = 20.dp, end = 20.dp)
+                        .shadow(12.dp, RoundedCornerShape(KronoRadii.Pill), clip = false)
+                        .clip(RoundedCornerShape(KronoRadii.Pill))
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color(0xE61E1B4B), Color(0xE60C4A6E)),
+                            ),
+                        )
+                        .border(1.dp, Color(0xFF22D3EE).copy(alpha = 0.65f), RoundedCornerShape(KronoRadii.Pill))
+                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = Color(0xFF22D3EE),
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Text(
+                        text = statusLabel,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Autonomous Real-Time Voice + Live-Action AI Agent Orb:
+ * - Listens in French (SpeechRecognizer), plans multi-step browser actions via [KronoAiManager.planAutonomousTask]
+ *   (or instant local parser), and executes every step VISIBLY on the active webpage (navigating, filling inputs
+ *   with glowing Cobalt-Cyan rings, clicking buttons, scrolling, finding info) while narrating in real time via TTS!
+ * - Drives [onAiWorkingChanged] so the full-screen animated gradient aura lights up while the AI works.
  */
 @Composable
 fun KronoVoiceAiOrbOverlay(
@@ -96,9 +213,11 @@ fun KronoVoiceAiOrbOverlay(
     browserState: KronoBrowserState,
     onRequestAudioPermission: (onGranted: () -> Unit) -> Unit,
     onOpenFullAiChat: () -> Unit,
+    onAiWorkingChanged: (isWorking: Boolean, statusLabel: String?) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val aiState by aiManager.state.collectAsStateWithLifecycle()
 
     var phase by remember { mutableStateOf(VoiceOrbPhase.IDLE) }
@@ -106,7 +225,19 @@ fun KronoVoiceAiOrbOverlay(
     var statusCaption by remember { mutableStateOf("") }
     var showCard by remember { mutableStateOf(false) }
     var isAutoScrolling by remember { mutableStateOf(false) }
-    var awaitingAiReplyCount by remember { mutableStateOf(-1) }
+    var agentJob by remember { mutableStateOf<Job?>(null) }
+
+    // Notify parent shell whenever the AI is actively listening, working, or speaking
+    LaunchedEffect(phase, statusCaption) {
+        val working = phase == VoiceOrbPhase.LISTENING || phase == VoiceOrbPhase.WORKING || phase == VoiceOrbPhase.SPEAKING
+        val banner = when (phase) {
+            VoiceOrbPhase.LISTENING -> "Krono IA vous écoute…"
+            VoiceOrbPhase.WORKING -> statusCaption.ifBlank { "Krono IA agit sur la page…" }
+            VoiceOrbPhase.SPEAKING -> "Krono IA vous répond…"
+            else -> null
+        }
+        onAiWorkingChanged(working, banner)
+    }
 
     // Text-to-Speech engine (French)
     val ttsRef = remember { mutableStateOf<TextToSpeech?>(null) }
@@ -117,7 +248,9 @@ fun KronoVoiceAiOrbOverlay(
                 engine?.language = Locale.FRENCH
                 engine?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {
-                        phase = VoiceOrbPhase.SPEAKING
+                        if (phase != VoiceOrbPhase.WORKING) {
+                            phase = VoiceOrbPhase.SPEAKING
+                        }
                     }
 
                     override fun onDone(utteranceId: String?) {
@@ -137,26 +270,33 @@ fun KronoVoiceAiOrbOverlay(
         }
         ttsRef.value = engine
         onDispose {
+            agentJob?.cancel()
+            onAiWorkingChanged(false, null)
             runCatching { engine?.stop() }
             runCatching { engine?.shutdown() }
             ttsRef.value = null
         }
     }
 
-    fun speak(text: String) {
+    fun speak(text: String, queue: Boolean = false) {
         val clean = text.replace(Regex("[*#`_]"), "").trim()
         if (clean.isBlank()) return
         val params = Bundle()
-        phase = VoiceOrbPhase.SPEAKING
-        ttsRef.value?.speak(clean.take(600), TextToSpeech.QUEUE_FLUSH, params, "krono_voice_${System.currentTimeMillis()}")
+        val mode = if (queue) TextToSpeech.QUEUE_ADD else TextToSpeech.QUEUE_FLUSH
+        ttsRef.value?.speak(clean.take(600), mode, params, "krono_voice_${System.currentTimeMillis()}")
     }
 
-    fun stopSpeaking() {
+    fun stopAllAiWork() {
+        agentJob?.cancel()
+        agentJob = null
         runCatching { ttsRef.value?.stop() }
-        if (phase == VoiceOrbPhase.SPEAKING) phase = VoiceOrbPhase.IDLE
+        if (isAutoScrolling) {
+            engineManager.pageStopAutoScroll()
+            isAutoScrolling = false
+        }
+        phase = VoiceOrbPhase.IDLE
     }
 
-    // SpeechRecognizer instance
     val recognizerRef = remember { mutableStateOf<SpeechRecognizer?>(null) }
     DisposableEffect(context) {
         onDispose {
@@ -165,20 +305,55 @@ fun KronoVoiceAiOrbOverlay(
         }
     }
 
-    // Watch for AI reply when a voice prompt was forwarded to KronoAiManager
-    LaunchedEffect(aiState.messages.size, aiState.isThinking, aiState.errorMessage) {
-        if (awaitingAiReplyCount >= 0 && !aiState.isThinking) {
-            val latest = aiState.messages.lastOrNull()
-            if (aiState.messages.size > awaitingAiReplyCount && latest != null && !latest.isUser) {
-                awaitingAiReplyCount = -1
-                statusCaption = latest.text
-                showCard = true
-                speak(latest.text)
-            } else if (!aiState.errorMessage.isNullOrBlank()) {
-                awaitingAiReplyCount = -1
-                statusCaption = aiState.errorMessage ?: "Configurez votre clé IA dans Assistant IA."
-                phase = VoiceOrbPhase.IDLE
-                showCard = true
+    suspend fun executeStepVisibly(step: AiAgentStep) {
+        val note = step.spokenNote.trim()
+        if (note.isNotBlank()) {
+            statusCaption = note
+            speak(note, queue = true)
+        }
+        when (step.type) {
+            "navigate" -> {
+                if (step.target.isNotBlank()) {
+                    statusCaption = "Ouverture de ${step.target}…"
+                    engineManager.loadInputInFocusedTab(step.target)
+                    delay(2400L)
+                }
+            }
+            "wait" -> {
+                val ms = step.value.toLongOrNull()?.coerceIn(400L, 5000L) ?: 1500L
+                delay(ms)
+            }
+            "fill" -> {
+                statusCaption = "Saisie dans « ${step.target} »…"
+                engineManager.pageFillInput(step.target, step.value)
+                delay(950L)
+            }
+            "click" -> {
+                statusCaption = "Clic sur « ${step.target} »…"
+                engineManager.pageClickElement(step.target)
+                delay(1100L)
+            }
+            "scroll" -> {
+                val px = step.value.toIntOrNull() ?: 540
+                engineManager.pageScrollBy(px)
+                delay(600L)
+            }
+            "auto_scroll" -> {
+                engineManager.pageStartAutoScroll(2)
+                isAutoScrolling = true
+            }
+            "stop_scroll" -> {
+                engineManager.pageStopAutoScroll()
+                isAutoScrolling = false
+            }
+            "find" -> {
+                statusCaption = "Recherche sur la page : « ${step.target} »…"
+                engineManager.pageFindAndHighlight(step.target)
+                delay(700L)
+            }
+            "back" -> {
+                engineManager.goBackFocusedTab()
+                delay(800L)
             }
         }
     }
@@ -191,13 +366,8 @@ fun KronoVoiceAiOrbOverlay(
 
         val focusedTab = browserState.focusedTab
 
-        // 1. Progressive Auto-Scroll
-        if (lower.contains("scroll progressivement") ||
-            lower.contains("défile progressivement") ||
-            lower.contains("défilement progressif") ||
-            lower.contains("auto scroll") ||
-            lower.contains("défile doucement")
-        ) {
+        // Fast instant commands (zero latency)
+        if (lower.contains("scroll progressivement") || lower.contains("défile progressivement") || lower.contains("auto scroll") || lower.contains("défile doucement")) {
             engineManager.pageStartAutoScroll(2)
             isAutoScrolling = true
             phase = VoiceOrbPhase.ACTION_DONE
@@ -205,137 +375,133 @@ fun KronoVoiceAiOrbOverlay(
             speak("Défilement progressif activé.")
             return
         }
-
-        // 2. Stop Auto-Scroll
-        if (lower == "stop" || lower.contains("stop scroll") || lower.contains("arrête le défilement") || lower.contains("arrête de défiler")) {
-            engineManager.pageStopAutoScroll()
-            isAutoScrolling = false
-            phase = VoiceOrbPhase.ACTION_DONE
-            statusCaption = "Défilement arrêté."
-            speak("Défilement arrêté.")
+        if (lower == "stop" || lower.contains("stop scroll") || lower.contains("arrête")) {
+            stopAllAiWork()
+            statusCaption = "Action et défilement arrêtés."
+            speak("C'est arrêté.")
             return
         }
-
-        // 3. Single Scroll Down / Up
-        if (lower.startsWith("descends") || lower.contains("scroll bas") || lower.contains("plus bas")) {
+        if (lower.startsWith("descends") || lower.contains("plus bas")) {
             engineManager.pageScrollBy(540)
             phase = VoiceOrbPhase.ACTION_DONE
             statusCaption = "Défilement vers le bas."
             return
         }
-        if (lower.startsWith("remonte") || lower.contains("scroll haut") || lower.contains("plus haut")) {
+        if (lower.startsWith("remonte") || lower.contains("plus haut")) {
             engineManager.pageScrollBy(-540)
             phase = VoiceOrbPhase.ACTION_DONE
             statusCaption = "Défilement vers le haut."
             return
         }
-
-        // 4. Fill form input: "remplis <champ> avec <valeur>" OR "écris <valeur> dans <champ>"
-        val fillRegex1 = Regex("^(?:remplis|rempli|complète)\\s+(.+?)\\s+(?:avec|par)\\s+(.+)$", RegexOption.IGNORE_CASE)
-        val fillRegex2 = Regex("^(?:écris|ecris|tape|saisis)\\s+(.+?)\\s+dans\\s+(.+)$", RegexOption.IGNORE_CASE)
-        fillRegex1.find(spoken)?.let { m ->
-            val field = m.groupValues[1].trim()
-            val value = m.groupValues[2].trim()
-            engineManager.pageFillInput(field, value)
-            phase = VoiceOrbPhase.ACTION_DONE
-            statusCaption = "Champ « $field » rempli avec « $value »."
-            speak("J'ai rempli le champ $field.")
-            return
-        }
-        fillRegex2.find(spoken)?.let { m ->
-            val value = m.groupValues[1].trim()
-            val field = m.groupValues[2].trim()
-            engineManager.pageFillInput(field, value)
-            phase = VoiceOrbPhase.ACTION_DONE
-            statusCaption = "Saisie de « $value » dans « $field »."
-            speak("C'est écrit dans $field.")
-            return
-        }
-
-        // 5. Click / Validate / Submit
-        if (lower == "valide" || lower == "valider" || lower == "soumets" || lower == "envoyer" || lower == "confirme") {
-            engineManager.pageClickElement("valider")
-            phase = VoiceOrbPhase.ACTION_DONE
-            statusCaption = "Bouton de validation cliqué."
-            speak("Validation envoyée.")
-            return
-        }
-        val clickRegex = Regex("^(?:clique sur|appuie sur|ouvre le bouton)\\s+(.+)$", RegexOption.IGNORE_CASE)
-        clickRegex.find(spoken)?.let { m ->
-            val target = m.groupValues[1].trim()
-            engineManager.pageClickElement(target)
-            phase = VoiceOrbPhase.ACTION_DONE
-            statusCaption = "Clic sur « $target »."
-            speak("Je clique sur $target.")
-            return
-        }
-
-        // 6. Find & Highlight info on current page
-        val findRegex = Regex("^(?:où est|ou est|trouve|localise|cherche sur la page)\\s+(.+)$", RegexOption.IGNORE_CASE)
-        findRegex.find(spoken)?.let { m ->
-            val query = m.groupValues[1].trim()
-            engineManager.pageFindAndHighlight(query)
-            phase = VoiceOrbPhase.ACTION_DONE
-            statusCaption = "Recherche sur la page : « $query »."
-            speak("Je cherche $query sur la page.")
-            return
-        }
-
-        // 7. Navigate / Search the Web
-        val navRegex = Regex("^(?:ouvre|va sur|affiche|cherche|recherche)\\s+(.+)$", RegexOption.IGNORE_CASE)
-        navRegex.find(spoken)?.let { m ->
-            val target = m.groupValues[1].trim()
-            engineManager.loadInputInFocusedTab(target)
-            phase = VoiceOrbPhase.ACTION_DONE
-            statusCaption = "Navigation vers « $target »."
-            speak("J'ouvre $target.")
-            return
-        }
-
-        // 8. Browser controls
         if (lower == "retour" || lower.contains("page précédente")) {
             engineManager.goBackFocusedTab()
             phase = VoiceOrbPhase.ACTION_DONE
             statusCaption = "Retour à la page précédente."
             return
         }
-        if (lower == "actualise" || lower == "recharge" || lower.contains("rafraîchis")) {
+        if (lower == "actualise" || lower == "recharge") {
             engineManager.reloadFocusedTab()
             phase = VoiceOrbPhase.ACTION_DONE
-            statusCaption = "Actualisation de la page."
+            statusCaption = "Actualisation en cours."
             return
         }
         if (lower.contains("mode pc") || lower.contains("version ordinateur")) {
             focusedTab?.let { engineManager.toggleDesktopMode(it.id) }
             phase = VoiceOrbPhase.ACTION_DONE
-            statusCaption = "Basculement Mode PC / Mobile."
+            statusCaption = "Mode PC basculé."
             speak("Mode ordinateur basculé.")
             return
         }
 
-        // 9. Otherwise: Ask Universal AI Assistant with open-tabs context and read response aloud!
-        val openTabsContext = browserState.tabs
-            .filter { !it.isStartPage && it.url.isNotBlank() }
-            .map { t ->
-                AiOpenTabContext(
-                    title = t.title.ifBlank { t.displayHost },
-                    url = t.url,
-                    isActive = t.id == focusedTab?.id,
-                )
+        // Autonomous Multi-Step Agent Loop (LLM Planner + Fallback Local Parser)
+        agentJob?.cancel()
+        agentJob = scope.launch {
+            phase = VoiceOrbPhase.WORKING
+            statusCaption = "Krono IA prépare le plan d'action…"
+
+            val openTabsContext = browserState.tabs
+                .filter { !it.isStartPage && it.url.isNotBlank() }
+                .map { t ->
+                    AiOpenTabContext(
+                        title = t.title.ifBlank { t.displayHost },
+                        url = t.url,
+                        isActive = t.id == focusedTab?.id,
+                    )
+                }
+
+            val plan = aiManager.planAutonomousTask(
+                userGoal = spoken,
+                activeTabTitle = focusedTab?.takeIf { !it.isStartPage }?.title,
+                activeTabUrl = focusedTab?.takeIf { !it.isStartPage }?.url,
+                openTabs = openTabsContext,
+            )
+
+            if (plan != null) {
+                if (plan.spokenStart.isNotBlank()) {
+                    statusCaption = plan.spokenStart
+                    speak(plan.spokenStart)
+                }
+                for (step in plan.steps) {
+                    executeStepVisibly(step)
+                }
+                if (plan.spokenEnd.isNotBlank()) {
+                    statusCaption = plan.spokenEnd
+                    phase = VoiceOrbPhase.SPEAKING
+                    speak(plan.spokenEnd, queue = true)
+                } else {
+                    phase = VoiceOrbPhase.ACTION_DONE
+                }
+                return@launch
             }
-        phase = VoiceOrbPhase.THINKING
-        statusCaption = "L'IA réfléchit…"
-        awaitingAiReplyCount = aiState.messages.size
-        aiManager.sendPrompt(
-            userPrompt = spoken,
-            activeTabTitle = focusedTab?.takeIf { !it.isStartPage }?.title,
-            activeTabUrl = focusedTab?.takeIf { !it.isStartPage }?.url,
-            openTabs = openTabsContext,
-        )
+
+            // Local smart fallback when no external AI API key is configured yet
+            val fillRegex1 = Regex("^(?:remplis|rempli|complète)\\s+(.+?)\\s+(?:avec|par)\\s+(.+)$", RegexOption.IGNORE_CASE)
+            val fillRegex2 = Regex("^(?:écris|ecris|tape|saisis)\\s+(.+?)\\s+dans\\s+(.+)$", RegexOption.IGNORE_CASE)
+            val clickRegex = Regex("^(?:clique sur|appuie sur)\\s+(.+)$", RegexOption.IGNORE_CASE)
+            val findRegex = Regex("^(?:où est|ou est|trouve|localise|cherche sur la page)\\s+(.+)$", RegexOption.IGNORE_CASE)
+            val navRegex = Regex("^(?:ouvre|va sur|affiche|cherche|recherche)\\s+(.+)$", RegexOption.IGNORE_CASE)
+
+            when {
+                fillRegex1.find(spoken) != null -> {
+                    val m = fillRegex1.find(spoken)!!
+                    executeStepVisibly(AiAgentStep("fill", m.groupValues[1].trim(), m.groupValues[2].trim(), "Je remplis le champ ${m.groupValues[1].trim()}."))
+                    phase = VoiceOrbPhase.ACTION_DONE
+                }
+                fillRegex2.find(spoken) != null -> {
+                    val m = fillRegex2.find(spoken)!!
+                    executeStepVisibly(AiAgentStep("fill", m.groupValues[2].trim(), m.groupValues[1].trim(), "C'est saisi dans ${m.groupValues[2].trim()}."))
+                    phase = VoiceOrbPhase.ACTION_DONE
+                }
+                lower == "valide" || lower == "valider" || lower == "envoyer" -> {
+                    executeStepVisibly(AiAgentStep("click", "valider", "", "Je clique sur valider."))
+                    phase = VoiceOrbPhase.ACTION_DONE
+                }
+                clickRegex.find(spoken) != null -> {
+                    val m = clickRegex.find(spoken)!!
+                    executeStepVisibly(AiAgentStep("click", m.groupValues[1].trim(), "", "Je clique sur ${m.groupValues[1].trim()}."))
+                    phase = VoiceOrbPhase.ACTION_DONE
+                }
+                findRegex.find(spoken) != null -> {
+                    val m = findRegex.find(spoken)!!
+                    executeStepVisibly(AiAgentStep("find", m.groupValues[1].trim(), "", "Je localise ${m.groupValues[1].trim()} sur la page."))
+                    phase = VoiceOrbPhase.ACTION_DONE
+                }
+                navRegex.find(spoken) != null -> {
+                    val m = navRegex.find(spoken)!!
+                    executeStepVisibly(AiAgentStep("navigate", m.groupValues[1].trim(), "", "J'ouvre ${m.groupValues[1].trim()}."))
+                    phase = VoiceOrbPhase.ACTION_DONE
+                }
+                else -> {
+                    statusCaption = "Pour les tâches IA complexes (créer un compte, scénarios multi-étapes), configurez Gemini, OpenAI, Claude ou Colab dans l'Assistant IA."
+                    phase = VoiceOrbPhase.IDLE
+                    speak("Configurez votre fournisseur IA dans l'Assistant pour activer l'agent autonome complet.")
+                }
+            }
+        }
     }
 
     fun startListeningNow() {
-        stopSpeaking()
+        stopAllAiWork()
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
             Toast.makeText(context, "Reconnaissance vocale indisponible sur cet appareil", Toast.LENGTH_SHORT).show()
             return
@@ -347,7 +513,7 @@ fun KronoVoiceAiOrbOverlay(
             override fun onReadyForSpeech(params: Bundle?) {
                 phase = VoiceOrbPhase.LISTENING
                 liveTranscript = ""
-                statusCaption = "Parlez maintenant… (ex: « scroll progressivement », « remplis… », « valide »)"
+                statusCaption = "Parlez… (ex: « Ouvre github.com et cherche krono », « Remplis email… », « Scroll progressivement »)"
                 showCard = true
             }
 
@@ -401,7 +567,7 @@ fun KronoVoiceAiOrbOverlay(
                 runCatching { recognizerRef.value?.stopListening() }
                 phase = VoiceOrbPhase.IDLE
             }
-            VoiceOrbPhase.SPEAKING -> stopSpeaking()
+            VoiceOrbPhase.WORKING, VoiceOrbPhase.SPEAKING -> stopAllAiWork()
             else -> {
                 val granted = ContextCompat.checkSelfPermission(
                     context,
@@ -419,14 +585,14 @@ fun KronoVoiceAiOrbOverlay(
     val pulseTransition = rememberInfiniteTransition(label = "orbPulse")
     val pulseScale by pulseTransition.animateFloat(
         initialValue = 1f,
-        targetValue = 1.16f,
+        targetValue = 1.18f,
         animationSpec = infiniteRepeatable(
-            animation = tween(750, easing = FastOutSlowInEasing),
+            animation = tween(720, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "pulseScale",
     )
-    val isActivePulse = phase == VoiceOrbPhase.LISTENING || phase == VoiceOrbPhase.THINKING || phase == VoiceOrbPhase.SPEAKING
+    val isActivePulse = phase == VoiceOrbPhase.LISTENING || phase == VoiceOrbPhase.WORKING || phase == VoiceOrbPhase.SPEAKING
 
     Box(modifier = modifier) {
         Column(
@@ -436,7 +602,6 @@ fun KronoVoiceAiOrbOverlay(
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp),
         ) {
-            // Compact Live Voice Transcript & AI Response Card
             AnimatedVisibility(
                 visible = showCard,
                 enter = fadeIn() + slideInVertically { it / 2 },
@@ -449,9 +614,9 @@ fun KronoVoiceAiOrbOverlay(
                         .clip(RoundedCornerShape(20.dp))
                         .background(KronoColors.Glass)
                         .border(
-                            1.dp,
+                            1.2.dp,
                             Brush.horizontalGradient(
-                                listOf(Color(0xFF4F46E5), Color(0xFF06B6D4)),
+                                listOf(Color(0xFF2563EB), Color(0xFF4F46E5), Color(0xFF06B6D4)),
                             ),
                             RoundedCornerShape(20.dp),
                         )
@@ -470,7 +635,7 @@ fun KronoVoiceAiOrbOverlay(
                             Icon(
                                 imageVector = when (phase) {
                                     VoiceOrbPhase.LISTENING -> Icons.Rounded.GraphicEq
-                                    VoiceOrbPhase.SPEAKING -> Icons.Rounded.VolumeUp
+                                    VoiceOrbPhase.SPEAKING -> Icons.AutoMirrored.Rounded.VolumeUp
                                     else -> Icons.Rounded.AutoAwesome
                                 },
                                 contentDescription = null,
@@ -479,11 +644,11 @@ fun KronoVoiceAiOrbOverlay(
                             )
                             Text(
                                 text = when (phase) {
-                                    VoiceOrbPhase.LISTENING -> "Krono IA • Écoute en cours…"
-                                    VoiceOrbPhase.THINKING -> "Krono IA • Analyse…"
+                                    VoiceOrbPhase.LISTENING -> "Krono IA • Écoute en direct…"
+                                    VoiceOrbPhase.WORKING -> "Krono IA • Action en cours…"
                                     VoiceOrbPhase.SPEAKING -> "Krono IA • Réponse vocale"
-                                    VoiceOrbPhase.ACTION_DONE -> "Krono IA • Action exécutée"
-                                    VoiceOrbPhase.IDLE -> "Krono IA Vocale"
+                                    VoiceOrbPhase.ACTION_DONE -> "Krono IA • Terminé ✓"
+                                    VoiceOrbPhase.IDLE -> "Krono IA Autonome"
                                 },
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
@@ -492,7 +657,7 @@ fun KronoVoiceAiOrbOverlay(
                         }
                         IconButton(
                             onClick = {
-                                stopSpeaking()
+                                stopAllAiWork()
                                 showCard = false
                             },
                             modifier = Modifier.size(26.dp),
@@ -532,25 +697,21 @@ fun KronoVoiceAiOrbOverlay(
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (isAutoScrolling) {
+                        if (isAutoScrolling || phase == VoiceOrbPhase.WORKING) {
                             Text(
-                                text = "Arrêter le scroll",
+                                text = "Arrêter",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = KronoColors.AlertTerracotta,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .clickable {
-                                        engineManager.pageStopAutoScroll()
-                                        isAutoScrolling = false
-                                        statusCaption = "Défilement arrêté."
-                                    }
+                                    .clickable { stopAllAiWork() }
                                     .padding(horizontal = 8.dp, vertical = 4.dp),
                             )
                             Spacer(Modifier.width(8.dp))
                         }
                         Text(
-                            text = "Ouvrir l'Assistant complet →",
+                            text = "Assistant IA (${aiState.modelName.take(14)}) →",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = KronoColors.ChronoAmber,
@@ -566,24 +727,20 @@ fun KronoVoiceAiOrbOverlay(
                 }
             }
 
-            // Floating Cobalt-Cyan Glowing Voice AI Orb
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (isAutoScrolling) {
+                if (isAutoScrolling || phase == VoiceOrbPhase.WORKING) {
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(KronoRadii.Pill))
                             .background(KronoColors.AlertTerracotta.copy(alpha = 0.92f))
-                            .clickable {
-                                engineManager.pageStopAutoScroll()
-                                isAutoScrolling = false
-                            }
+                            .clickable { stopAllAiWork() }
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                     ) {
                         Text(
-                            text = "Stop scroll",
+                            text = if (phase == VoiceOrbPhase.WORKING) "Stop IA" else "Stop scroll",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
@@ -604,7 +761,7 @@ fun KronoVoiceAiOrbOverlay(
                                 .background(
                                     Brush.radialGradient(
                                         listOf(
-                                            Color(0xFF06B6D4).copy(alpha = 0.45f),
+                                            Color(0xFF06B6D4).copy(alpha = 0.48f),
                                             Color.Transparent,
                                         ),
                                     ),
@@ -620,24 +777,20 @@ fun KronoVoiceAiOrbOverlay(
                                 Brush.linearGradient(
                                     colors = when (phase) {
                                         VoiceOrbPhase.LISTENING -> listOf(Color(0xFF06B6D4), Color(0xFF22D3EE))
+                                        VoiceOrbPhase.WORKING -> listOf(Color(0xFF2563EB), Color(0xFF8B5CF6), Color(0xFF06B6D4))
                                         VoiceOrbPhase.SPEAKING -> listOf(Color(0xFF6366F1), Color(0xFF06B6D4))
                                         else -> listOf(Color(0xFF4F46E5), Color(0xFF06B6D4))
                                     },
                                 ),
                             )
-                            .border(
-                                1.5.dp,
-                                Color.White.copy(alpha = 0.35f),
-                                CircleShape,
-                            )
+                            .border(1.5.dp, Color.White.copy(alpha = 0.35f), CircleShape)
                             .clickable(onClick = ::onOrbTapped),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = when (phase) {
                                 VoiceOrbPhase.LISTENING -> Icons.Rounded.GraphicEq
-                                VoiceOrbPhase.SPEAKING -> Icons.Rounded.Stop
-                                VoiceOrbPhase.THINKING -> Icons.Rounded.AutoAwesome
+                                VoiceOrbPhase.WORKING, VoiceOrbPhase.SPEAKING -> Icons.Rounded.Stop
                                 else -> Icons.Rounded.Mic
                             },
                             contentDescription = "Assistant IA Vocal",

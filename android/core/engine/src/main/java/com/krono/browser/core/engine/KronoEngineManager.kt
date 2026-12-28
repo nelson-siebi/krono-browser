@@ -474,8 +474,10 @@ class KronoEngineManager(
         runPageJavaScript(
             "var q='$safe';var els=Array.from(document.querySelectorAll('button,input[type=submit],input[type=button],a,[role=button]'));" +
                 "var target=els.find(function(e){var t=((e.innerText||e.value||e.getAttribute('aria-label')||'')+'').toLowerCase();return t.indexOf(q)!==-1;});" +
-                "if(!target&&(q==='valider'||q==='valide'||q==='envoyer'||q==='ok')){target=document.querySelector('button[type=submit],input[type=submit]');}" +
-                "if(target){target.scrollIntoView({behavior:'smooth',block:'center'});target.click();}",
+                "if(!target&&(q==='valider'||q==='valide'||q==='envoyer'||q==='ok'||q==='submit'||q==='creer'||q==='créer'||q==='inscription')){target=document.querySelector('button[type=submit],input[type=submit]');}" +
+                "if(target){target.scrollIntoView({behavior:'smooth',block:'center'});" +
+                "var prev=target.style.boxShadow;target.style.transition='box-shadow 0.25s ease';target.style.boxShadow='0 0 0 3px #06B6D4, 0 0 22px rgba(79,70,229,0.85)';" +
+                "setTimeout(function(){target.click();setTimeout(function(){target.style.boxShadow=prev;},900);},260);}",
         )
     }
 
@@ -484,13 +486,16 @@ class KronoEngineManager(
         val valEsc = escapeJs(value)
         runPageJavaScript(
             "var h='$hint',v='$valEsc';" +
-                "var inputs=Array.from(document.querySelectorAll('input:not([type=hidden]):not([type=submit]):not([type=button]),textarea,[contenteditable=true]'));" +
-                "var target=inputs.find(function(el){var meta=((el.placeholder||'')+' '+(el.name||'')+' '+(el.id||'')+' '+(el.getAttribute('aria-label')||'')).toLowerCase();return h&&meta.indexOf(h)!==-1;})||document.activeElement||inputs[0];" +
-                "if(target){target.focus();if(target.isContentEditable){target.innerText=v;}else{" +
+                "var inputs=Array.from(document.querySelectorAll('input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=checkbox]):not([type=radio]),textarea,[contenteditable=true]'));" +
+                "var target=inputs.find(function(el){var lbl=el.labels&&el.labels[0]?el.labels[0].innerText:'';var meta=((el.placeholder||'')+' '+(el.name||'')+' '+(el.id||'')+' '+(el.type||'')+' '+(el.getAttribute('aria-label')||'')+' '+lbl).toLowerCase();return h&&meta.indexOf(h)!==-1;})||document.activeElement||inputs[0];" +
+                "if(target){target.scrollIntoView({behavior:'smooth',block:'center'});target.focus();" +
+                "var prev=target.style.boxShadow;target.style.transition='box-shadow 0.25s ease';target.style.boxShadow='0 0 0 3px #06B6D4, 0 0 20px rgba(79,70,229,0.8)';" +
+                "if(target.isContentEditable){target.innerText=v;}else{" +
                 "var proto=target.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;" +
                 "var setter=Object.getOwnPropertyDescriptor(proto,'value')?.set;" +
                 "if(setter){setter.call(target,v);}else{target.value=v;}}" +
-                "target.dispatchEvent(new Event('input',{bubbles:true}));target.dispatchEvent(new Event('change',{bubbles:true}));}",
+                "target.dispatchEvent(new Event('input',{bubbles:true}));target.dispatchEvent(new Event('change',{bubbles:true}));" +
+                "setTimeout(function(){target.style.boxShadow=prev;},1400);}",
         )
     }
 

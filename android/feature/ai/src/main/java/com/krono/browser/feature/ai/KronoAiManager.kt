@@ -62,6 +62,19 @@ data class AiMessage(
     val text: String,
 )
 
+data class AiAgentStep(
+    val type: String,
+    val target: String = "",
+    val value: String = "",
+    val spokenNote: String = "",
+)
+
+data class AiAgentPlan(
+    val spokenStart: String = "",
+    val steps: List<AiAgentStep> = emptyList(),
+    val spokenEnd: String = "",
+)
+
 data class AiUiState(
     val provider: AiProvider = AiProvider.GEMINI,
     val apiKey: String = "",
@@ -226,6 +239,76 @@ class KronoAiManager(appContext: Context) {
                     )
                 }
             }
+        }
+    }
+
+    /**
+     * Autonomous multi-step browser agent planner:
+     * Turns a natural-language voice goal (e.g. "Va sur github.com et remplis le champ recherche avec krono")
+     * into structured, visible browser actions + real-time spoken French narration.
+     */
+    suspend fun planAutonomousTask(
+        userGoal: String,
+        activeTabTitle: String?,
+        activeTabUrl: String?,
+        openTabs: List<AiOpenTabContext> = emptyList(),
+    ): AiAgentPlan? {
+        val snapshot = _state.value
+        if (snapshot.provider.requiresApiKey && snapshot.apiKey.isBlank()) return null
+
+        val plannerPrompt = buildString {
+            append("Tu es l'agent vocal autonome de Krono Browser (Nelsius Studio). ")
+            append("L'utilisateur te parle pendant qu'il regarde son navigateur. ")
+            append("Réponds UNIQUEMENT avec un objet JSON valide (sans markdown ```json) au format :\n")
+            append("""{"spokenStart":"phrase courte dite immédiatement en français","steps":[{"type":"navigate|wait|fill|click|scroll|auto_scroll|stop_scroll|find|back","target":"url ou nom du champ ou bouton","value":"valeur à saisir ou pixels","spokenNote":"courte narration en français"}],"spokenEnd":"conclusion parlée en français"}""")
+            append("\nRègles :\n")
+            append("- Si l'utilisateur demande d'aller sur un site et faire des actions (remplir un formulaire, créer un compte, chercher), mets 'navigate' puis 'wait' (value:'2200'), puis les 'fill' et 'click'.\n")
+            append("- Si c'est juste une question générale sans action web, mets steps:[] et réponds dans spokenEnd.\n")
+            append("- Ne valide jamais un paiement réel sans demander.\n")
+            if (!activeTabUrl.isNullOrBlank()) {
+                append("Onglet actuellement visible : ${activeTabTitle ?: ""} ($activeTabUrl)\n")
+            }
+            if (openTabs.isNotEmpty()) {
+                append("Onglets ouverts : ${openTabs.take(6).joinToString { "${it.title} (${it.url})" }}\n")
+            }
+            append("Demande vocale de l'utilisateur : $userGoal")
+        }
+
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                val raw = dispatchPrompt(snapshot, plannerPrompt).trim()
+                val jsonStr = raw
+                    .removePrefix("```json")
+                    .removePrefix("```")
+                    .removeSuffix("```")
+                    .trim()
+                val startIdx = jsonStr.indexOf('{')
+                val endIdx = jsonStr.lastIndexOf('}')
+                if (startIdx < 0 || endIdx <= startIdx) return@runCatching null
+                val obj = JSONObject(jsonStr.substring(startIdx, endIdx + 1))
+                val stepsJson = obj.optJSONArray("steps") ?: JSONArray()
+                val steps = buildList {
+                    for (i in 0 until stepsJson.length()) {
+                        val s = stepsJson.optJSONObject(i) ?: continue
+                        val type = s.optString("type").trim().lowercase()
+                        if (type.isNotBlank()) {
+                            add(
+                                AiAgentStep(
+                                    type = type,
+                                    target = s.optString("target", ""),
+                                    value = s.optString("value", ""),
+                                    spokenNote = s.optString("spokenNote", ""),
+                                ),
+                            )
+                        }
+                    }
+                }
+                AiAgentPlan(
+                    spokenStart = obj.optString("spokenStart", ""),
+                    steps = steps,
+                    spokenEnd = obj.optString("spokenEnd", ""),
+                )
+            }.getOrNull()
         }
     }
 

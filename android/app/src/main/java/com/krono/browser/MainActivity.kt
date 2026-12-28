@@ -876,7 +876,16 @@ private fun KronoBrowserShell(
                     }
                 }
 
-                // 2.8 Real-Time Floating Voice + Action AI Orb (bottom-right above dock)
+                // 2.8 Real-Time Floating Voice + Action AI Orb + Full-Screen Animated AI Aura
+                var aiIsWorking by remember { mutableStateOf(false) }
+                var aiWorkingLabel by remember { mutableStateOf<String?>(null) }
+
+                AiWorkingAuraOverlay(
+                    visible = aiIsWorking,
+                    statusLabel = aiWorkingLabel,
+                    modifier = Modifier.fillMaxSize(),
+                )
+
                 if (settings.voiceOrbEnabled && !isEditingUrl) {
                     val voiceAiManager = remember { aiManagerProvider() }
                     KronoVoiceAiOrbOverlay(
@@ -885,6 +894,10 @@ private fun KronoBrowserShell(
                         browserState = browserState,
                         onRequestAudioPermission = onRequestAudioPermission,
                         onOpenFullAiChat = { currentPage = KronoPageRoute.AI },
+                        onAiWorkingChanged = { working, label ->
+                            aiIsWorking = working
+                            aiWorkingLabel = label
+                        },
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(bottom = if (socialPlatform != null) 122.dp else 74.dp),
