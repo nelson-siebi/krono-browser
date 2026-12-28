@@ -29,8 +29,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.ContentPaste
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -353,30 +357,75 @@ fun IzyDownloaderPageContent(
                     .background(KronoColors.SurfaceElevated)
                     .border(1.dp, KronoColors.HairlineStrong, RoundedCornerShape(KronoRadii.Card)),
             ) {
-                // Thumbnail Preview
+                // Thumbnail & Video Preview Card (tap Play to preview video before downloading)
+                val previewStreamUrl = media.videoFormats.firstOrNull { !it.directUrl.isNullOrBlank() }?.directUrl
+                    ?: media.url
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(185.dp)
-                        .background(KronoColors.Surface),
+                        .height(195.dp)
+                        .background(KronoColors.Surface)
+                        .clickable {
+                            runCatching {
+                                val intent = Intent(Intent.ACTION_VIEW).apply {
+                                    if (previewStreamUrl != media.url) {
+                                        setDataAndType(Uri.parse(previewStreamUrl), "video/*")
+                                    } else {
+                                        data = Uri.parse(previewStreamUrl)
+                                    }
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(Intent.createChooser(intent, "Prévisualiser la vidéo"))
+                            }.onFailure {
+                                Toast.makeText(context, "Aucun lecteur vidéo disponible pour l'aperçu", Toast.LENGTH_SHORT).show()
+                            }
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
                     val bmp = uiState.thumbnail
-                    if (bmp != null) {
-                        Image(
-                            bitmap = bmp.asImageBitmap(),
-                            contentDescription = media.title,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    } else {
+                    when {
+                        bmp != null -> {
+                            Image(
+                                bitmap = bmp.asImageBitmap(),
+                                contentDescription = media.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                        uiState.isThumbnailLoading -> {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(28.dp),
+                                strokeWidth = 2.5.dp,
+                                color = KronoColors.ChronoAmber,
+                            )
+                        }
+                        else -> {
+                            Icon(
+                                imageVector = Icons.Filled.Movie,
+                                contentDescription = null,
+                                tint = KronoColors.InkMuted,
+                                modifier = Modifier.size(44.dp),
+                            )
+                        }
+                    }
+
+                    // Play Preview Badge in Center
+                    Box(
+                        modifier = Modifier
+                            .size(50.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xB3000000))
+                            .border(1.5.dp, Color.White.copy(alpha = 0.8f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Icon(
-                            imageVector = Icons.Filled.Movie,
-                            contentDescription = null,
-                            tint = KronoColors.InkMuted,
-                            modifier = Modifier.size(44.dp),
+                            imageVector = Icons.Filled.PlayArrow,
+                            contentDescription = "Prévisualiser la vidéo",
+                            tint = Color.White,
+                            modifier = Modifier.size(28.dp),
                         )
                     }
+
                     Row(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
@@ -392,6 +441,11 @@ fun IzyDownloaderPageContent(
                             text = media.durationHuman,
                             containerColor = Color(0xCC000000),
                             contentColor = KronoColors.ChronoAmber,
+                        )
+                        KronoPillBadge(
+                            text = "APERÇU",
+                            containerColor = Color(0xCC000000),
+                            contentColor = KronoColors.SignalEmerald,
                         )
                     }
                 }

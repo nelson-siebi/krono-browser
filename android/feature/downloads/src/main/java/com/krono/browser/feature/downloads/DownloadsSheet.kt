@@ -1,7 +1,12 @@
 package com.krono.browser.feature.downloads
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,21 +25,27 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AudioFile
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VideoFile
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -46,9 +58,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -57,7 +71,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.krono.browser.core.designsystem.KronoActionChip
 import com.krono.browser.core.designsystem.KronoColors
-import com.krono.browser.core.designsystem.KronoPillBadge
 import com.krono.browser.core.designsystem.KronoRadii
 import com.krono.browser.core.designsystem.KronoSectionHeader
 import com.krono.browser.core.designsystem.KronoType
@@ -67,6 +80,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
+/**
+ * Chrome / Files-grade Downloads Screen:
+ * - Left: Real video frame thumbnail (via MediaMetadataRetriever) or image thumbnail
+ * - Center: Clean file name + size/type/speed/ETA metadata + multi-segment IDM bar while active
+ * - Right: Clean 3-dot contextual menu (Open/Play, Share, Copy Link, Pause/Resume, Delete)
+ */
 @Composable
 fun DownloadsSheetContent(
     downloads: List<DownloadTaskItem>,
@@ -87,34 +106,7 @@ fun DownloadsSheetContent(
             .background(KronoColors.Canvas)
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column {
-                Text(
-                    text = "Téléchargeur Segmenté (IDM)",
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = KronoColors.InkPrimary,
-                )
-                Text(
-                    text = "HTTP Range multi-segments • Lecture & Partage intégrés",
-                    style = KronoType.MonoData.copy(fontSize = 11.sp),
-                    color = KronoColors.InkSecondary,
-                )
-            }
-            KronoActionChip(
-                label = "$segments seg.",
-                icon = Icons.Filled.Download,
-                active = true,
-                onClick = { segments = if (segments == 8) 4 else 8 },
-            )
-        }
-
-        Spacer(Modifier.height(12.dp))
-
+        // Direct URL quick download bar
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -123,11 +115,11 @@ fun DownloadsSheetContent(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .height(42.dp)
-                    .clip(RoundedCornerShape(KronoRadii.Control))
-                    .background(KronoColors.SurfaceElevated)
-                    .border(1.dp, KronoColors.HairlineStrong, RoundedCornerShape(KronoRadii.Control))
-                    .padding(horizontal = 12.dp),
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(KronoRadii.Pill))
+                    .background(KronoColors.Surface)
+                    .border(1.dp, KronoColors.HairlineStrong, RoundedCornerShape(KronoRadii.Pill))
+                    .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BasicTextField(
@@ -135,7 +127,7 @@ fun DownloadsSheetContent(
                     onValueChange = { urlInput = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    textStyle = TextStyle(color = KronoColors.InkPrimary, fontSize = 13.sp),
+                    textStyle = TextStyle(color = KronoColors.InkPrimary, fontSize = 13.5.sp),
                     cursorBrush = SolidColor(KronoColors.ChronoAmber),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                     keyboardActions = KeyboardActions(
@@ -149,8 +141,8 @@ fun DownloadsSheetContent(
                     decorationBox = { inner ->
                         if (urlInput.isEmpty()) {
                             Text(
-                                text = "Coller l'URL directe d'un fichier…",
-                                fontSize = 12.5.sp,
+                                text = "Coller un lien direct à télécharger…",
+                                fontSize = 13.sp,
                                 color = KronoColors.InkMuted,
                             )
                         }
@@ -160,7 +152,7 @@ fun DownloadsSheetContent(
             }
 
             KronoActionChip(
-                label = "Lancer",
+                label = "IDM ×$segments",
                 icon = Icons.Filled.Download,
                 active = true,
                 activeAccent = KronoColors.SignalEmerald,
@@ -169,6 +161,8 @@ fun DownloadsSheetContent(
                     if (urlInput.isNotBlank()) {
                         onStartDownload(urlInput, segments)
                         urlInput = ""
+                    } else {
+                        segments = if (segments == 8) 4 else 8
                     }
                 },
             )
@@ -176,24 +170,46 @@ fun DownloadsSheetContent(
 
         Spacer(Modifier.height(14.dp))
         KronoSectionHeader(
-            title = "Fichiers & File de téléchargement",
+            title = "Fichiers téléchargés",
             trailing = "${downloads.size}",
         )
         Spacer(Modifier.height(8.dp))
 
         if (downloads.isEmpty()) {
-            Text(
-                text = "Aucun téléchargement pour l'instant. Colle une URL directe, maintiens le doigt sur un média d'une page web, ou utilise IzyDownloader pour les vidéos sociales.",
-                fontSize = 13.sp,
-                color = KronoColors.InkSecondary,
-                modifier = Modifier.padding(vertical = 10.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 36.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        imageVector = Icons.Filled.Download,
+                        contentDescription = null,
+                        tint = KronoColors.InkMuted,
+                        modifier = Modifier.size(40.dp),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = "Aucun téléchargement",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = KronoColors.InkPrimary,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Tes vidéos IzyDownloader, images et fichiers IDM apparaîtront ici avec aperçu.",
+                        fontSize = 12.5.sp,
+                        color = KronoColors.InkSecondary,
+                    )
+                }
+            }
         } else {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f, fill = false),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(downloads, key = { it.id }) { item ->
                     DownloadItemRow(
@@ -207,8 +223,6 @@ fun DownloadsSheetContent(
                 }
             }
         }
-
-        Spacer(Modifier.height(8.dp))
     }
 }
 
@@ -221,39 +235,53 @@ private fun DownloadItemRow(
     onOpenFile: () -> Unit,
     onShareFile: () -> Unit,
 ) {
+    val context = LocalContext.current
+    var showMenu by remember { mutableStateOf(false) }
+
     val pct = (item.progressFraction * 100f).toInt()
     val speedStr = formatBytes(item.speedBytesPerSec) + "/s"
     val isCompleted = item.status == DownloadStatus.COMPLETED
     val ext = item.fileName.substringAfterLast('.', "").lowercase()
     val fileCategory = when (ext) {
-        "mp4", "mkv", "webm", "mov", "avi", "3gp" -> "VIDÉO"
+        "mp4", "mkv", "webm", "mov", "avi", "3gp", "m4v" -> "VIDEO"
         "mp3", "m4a", "wav", "ogg", "flac", "aac" -> "AUDIO"
         "jpg", "jpeg", "png", "webp", "gif", "bmp" -> "IMAGE"
-        "pdf", "doc", "docx", "txt", "zip", "rar", "apk" -> ext.uppercase()
-        else -> "FICHIER"
+        else -> ext.uppercase().ifBlank { "FICHIER" }
     }
     val fileIcon = when (fileCategory) {
-        "VIDÉO" -> Icons.Filled.VideoFile
+        "VIDEO" -> Icons.Filled.VideoFile
         "AUDIO" -> Icons.Filled.AudioFile
         "IMAGE" -> Icons.Filled.Image
         else -> Icons.Filled.Description
     }
     val statusColor = when (item.status) {
-        DownloadStatus.RUNNING, DownloadStatus.COMPLETED -> KronoColors.SignalEmerald
+        DownloadStatus.RUNNING -> KronoColors.SignalEmerald
+        DownloadStatus.COMPLETED -> KronoColors.InkSecondary
         DownloadStatus.PAUSED, DownloadStatus.PROBING -> KronoColors.ChronoAmber
         DownloadStatus.FAILED -> KronoColors.AlertTerracotta
     }
 
-    // Inline preview bitmap for completed image files
-    var imagePreview by remember(item.outputPath, isCompleted) { mutableStateOf<Bitmap?>(null) }
+    // Real visual thumbnail on the LEFT: real video frame (MediaMetadataRetriever) or image bitmap
+    var previewBitmap by remember(item.outputPath, isCompleted) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(item.outputPath, isCompleted) {
-        if (isCompleted && fileCategory == "IMAGE") {
-            imagePreview = withContext(Dispatchers.IO) {
+        if (isCompleted && (fileCategory == "IMAGE" || fileCategory == "VIDEO")) {
+            previewBitmap = withContext(Dispatchers.IO) {
                 runCatching {
                     val file = File(item.outputPath)
                     if (!file.exists()) return@runCatching null
-                    val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
-                    BitmapFactory.decodeFile(file.absolutePath, opts)
+                    if (fileCategory == "VIDEO") {
+                        val retriever = MediaMetadataRetriever()
+                        try {
+                            retriever.setDataSource(file.absolutePath)
+                            retriever.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                                ?: retriever.getFrameAtTime(0L)
+                        } finally {
+                            runCatching { retriever.release() }
+                        }
+                    } else {
+                        val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
+                        BitmapFactory.decodeFile(file.absolutePath, opts)
+                    }
                 }.getOrNull()
             }
         }
@@ -263,77 +291,87 @@ private fun DownloadItemRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(KronoRadii.Card))
-            .background(KronoColors.SurfaceElevated)
-            .border(
-                1.dp,
-                if (isCompleted) KronoColors.SignalEmerald.copy(alpha = 0.35f) else KronoColors.Hairline,
-                RoundedCornerShape(KronoRadii.Card),
-            )
+            .background(KronoColors.Surface)
+            .border(1.dp, KronoColors.Hairline, RoundedCornerShape(KronoRadii.Card))
             .clickable(enabled = isCompleted, onClick = onOpenFile)
-            .padding(12.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // LEFT: Visual Thumbnail (56x56dp) with real video frame / image preview
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(KronoColors.Surface),
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(KronoColors.SurfaceElevated),
                 contentAlignment = Alignment.Center,
             ) {
-                val bmp = imagePreview
+                val bmp = previewBitmap
                 if (bmp != null) {
                     Image(
                         bitmap = bmp.asImageBitmap(),
                         contentDescription = item.fileName,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(40.dp),
+                        modifier = Modifier.fillMaxSize(),
                     )
+                    if (fileCategory == "VIDEO") {
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xAA000000)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.PlayArrow,
+                                contentDescription = "Lire la vidéo",
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
                 } else {
                     Icon(
                         imageVector = fileIcon,
                         contentDescription = null,
-                        tint = if (isCompleted) KronoColors.SignalEmerald else KronoColors.ChronoAmber,
-                        modifier = Modifier.size(21.dp),
+                        tint = when {
+                            fileCategory == "VIDEO" -> KronoColors.ChronoAmber
+                            fileCategory == "AUDIO" -> KronoColors.SignalEmerald
+                            isCompleted -> KronoColors.InkPrimary
+                            else -> KronoColors.ChronoAmber
+                        },
+                        modifier = Modifier.size(24.dp),
                     )
                 }
             }
 
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
 
+            // CENTER: File Name + Clean Metadata below
             Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = item.fileName,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = KronoColors.InkPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    KronoPillBadge(
-                        text = fileCategory,
-                        containerColor = if (isCompleted) KronoColors.SignalEmeraldDim else KronoColors.Surface,
-                        contentColor = if (isCompleted) KronoColors.SignalEmerald else KronoColors.InkSecondary,
-                    )
-                }
-                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = item.fileName,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = KronoColors.InkPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(3.dp))
                 Text(
                     text = if (isCompleted) {
-                        "${formatBytes(item.totalBytes.coerceAtLeast(item.downloadedBytes))} • Terminé • Toucher pour ouvrir"
+                        val sizeStr = formatBytes(item.totalBytes.coerceAtLeast(item.downloadedBytes))
+                        val typeLabel = ext.uppercase().ifBlank { "FICHIER" }
+                        "$sizeStr • $typeLabel"
                     } else {
                         val etaText = if (item.status == DownloadStatus.RUNNING && item.etaSeconds >= 0L) {
                             " • ${formatEtaShort(item.etaSeconds)}"
                         } else {
                             ""
                         }
-                        "${formatBytes(item.downloadedBytes)} / ${if (item.totalBytes > 0) formatBytes(item.totalBytes) else "?"} • ${if (item.status == DownloadStatus.RUNNING) speedStr else item.status.name}$etaText"
+                        "$pct% • ${formatBytes(item.downloadedBytes)} / ${if (item.totalBytes > 0) formatBytes(item.totalBytes) else "?"} • ${if (item.status == DownloadStatus.RUNNING) speedStr else item.status.name}$etaText"
                     },
                     style = KronoType.MonoData.copy(fontSize = 11.sp),
                     color = statusColor,
@@ -342,42 +380,131 @@ private fun DownloadItemRow(
                 )
             }
 
-            if (!isCompleted) {
-                Text(
-                    text = "$pct%",
-                    style = KronoType.MonoData.copy(fontWeight = FontWeight.Bold),
-                    color = KronoColors.InkPrimary,
-                )
-                Spacer(Modifier.width(4.dp))
-            }
-
+            // RIGHT: Pause/Resume if active + Chrome-style 3-dot menu (⋮)
             if (item.status == DownloadStatus.RUNNING) {
-                IconButton(onClick = onPause, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = onPause, modifier = Modifier.size(34.dp)) {
                     Icon(
                         imageVector = Icons.Filled.Pause,
                         contentDescription = "Pause",
                         tint = KronoColors.ChronoAmber,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(19.dp),
                     )
                 }
             } else if (item.status == DownloadStatus.PAUSED || item.status == DownloadStatus.FAILED) {
-                IconButton(onClick = onResume, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = onResume, modifier = Modifier.size(34.dp)) {
                     Icon(
                         imageVector = Icons.Filled.PlayArrow,
                         contentDescription = "Reprendre",
                         tint = KronoColors.SignalEmerald,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(19.dp),
                     )
                 }
             }
 
-            IconButton(onClick = onRemove, modifier = Modifier.size(32.dp)) {
-                Icon(
-                    imageVector = Icons.Filled.Close,
-                    contentDescription = "Supprimer",
-                    tint = KronoColors.InkMuted,
-                    modifier = Modifier.size(16.dp),
-                )
+            Box {
+                IconButton(onClick = { showMenu = true }, modifier = Modifier.size(34.dp)) {
+                    Icon(
+                        imageVector = Icons.Filled.MoreVert,
+                        contentDescription = "Options",
+                        tint = KronoColors.InkSecondary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+
+                DropdownMenu(
+                    expanded = showMenu,
+                    onDismissRequest = { showMenu = false },
+                    containerColor = KronoColors.SurfaceElevated,
+                ) {
+                    if (isCompleted) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = when (fileCategory) {
+                                        "VIDEO", "AUDIO" -> "Lire"
+                                        "IMAGE" -> "Prévisualiser"
+                                        else -> "Ouvrir"
+                                    },
+                                    color = KronoColors.InkPrimary,
+                                    fontSize = 14.sp,
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = if (fileCategory == "VIDEO" || fileCategory == "AUDIO") Icons.Filled.PlayArrow else Icons.Filled.OpenInNew,
+                                    contentDescription = null,
+                                    tint = KronoColors.SignalEmerald,
+                                    modifier = Modifier.size(19.dp),
+                                )
+                            },
+                            onClick = {
+                                showMenu = false
+                                onOpenFile()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Partager", color = KronoColors.InkPrimary, fontSize = 14.sp) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Filled.Share,
+                                    contentDescription = null,
+                                    tint = KronoColors.InkPrimary,
+                                    modifier = Modifier.size(19.dp),
+                                )
+                            },
+                            onClick = {
+                                showMenu = false
+                                onShareFile()
+                            },
+                        )
+                    } else if (item.status == DownloadStatus.RUNNING) {
+                        DropdownMenuItem(
+                            text = { Text("Mettre en pause", color = KronoColors.InkPrimary, fontSize = 14.sp) },
+                            leadingIcon = {
+                                Icon(Icons.Filled.Pause, null, tint = KronoColors.ChronoAmber, modifier = Modifier.size(19.dp))
+                            },
+                            onClick = {
+                                showMenu = false
+                                onPause()
+                            },
+                        )
+                    } else {
+                        DropdownMenuItem(
+                            text = { Text("Reprendre", color = KronoColors.InkPrimary, fontSize = 14.sp) },
+                            leadingIcon = {
+                                Icon(Icons.Filled.PlayArrow, null, tint = KronoColors.SignalEmerald, modifier = Modifier.size(19.dp))
+                            },
+                            onClick = {
+                                showMenu = false
+                                onResume()
+                            },
+                        )
+                    }
+
+                    DropdownMenuItem(
+                        text = { Text("Copier le lien", color = KronoColors.InkPrimary, fontSize = 14.sp) },
+                        leadingIcon = {
+                            Icon(Icons.Filled.ContentCopy, null, tint = KronoColors.InkSecondary, modifier = Modifier.size(18.dp))
+                        },
+                        onClick = {
+                            showMenu = false
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("Krono Download URL", item.url))
+                            Toast.makeText(context, "Lien copié", Toast.LENGTH_SHORT).show()
+                        },
+                    )
+                    HorizontalDivider(color = KronoColors.Hairline)
+                    DropdownMenuItem(
+                        text = { Text("Supprimer", color = KronoColors.AlertTerracotta, fontSize = 14.sp) },
+                        leadingIcon = {
+                            Icon(Icons.Filled.DeleteOutline, null, tint = KronoColors.AlertTerracotta, modifier = Modifier.size(19.dp))
+                        },
+                        onClick = {
+                            showMenu = false
+                            onRemove()
+                        },
+                    )
+                }
             }
         }
 
@@ -390,43 +517,13 @@ private fun DownloadItemRow(
             )
         }
 
-        // Open / Play / Preview & Share action row for completed files
-        if (isCompleted) {
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                KronoActionChip(
-                    label = when (fileCategory) {
-                        "VIDÉO", "AUDIO" -> "Lire"
-                        "IMAGE" -> "Prévisualiser"
-                        else -> "Ouvrir"
-                    },
-                    icon = if (fileCategory == "VIDÉO" || fileCategory == "AUDIO") {
-                        Icons.Filled.PlayArrow
-                    } else {
-                        Icons.Filled.OpenInNew
-                    },
-                    active = true,
-                    activeAccent = KronoColors.SignalEmerald,
-                    activeBg = KronoColors.SignalEmeraldDim,
-                    onClick = onOpenFile,
-                )
-                KronoActionChip(
-                    label = "Partager",
-                    icon = Icons.Filled.Share,
-                    active = false,
-                    onClick = onShareFile,
-                )
-            }
-        } else if (item.segments.isNotEmpty()) {
-            // Visual Multi-Segment Progress Rail (IDM signature)
+        // Visual Multi-Segment Progress Rail (shown only while downloading/paused)
+        if (!isCompleted && item.segments.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(6.dp),
+                    .height(5.dp),
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 item.segments.forEach { seg ->

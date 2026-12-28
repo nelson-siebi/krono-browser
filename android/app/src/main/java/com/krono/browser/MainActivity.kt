@@ -601,6 +601,7 @@ private fun KronoBrowserShell(
                             onOpenDownloadsPage = { currentPage = KronoPageRoute.DOWNLOADS },
                             onOpenIzyDownloaderPage = { currentPage = KronoPageRoute.IZY_DOWNLOADER },
                             onOpenExtensionsPage = { currentPage = KronoPageRoute.EXTENSIONS },
+                            onOpenAiPage = { currentPage = KronoPageRoute.AI },
                             onOpenSettingsPage = { currentPage = KronoPageRoute.SETTINGS },
                             updateState = updateState,
                             onStartUpdate = {
@@ -789,6 +790,14 @@ private fun KronoBrowserShell(
                     onOpenIzyDownloader = {
                         activeSheet = ActiveSheet.NONE
                         currentPage = KronoPageRoute.IZY_DOWNLOADER
+                    },
+                    onOpenHistory = {
+                        activeSheet = ActiveSheet.NONE
+                        currentPage = KronoPageRoute.HISTORY
+                    },
+                    onOpenSettings = {
+                        activeSheet = ActiveSheet.NONE
+                        currentPage = KronoPageRoute.SETTINGS
                     },
                     onOpenAi = {
                         activeSheet = ActiveSheet.NONE

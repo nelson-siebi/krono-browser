@@ -41,12 +41,25 @@ jobs:
         with:
           gradle-version: "8.8"
 
-      - name: Build split Debug APKs
+      - name: Decode persistent Krono signing keystore
+        if: ${{ secrets.KRONO_KEYSTORE_B64 != '' }}
+        env:
+          KRONO_KEYSTORE_B64: ${{ secrets.KRONO_KEYSTORE_B64 }}
+        run: |
+          printf "%s" "$KRONO_KEYSTORE_B64" | base64 --decode > /tmp/krono-signing.jks
+
+      - name: Build split signed APKs
         working-directory: android
+        env:
+          KRONO_KEYSTORE_PATH: /tmp/krono-signing.jks
+          KRONO_KEYSTORE_PASSWORD: ${{ secrets.KRONO_KEYSTORE_PASSWORD }}
+          KRONO_KEY_ALIAS: ${{ secrets.KRONO_KEY_ALIAS }}
+          KRONO_KEY_PASSWORD: ${{ secrets.KRONO_KEY_PASSWORD }}
         run: gradle assembleDebug --no-daemon
 
       - name: Prepare versioned APK filenames
         run: |
+          rm -f /tmp/krono-signing.jks
           TAG="${GITHUB_REF_NAME:-dev}"
           cp android/app/build/outputs/apk/debug/app-arm64-v8a-debug.apk "krono-browser-${TAG}-arm64-v8a.apk"
           cp android/app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk "krono-browser-${TAG}-armeabi-v7a.apk"

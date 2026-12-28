@@ -12,8 +12,20 @@ android {
         applicationId = "com.krono.browser"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.4.1"
+        versionCode = 6
+        versionName = "0.5.0"
+    }
+
+    signingConfigs {
+        val ksPath = System.getenv("KRONO_KEYSTORE_PATH")
+        if (!ksPath.isNullOrBlank() && file(ksPath).exists()) {
+            create("kronoPersistent") {
+                storeFile = file(ksPath)
+                storePassword = System.getenv("KRONO_KEYSTORE_PASSWORD") ?: ""
+                keyAlias = System.getenv("KRONO_KEY_ALIAS") ?: "krono"
+                keyPassword = System.getenv("KRONO_KEY_PASSWORD") ?: ""
+            }
+        }
     }
 
     splits {
@@ -26,7 +38,17 @@ android {
     }
 
     buildTypes {
+        debug {
+            val persistent = signingConfigs.findByName("kronoPersistent")
+            if (persistent != null) {
+                signingConfig = persistent
+            }
+        }
         release {
+            val persistent = signingConfigs.findByName("kronoPersistent")
+            if (persistent != null) {
+                signingConfig = persistent
+            }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

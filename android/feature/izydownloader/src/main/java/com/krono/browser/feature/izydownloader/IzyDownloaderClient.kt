@@ -45,6 +45,7 @@ data class IzyMediaMetadata(
 data class IzyDownloaderUiState(
     val inputUrl: String = "",
     val isAnalyzing: Boolean = false,
+    val isThumbnailLoading: Boolean = false,
     val media: IzyMediaMetadata? = null,
     val thumbnail: Bitmap? = null,
     val errorMessage: String? = null,
@@ -102,13 +103,19 @@ class IzyDownloaderManager {
                     )
                 }
 
-                // Load HD thumbnail in background
+                // Load HD thumbnail in background (with fallback to YouTube hqdefault.jpg if WebP fails)
                 val thumbUrl = metadata.thumbnailUrl
                 if (!thumbUrl.isNullOrBlank()) {
-                    val bmp = fetchBitmap(thumbUrl)
-                    if (bmp != null) {
-                        _state.update { cur ->
-                            if (cur.media?.url == metadata.url) cur.copy(thumbnail = bmp) else cur
+                    _state.update { it.copy(isThumbnailLoading = true) }
+                    var bmp = fetchBitmap(thumbUrl)
+                    if (bmp == null && !metadata.id.isNullOrBlank() && metadata.platform.contains("youtube", ignoreCase = true)) {
+                        bmp = fetchBitmap("https://i.ytimg.com/vi/${metadata.id}/hqdefault.jpg")
+                    }
+                    _state.update { cur ->
+                        if (cur.media?.url == metadata.url) {
+                            cur.copy(thumbnail = bmp, isThumbnailLoading = false)
+                        } else {
+                            cur.copy(isThumbnailLoading = false)
                         }
                     }
                 }
@@ -116,6 +123,7 @@ class IzyDownloaderManager {
                 _state.update {
                     it.copy(
                         isAnalyzing = false,
+                        isThumbnailLoading = false,
                         errorMessage = e.message ?: "Impossible d'analyser ce média pour le moment.",
                     )
                 }
@@ -225,14 +233,23 @@ class IzyDownloaderManager {
     private suspend fun fetchBitmap(urlStr: String): Bitmap? = withContext(Dispatchers.IO) {
         runCatching {
             val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 8_000
-                readTimeout = 10_000
+                connectTimeout = 10_000
+                readTimeout = 12_000
                 instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "KronoBrowser/0.3")
+                setRequestProperty("Accept", "image/jpeg,image/png,image/webp,image/*,*/*")
+                setRequestProperty(
+                    "User-Agent",
+                    "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+                )
             }
             try {
                 if (conn.responseCode in 200..299) {
-                    conn.inputStream.use { BitmapFactory.decodeStream(it) }
+                    val bytes = conn.inputStream.use { it.readBytes() }
+                    if (bytes.isNotEmpty()) {
+                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    } else {
+                        null
+                    }
                 } else {
                     null
                 }
