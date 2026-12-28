@@ -24,9 +24,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * ForegroundService that elevates the browser process priority while Long-Task Mode
- * is active, optionally holds a CPU partial WakeLock for screen-off tests, and
- * publishes live RAM & battery telemetry to both the notification and UI.
+ * ForegroundService that elevates Krono's process priority while one or more tabs
+ * are pinned in Long-Task Mode, optionally holds a CPU partial WakeLock, and publishes
+ * live task count, RAM (PSS), and battery telemetry to the notification and UI.
  */
 class KronoForegroundService : Service() {
 
@@ -37,6 +37,7 @@ class KronoForegroundService : Service() {
     private var startedAtElapsedMs: Long = 0L
     private var initialBatteryPercent: Int? = null
     private var wakeLockRequested: Boolean = false
+    private var pinnedTaskCount: Int = 1
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -57,9 +58,19 @@ class KronoForegroundService : Service() {
                 refreshMetricsAndNotification()
                 return START_STICKY
             }
+            ACTION_UPDATE_TASKS -> {
+                pinnedTaskCount = intent.getIntExtra(EXTRA_TASK_COUNT, pinnedTaskCount)
+                if (pinnedTaskCount <= 0) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                refreshMetricsAndNotification()
+                return START_STICKY
+            }
             ACTION_START, null -> {
                 wakeLockRequested = intent?.getBooleanExtra(EXTRA_WAKELOCK, wakeLockRequested)
                     ?: wakeLockRequested
+                pinnedTaskCount = intent?.getIntExtra(EXTRA_TASK_COUNT, 1)?.coerceAtLeast(1) ?: 1
                 if (startedAtElapsedMs == 0L) {
                     startedAtElapsedMs = SystemClock.elapsedRealtime()
                 }
@@ -68,6 +79,7 @@ class KronoForegroundService : Service() {
                     context = this,
                     isServiceRunning = true,
                     isWakeLockHeld = wakeLock?.isHeld == true,
+                    pinnedTaskCount = pinnedTaskCount,
                     uptimeSeconds = currentUptimeSeconds(),
                     initialBatteryPercent = initialBatteryPercent,
                 )
@@ -88,6 +100,7 @@ class KronoForegroundService : Service() {
             context = this,
             isServiceRunning = false,
             isWakeLockHeld = false,
+            pinnedTaskCount = 0,
             uptimeSeconds = 0L,
             initialBatteryPercent = null,
         )
@@ -122,6 +135,7 @@ class KronoForegroundService : Service() {
             context = this,
             isServiceRunning = true,
             isWakeLockHeld = wakeLock?.isHeld == true,
+            pinnedTaskCount = pinnedTaskCount,
             uptimeSeconds = currentUptimeSeconds(),
             initialBatteryPercent = initialBatteryPercent,
         )
@@ -146,7 +160,6 @@ class KronoForegroundService : Service() {
                 }
             }
             if (wakeLock?.isHeld != true) {
-                // 4-hour safety timeout so a forgotten PoC test cannot drain a phone forever
                 wakeLock?.acquire(4L * 60L * 60L * 1000L)
             }
         } else {
@@ -167,10 +180,10 @@ class KronoForegroundService : Service() {
     private fun createNotificationChannel() {
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Tâches longues actives",
+            "Krono • Tâches longues",
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
-            description = "Maintient les onglets GeckoView épinglés actifs en arrière-plan"
+            description = "Maintient les onglets Krono épinglés actifs en arrière-plan"
             setShowBadge(false)
         }
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -201,7 +214,12 @@ class KronoForegroundService : Service() {
         val mins = metrics.uptimeSeconds / 60
         val secs = metrics.uptimeSeconds % 60
         val uptimeText = "%02d:%02d".format(mins, secs)
-        val wakeText = if (metrics.isWakeLockHeld) "WakeLock ON" else "WakeLock OFF"
+        val taskLabel = if (metrics.pinnedTaskCount > 1) {
+            "${metrics.pinnedTaskCount} tâches longues"
+        } else {
+            "1 tâche longue"
+        }
+        val wakeText = if (metrics.isWakeLockHeld) "CPU Lock ON" else "CPU Lock OFF"
         val batText = if (metrics.batteryPercent >= 0) {
             "${metrics.batteryPercent}% (-${metrics.batteryDrainPercent}%)"
         } else {
@@ -210,14 +228,14 @@ class KronoForegroundService : Service() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_compass)
-            .setContentTitle("Mode Tâche Longue actif • $uptimeText")
-            .setContentText("RAM: ${metrics.totalPssMb} Mo • Bat: $batText • $wakeText")
+            .setContentTitle("Krono • $taskLabel • $uptimeText")
+            .setContentText("RAM ${metrics.totalPssMb} Mo • Bat $batText • $wakeText")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(contentPendingIntent)
             .addAction(
                 android.R.drawable.ic_media_pause,
-                "Arrêter",
+                "Tout libérer",
                 stopPendingIntent,
             )
             .build()
@@ -230,14 +248,29 @@ class KronoForegroundService : Service() {
         const val ACTION_START = "com.krono.browser.action.START"
         const val ACTION_STOP = "com.krono.browser.action.STOP"
         const val ACTION_SET_WAKELOCK = "com.krono.browser.action.SET_WAKELOCK"
+        const val ACTION_UPDATE_TASKS = "com.krono.browser.action.UPDATE_TASKS"
         const val EXTRA_WAKELOCK = "extra_wakelock"
+        const val EXTRA_TASK_COUNT = "extra_task_count"
 
-        fun start(context: Context, enableWakeLock: Boolean) {
+        fun sync(context: Context, pinnedTaskCount: Int, enableWakeLock: Boolean) {
+            if (pinnedTaskCount <= 0) {
+                stop(context)
+                return
+            }
             val intent = Intent(context, KronoForegroundService::class.java).apply {
-                action = ACTION_START
+                action = if (RuntimeTelemetry.metrics.value.isServiceRunning) {
+                    ACTION_UPDATE_TASKS
+                } else {
+                    ACTION_START
+                }
+                putExtra(EXTRA_TASK_COUNT, pinnedTaskCount)
                 putExtra(EXTRA_WAKELOCK, enableWakeLock)
             }
-            ContextCompat.startForegroundService(context, intent)
+            if (RuntimeTelemetry.metrics.value.isServiceRunning) {
+                context.startService(intent)
+            } else {
+                ContextCompat.startForegroundService(context, intent)
+            }
         }
 
         fun setWakeLock(context: Context, enableWakeLock: Boolean) {
@@ -249,6 +282,7 @@ class KronoForegroundService : Service() {
         }
 
         fun stop(context: Context) {
+            if (!RuntimeTelemetry.metrics.value.isServiceRunning) return
             val intent = Intent(context, KronoForegroundService::class.java).apply {
                 action = ACTION_STOP
             }

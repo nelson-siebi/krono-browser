@@ -19,5 +19,8 @@ dependencyResolutionManagement {
 
 rootProject.name = "KronoBrowser"
 include(":app")
+include(":core:designsystem")
 include(":core:engine")
 include(":core:runtime")
+include(":feature:tabs")
+include(":feature:tasks")

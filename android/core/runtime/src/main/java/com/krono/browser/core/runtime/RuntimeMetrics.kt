@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 data class RuntimeMetrics(
     val isServiceRunning: Boolean = false,
     val isWakeLockHeld: Boolean = false,
+    val pinnedTaskCount: Int = 0,
     val uptimeSeconds: Long = 0L,
     val totalPssMb: Int = 0,
     val javaHeapMb: Int = 0,
@@ -42,6 +43,7 @@ object RuntimeTelemetry {
         context: Context,
         isServiceRunning: Boolean,
         isWakeLockHeld: Boolean,
+        pinnedTaskCount: Int = _metrics.value.pinnedTaskCount,
         uptimeSeconds: Long,
         initialBatteryPercent: Int?,
     ): RuntimeMetrics {
@@ -69,6 +71,7 @@ object RuntimeTelemetry {
         return RuntimeMetrics(
             isServiceRunning = isServiceRunning,
             isWakeLockHeld = isWakeLockHeld,
+            pinnedTaskCount = pinnedTaskCount,
             uptimeSeconds = uptimeSeconds,
             totalPssMb = totalPssMb,
             javaHeapMb = javaHeapMb,
