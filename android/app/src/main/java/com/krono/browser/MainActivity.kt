@@ -12,9 +12,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +40,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,6 +64,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -73,11 +79,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.krono.browser.core.designsystem.KronoColors
 import com.krono.browser.core.designsystem.KronoRadii
 import com.krono.browser.core.designsystem.KronoTheme
+import com.krono.browser.core.designsystem.KronoType
 import com.krono.browser.core.downloader.DownloadStatus
+import com.krono.browser.core.downloader.DownloadTaskItem
 import com.krono.browser.core.downloader.KronoDownloadEngine
 import com.krono.browser.core.engine.KronoBrowserState
 import com.krono.browser.core.engine.KronoEngineManager
 import com.krono.browser.core.engine.KronoTab
+import com.krono.browser.core.engine.SplitPane
 import com.krono.browser.core.extensions.KronoExtensionManager
 import com.krono.browser.core.runtime.BatteryOptimizationHelper
 import com.krono.browser.core.runtime.KronoForegroundService
@@ -247,7 +256,7 @@ private fun KronoBrowserShell(
     onReleaseAllTasks: () -> Unit,
     onCloseTab: (String) -> Unit,
 ) {
-    val selectedTab = browserState.selectedTab
+    val focusedTab = browserState.focusedTab
     val dlEngine = remember { downloadEngineProvider() }
     val downloads by dlEngine.downloads.collectAsStateWithLifecycle()
     val activeDownload = downloads.firstOrNull {
@@ -256,20 +265,20 @@ private fun KronoBrowserShell(
 
     var activeSheet by remember { mutableStateOf(ActiveSheet.NONE) }
     var isEditingUrl by remember { mutableStateOf(false) }
-    var urlDraft by remember(selectedTab?.id, selectedTab?.url) {
-        mutableStateOf(selectedTab?.url ?: "")
+    var urlDraft by remember(focusedTab?.id, focusedTab?.url) {
+        mutableStateOf(focusedTab?.url ?: "")
     }
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
 
-    BackHandler(enabled = activeSheet != ActiveSheet.NONE || isEditingUrl || selectedTab?.canGoBack == true) {
+    BackHandler(enabled = activeSheet != ActiveSheet.NONE || isEditingUrl || focusedTab?.canGoBack == true) {
         when {
             activeSheet != ActiveSheet.NONE -> activeSheet = ActiveSheet.NONE
             isEditingUrl -> {
                 isEditingUrl = false
                 focusManager.clearFocus()
             }
-            selectedTab?.canGoBack == true -> engineManager.goBackSelectedTab()
+            focusedTab?.canGoBack == true -> engineManager.goBackFocusedTab()
         }
     }
 
@@ -289,39 +298,62 @@ private fun KronoBrowserShell(
         color = KronoColors.Canvas,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // 1. Full-bleed Viewport (Start Page OR GeckoView)
-            if (selectedTab == null || selectedTab.isStartPage) {
-                KronoStartPage(
+            // 1. Single-Pane OR Dual-Pane Internal Split-Screen Viewport
+            if (browserState.isSplitScreen) {
+                SplitScreenViewport(
+                    engineManager = engineManager,
                     browserState = browserState,
-                    metrics = runtimeMetrics,
+                    runtimeMetrics = runtimeMetrics,
                     activeDownload = activeDownload,
-                    onOpenWorkspace = { url, desktopMode ->
-                        if (desktopMode && selectedTab != null && !selectedTab.isDesktopMode) {
-                            engineManager.toggleDesktopMode(selectedTab.id)
-                        }
-                        engineManager.loadInputInSelectedTab(url)
-                    },
-                    onSelectPinnedTab = { tabId -> engineManager.selectTab(tabId) },
+                    onFocusPane = { pane -> engineManager.setActivePane(pane) },
+                    onSwapPanes = { engineManager.swapSplitPanes() },
+                    onExitSplit = { engineManager.exitSplitScreen() },
+                    onRatioChange = { ratio -> engineManager.setSplitRatio(ratio) },
                     onOpenDownloads = { activeSheet = ActiveSheet.DOWNLOADS },
-                    onFocusOmnibar = {
+                    onFocusOmnibarForPane = { pane ->
+                        engineManager.setActivePane(pane)
                         urlDraft = ""
                         isEditingUrl = true
                     },
-                )
-            } else {
-                GeckoViewHost(
-                    engineManager = engineManager,
-                    selectedTabId = selectedTab.id,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(bottom = 76.dp),
+                        .padding(bottom = 78.dp),
                 )
+            } else {
+                val primary = browserState.selectedTab
+                if (primary == null || primary.isStartPage) {
+                    KronoStartPage(
+                        browserState = browserState,
+                        metrics = runtimeMetrics,
+                        activeDownload = activeDownload,
+                        onOpenWorkspace = { url, desktopMode ->
+                            if (desktopMode && primary != null && !primary.isDesktopMode) {
+                                engineManager.toggleDesktopMode(primary.id)
+                            }
+                            engineManager.loadInputInFocusedTab(url)
+                        },
+                        onSelectPinnedTab = { tabId -> engineManager.selectTab(tabId) },
+                        onOpenDownloads = { activeSheet = ActiveSheet.DOWNLOADS },
+                        onFocusOmnibar = {
+                            urlDraft = ""
+                            isEditingUrl = true
+                        },
+                    )
+                } else {
+                    GeckoViewHost(
+                        engineManager = engineManager,
+                        tabId = primary.id,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(bottom = 76.dp),
+                    )
+                }
             }
 
-            // 2. Top thin progress indicator when loading a web page
-            if (selectedTab?.isLoading == true) {
+            // 2. Top thin progress indicator when focused tab is loading
+            if (focusedTab?.isLoading == true) {
                 LinearProgressIndicator(
-                    progress = { (selectedTab.progress / 100f).coerceIn(0.05f, 1f) },
+                    progress = { (focusedTab.progress / 100f).coerceIn(0.05f, 1f) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(2.5.dp)
@@ -331,34 +363,36 @@ private fun KronoBrowserShell(
                 )
             }
 
-            // 3. Flagship v2 Floating Pill Bottom Toolbar (Material 3 Expressive / One UI 8.5)
+            // 3. Flagship v2 Floating Pill Bottom Toolbar
             FloatingPillBottomToolbar(
-                selectedTab = selectedTab,
+                selectedTab = focusedTab,
                 totalTabCount = browserState.tabs.size,
                 pinnedCount = browserState.pinnedCount,
+                isSplitScreen = browserState.isSplitScreen,
+                activePane = browserState.activePane,
                 isEditingUrl = isEditingUrl,
                 urlDraft = urlDraft,
                 focusRequester = focusRequester,
                 onUrlDraftChange = { urlDraft = it },
                 onStartEditingUrl = {
-                    urlDraft = selectedTab?.url ?: ""
+                    urlDraft = focusedTab?.url ?: ""
                     isEditingUrl = true
                 },
                 onSubmitUrl = {
                     isEditingUrl = false
                     focusManager.clearFocus()
-                    engineManager.loadInputInSelectedTab(urlDraft)
+                    engineManager.loadInputInFocusedTab(urlDraft)
                 },
                 onCancelEditUrl = {
                     isEditingUrl = false
                     focusManager.clearFocus()
                 },
                 onReloadOrStop = {
-                    if (selectedTab?.isLoading == true) engineManager.stopSelectedTab()
-                    else engineManager.reloadSelectedTab()
+                    if (focusedTab?.isLoading == true) engineManager.stopFocusedTab()
+                    else engineManager.reloadFocusedTab()
                 },
                 onTogglePinCurrent = {
-                    selectedTab?.let { if (!it.isStartPage) onTogglePinTab(it.id) }
+                    focusedTab?.let { if (!it.isStartPage) onTogglePinTab(it.id) }
                 },
                 onOpenTabs = { activeSheet = ActiveSheet.TABS },
                 onOpenTools = { activeSheet = ActiveSheet.TASKS },
@@ -402,12 +436,16 @@ private fun KronoBrowserShell(
                     isBatteryExempt = isBatteryExempt,
                     isDarkTheme = isDarkTheme,
                     onTogglePinCurrentTab = {
-                        selectedTab?.let { if (!it.isStartPage) onTogglePinTab(it.id) }
+                        focusedTab?.let { if (!it.isStartPage) onTogglePinTab(it.id) }
+                    },
+                    onToggleSplitScreen = {
+                        engineManager.toggleSplitScreen()
+                        activeSheet = ActiveSheet.NONE
                     },
                     onToggleWakeLock = onToggleWakeLock,
                     onRequestBatteryExemption = onRequestBatteryExemption,
                     onToggleDesktopModeCurrentTab = {
-                        selectedTab?.let { engineManager.toggleDesktopMode(it.id) }
+                        focusedTab?.let { engineManager.toggleDesktopMode(it.id) }
                     },
                     onToggleTheme = onToggleTheme,
                     onOpenExtensions = { activeSheet = ActiveSheet.EXTENSIONS },
@@ -440,10 +478,208 @@ private fun KronoBrowserShell(
 }
 
 @Composable
+private fun SplitScreenViewport(
+    engineManager: KronoEngineManager,
+    browserState: KronoBrowserState,
+    runtimeMetrics: RuntimeMetrics,
+    activeDownload: DownloadTaskItem?,
+    onFocusPane: (SplitPane) -> Unit,
+    onSwapPanes: () -> Unit,
+    onExitSplit: () -> Unit,
+    onRatioChange: (Float) -> Unit,
+    onOpenDownloads: () -> Unit,
+    onFocusOmnibarForPane: (SplitPane) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val primaryTab = browserState.selectedTab
+    val secondaryTab = browserState.secondaryTab
+    val density = LocalDensity.current
+
+    BoxWithConstraints(modifier = modifier) {
+        val totalHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Top Pane (PRIMARY)
+            SplitPaneContainer(
+                pane = SplitPane.PRIMARY,
+                tab = primaryTab,
+                isFocused = browserState.activePane == SplitPane.PRIMARY,
+                engineManager = engineManager,
+                browserState = browserState,
+                runtimeMetrics = runtimeMetrics,
+                activeDownload = activeDownload,
+                onFocus = { onFocusPane(SplitPane.PRIMARY) },
+                onOpenDownloads = onOpenDownloads,
+                onFocusOmnibar = { onFocusOmnibarForPane(SplitPane.PRIMARY) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(browserState.splitRatio),
+            )
+
+            // Draggable Split Handle + Swap / Exit Controls
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(34.dp)
+                    .background(KronoColors.Surface)
+                    .pointerInput(totalHeightPx, browserState.splitRatio) {
+                        detectVerticalDragGestures { change, dragAmount ->
+                            change.consume()
+                            val deltaRatio = dragAmount / totalHeightPx
+                            onRatioChange(browserState.splitRatio + deltaRatio)
+                        }
+                    }
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                IconButton(onClick = onSwapPanes, modifier = Modifier.size(28.dp)) {
+                    Icon(
+                        imageVector = Icons.Filled.SwapVert,
+                        contentDescription = "Inverser les volets",
+                        tint = KronoColors.InkSecondary,
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .width(44.dp)
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(KronoRadii.Pill))
+                        .background(KronoColors.HairlineStrong),
+                )
+
+                IconButton(onClick = onExitSplit, modifier = Modifier.size(28.dp)) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = "Quitter l'écran partagé",
+                        tint = KronoColors.InkSecondary,
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
+            }
+
+            // Bottom Pane (SECONDARY)
+            SplitPaneContainer(
+                pane = SplitPane.SECONDARY,
+                tab = secondaryTab,
+                isFocused = browserState.activePane == SplitPane.SECONDARY,
+                engineManager = engineManager,
+                browserState = browserState,
+                runtimeMetrics = runtimeMetrics,
+                activeDownload = activeDownload,
+                onFocus = { onFocusPane(SplitPane.SECONDARY) },
+                onOpenDownloads = onOpenDownloads,
+                onFocusOmnibar = { onFocusOmnibarForPane(SplitPane.SECONDARY) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f - browserState.splitRatio),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SplitPaneContainer(
+    pane: SplitPane,
+    tab: KronoTab?,
+    isFocused: Boolean,
+    engineManager: KronoEngineManager,
+    browserState: KronoBrowserState,
+    runtimeMetrics: RuntimeMetrics,
+    activeDownload: DownloadTaskItem?,
+    onFocus: () -> Unit,
+    onOpenDownloads: () -> Unit,
+    onFocusOmnibar: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val accent = if (isFocused) KronoColors.ChronoAmber else KronoColors.Hairline
+
+    Column(
+        modifier = modifier
+            .border(if (isFocused) 1.5.dp else 0.5.dp, accent),
+    ) {
+        // Compact Pane Header Bar (tap to focus this pane)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(26.dp)
+                .background(if (isFocused) KronoColors.SurfaceElevated else KronoColors.Surface)
+                .clickable(onClick = onFocus)
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(if (isFocused) KronoColors.ChronoAmber else KronoColors.InkMuted),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = "${if (pane == SplitPane.PRIMARY) "HAUT" else "BAS"} • ${tab?.displayHost ?: "krono://start"}",
+                    style = KronoType.MonoData.copy(fontSize = 10.5.sp),
+                    color = if (isFocused) KronoColors.InkPrimary else KronoColors.InkSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (tab?.isPinned == true) {
+                Text(
+                    text = "⚡",
+                    fontSize = 11.sp,
+                    color = KronoColors.ChronoAmber,
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+        ) {
+            if (tab == null || tab.isStartPage) {
+                KronoStartPage(
+                    browserState = browserState,
+                    metrics = runtimeMetrics,
+                    activeDownload = activeDownload,
+                    onOpenWorkspace = { url, desktopMode ->
+                        onFocus()
+                        if (desktopMode && tab != null && !tab.isDesktopMode) {
+                            engineManager.toggleDesktopMode(tab.id)
+                        }
+                        if (tab != null) {
+                            engineManager.loadInputInTab(tab.id, url)
+                        }
+                    },
+                    onSelectPinnedTab = { tabId ->
+                        onFocus()
+                        engineManager.selectTab(tabId)
+                    },
+                    onOpenDownloads = onOpenDownloads,
+                    onFocusOmnibar = onFocusOmnibar,
+                )
+            } else {
+                GeckoViewHost(
+                    engineManager = engineManager,
+                    tabId = tab.id,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun FloatingPillBottomToolbar(
     selectedTab: KronoTab?,
     totalTabCount: Int,
     pinnedCount: Int,
+    isSplitScreen: Boolean,
+    activePane: SplitPane,
     isEditingUrl: Boolean,
     urlDraft: String,
     focusRequester: FocusRequester,
@@ -462,6 +698,7 @@ private fun FloatingPillBottomToolbar(
     val pillBorder = when {
         isEditingUrl -> KronoColors.ChronoAmber
         isPinned -> KronoColors.ChronoAmber.copy(alpha = 0.65f)
+        isSplitScreen -> KronoColors.FrozenIce.copy(alpha = 0.65f)
         else -> KronoColors.HairlineStrong
     }
 
@@ -470,7 +707,6 @@ private fun FloatingPillBottomToolbar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // Main Floating Pill Omnibar
         Row(
             modifier = Modifier
                 .weight(1f)
@@ -526,8 +762,13 @@ private fun FloatingPillBottomToolbar(
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(Modifier.width(9.dp))
+                val prefix = if (isSplitScreen) {
+                    if (activePane == SplitPane.PRIMARY) "[H] " else "[B] "
+                } else {
+                    ""
+                }
                 Text(
-                    text = if (isStartPage) "Rechercher ou URL…" else selectedTab.displayHost,
+                    text = if (isStartPage) "${prefix}Rechercher ou URL…" else "$prefix${selectedTab.displayHost}",
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Medium,
                     color = if (isStartPage) KronoColors.InkMuted else KronoColors.InkPrimary,
@@ -555,7 +796,6 @@ private fun FloatingPillBottomToolbar(
                     }
                 }
 
-                // Bordered Tab Counter Square inside Pill
                 Box(
                     modifier = Modifier
                         .size(38.dp)
@@ -585,7 +825,6 @@ private fun FloatingPillBottomToolbar(
             }
         }
 
-        // Separate Circular Quick-Tools FAB (One UI 8.5 / Material 3 Expressive)
         if (!isEditingUrl) {
             Box(
                 modifier = Modifier
@@ -593,14 +832,22 @@ private fun FloatingPillBottomToolbar(
                     .shadow(14.dp, CircleShape, clip = false)
                     .clip(CircleShape)
                     .background(KronoColors.Glass)
-                    .border(1.dp, KronoColors.HairlineStrong, CircleShape)
+                    .border(
+                        1.dp,
+                        if (isSplitScreen) KronoColors.FrozenIce.copy(alpha = 0.7f) else KronoColors.HairlineStrong,
+                        CircleShape,
+                    )
                     .clickable(onClick = onOpenTools),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Filled.GridView,
                     contentDescription = "Outils Krono",
-                    tint = if (pinnedCount > 0) KronoColors.ChronoAmber else KronoColors.InkPrimary,
+                    tint = when {
+                        isSplitScreen -> KronoColors.FrozenIce
+                        pinnedCount > 0 -> KronoColors.ChronoAmber
+                        else -> KronoColors.InkPrimary
+                    },
                     modifier = Modifier.size(21.dp),
                 )
             }
@@ -611,7 +858,7 @@ private fun FloatingPillBottomToolbar(
 @Composable
 private fun GeckoViewHost(
     engineManager: KronoEngineManager,
-    selectedTabId: String,
+    tabId: String,
     modifier: Modifier = Modifier,
 ) {
     var viewRef by remember { mutableStateOf<GeckoView?>(null) }
@@ -630,13 +877,12 @@ private fun GeckoViewHost(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT,
                 )
-                engineManager.attachSelectedToView(this)
+                engineManager.attachTabToView(tabId, this)
                 viewRef = this
             }
         },
         update = { view ->
-            selectedTabId.length
-            engineManager.attachSelectedToView(view)
+            engineManager.attachTabToView(tabId, view)
         },
     )
 }

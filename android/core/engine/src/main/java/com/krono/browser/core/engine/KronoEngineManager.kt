@@ -13,13 +13,15 @@ import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.GeckoView
 
 /**
- * Process-scoped multi-tab GeckoView engine with real RAM management.
+ * Process-scoped multi-tab GeckoView engine with real RAM management & internal Split-Screen.
  *
  * Key architectural guarantees:
  * 1. Start-page tabs allocate zero GeckoSession memory until navigation occurs.
  * 2. Pinned Long-Task tabs stay `setActive(true)` even when another tab is focused
  *    or when the Activity moves to the background / display turns off.
- * 3. Frozen tabs close their GeckoSession while retaining URL & Gecko SessionState,
+ * 3. In Split-Screen mode, BOTH primary and secondary GeckoSessions remain active
+ *    simultaneously on their own GeckoView surfaces.
+ * 4. Frozen tabs close their GeckoSession while retaining URL & Gecko SessionState,
  *    reclaiming content-process RAM immediately and restoring seamlessly on tap.
  */
 class KronoEngineManager(appContext: Context) {
@@ -59,10 +61,13 @@ class KronoEngineManager(appContext: Context) {
         )
 
         _state.update { current ->
-            current.copy(
-                tabs = current.tabs + tab,
-                selectedTabId = if (select) tab.id else current.selectedTabId,
-            )
+            if (!select) {
+                current.copy(tabs = current.tabs + tab)
+            } else if (current.isSplitScreen && current.activePane == SplitPane.SECONDARY) {
+                current.copy(tabs = current.tabs + tab, secondaryTabId = tab.id)
+            } else {
+                current.copy(tabs = current.tabs + tab, selectedTabId = tab.id)
+            }
         }
 
         if (!url.isNullOrBlank()) {
@@ -74,13 +79,85 @@ class KronoEngineManager(appContext: Context) {
     }
 
     fun selectTab(tabId: String) {
-        val target = _state.value.tabs.firstOrNull { it.id == tabId } ?: return
-        _state.update { it.copy(selectedTabId = tabId) }
+        val current = _state.value
+        val target = current.tabs.firstOrNull { it.id == tabId } ?: return
+
+        if (current.isSplitScreen) {
+            // Avoid attaching the same GeckoSession to both panes simultaneously
+            if (tabId == current.selectedTabId) {
+                _state.update { it.copy(activePane = SplitPane.PRIMARY) }
+            } else if (tabId == current.secondaryTabId) {
+                _state.update { it.copy(activePane = SplitPane.SECONDARY) }
+            } else if (current.activePane == SplitPane.SECONDARY) {
+                _state.update { it.copy(secondaryTabId = tabId) }
+            } else {
+                _state.update { it.copy(selectedTabId = tabId) }
+            }
+        } else {
+            _state.update { it.copy(selectedTabId = tabId) }
+        }
 
         if (target.isFrozen) {
             wakeFrozenTab(target)
         }
         syncSessionActiveStates()
+    }
+
+    fun toggleSplitScreen() {
+        val current = _state.value
+        if (current.isSplitScreen) {
+            exitSplitScreen()
+            return
+        }
+
+        // Pick another existing tab if available, otherwise create a fresh zero-RAM Start Page
+        val existingOther = current.tabs.firstOrNull { it.id != current.selectedTabId }
+        val secId = if (existingOther != null) {
+            if (existingOther.isFrozen) wakeFrozenTab(existingOther)
+            existingOther.id
+        } else {
+            createTab(url = null, select = false)
+        }
+
+        _state.update {
+            it.copy(
+                secondaryTabId = secId,
+                activePane = SplitPane.SECONDARY,
+                splitRatio = 0.5f,
+            )
+        }
+        syncSessionActiveStates()
+    }
+
+    fun exitSplitScreen() {
+        _state.update {
+            it.copy(
+                secondaryTabId = null,
+                activePane = SplitPane.PRIMARY,
+            )
+        }
+        syncSessionActiveStates()
+    }
+
+    fun setActivePane(pane: SplitPane) {
+        if (!_state.value.isSplitScreen) return
+        _state.update { it.copy(activePane = pane) }
+    }
+
+    fun swapSplitPanes() {
+        val current = _state.value
+        val secId = current.secondaryTabId ?: return
+        _state.update {
+            it.copy(
+                selectedTabId = secId,
+                secondaryTabId = current.selectedTabId,
+                activePane = if (current.activePane == SplitPane.PRIMARY) SplitPane.SECONDARY else SplitPane.PRIMARY,
+            )
+        }
+    }
+
+    fun setSplitRatio(ratio: Float) {
+        _state.update { it.copy(splitRatio = ratio.coerceIn(0.25f, 0.75f)) }
     }
 
     fun closeTab(tabId: String) {
@@ -94,25 +171,52 @@ class KronoEngineManager(appContext: Context) {
             val remaining = current.tabs.filterNot { it.id == tabId }
             if (remaining.isEmpty()) {
                 val fresh = KronoTab()
-                current.copy(tabs = listOf(fresh), selectedTabId = fresh.id)
+                current.copy(
+                    tabs = listOf(fresh),
+                    selectedTabId = fresh.id,
+                    secondaryTabId = null,
+                    activePane = SplitPane.PRIMARY,
+                )
             } else {
-                val nextSelected = if (current.selectedTabId == tabId) {
-                    remaining.last().id
-                } else {
-                    current.selectedTabId
+                var nextPrimary = current.selectedTabId
+                var nextSecondary = current.secondaryTabId
+                var nextPane = current.activePane
+
+                if (tabId == nextSecondary) {
+                    nextSecondary = null
+                    nextPane = SplitPane.PRIMARY
                 }
-                current.copy(tabs = remaining, selectedTabId = nextSelected)
+                if (tabId == nextPrimary) {
+                    if (nextSecondary != null) {
+                        nextPrimary = nextSecondary
+                        nextSecondary = null
+                        nextPane = SplitPane.PRIMARY
+                    } else {
+                        nextPrimary = remaining.last().id
+                    }
+                }
+                current.copy(
+                    tabs = remaining,
+                    selectedTabId = nextPrimary,
+                    secondaryTabId = nextSecondary,
+                    activePane = nextPane,
+                )
             }
         }
         syncSessionActiveStates()
     }
 
-    fun loadInputInSelectedTab(rawInput: String) {
-        val selected = _state.value.selectedTab ?: return
+    fun loadInputInFocusedTab(rawInput: String) {
+        val focused = _state.value.focusedTab ?: return
+        loadInputInTab(focused.id, rawInput)
+    }
+
+    fun loadInputInTab(tabId: String, rawInput: String) {
+        val tab = _state.value.tabs.firstOrNull { it.id == tabId } ?: return
         val normalizedUrl = normalizeInputToUrl(rawInput)
         if (normalizedUrl.isEmpty()) return
 
-        updateTab(selected.id) {
+        updateTab(tab.id) {
             it.copy(
                 url = normalizedUrl,
                 isStartPage = false,
@@ -120,33 +224,26 @@ class KronoEngineManager(appContext: Context) {
             )
         }
 
-        val session = ensureSessionOpen(selected.id, selected.isDesktopMode)
+        val session = ensureSessionOpen(tab.id, tab.isDesktopMode)
         session.loadUri(normalizedUrl)
         syncSessionActiveStates()
     }
 
-    fun reloadSelectedTab() {
-        val selected = _state.value.selectedTab ?: return
-        if (selected.isStartPage) return
-        sessions[selected.id]?.reload()
+    fun reloadFocusedTab() {
+        val focused = _state.value.focusedTab ?: return
+        if (focused.isStartPage) return
+        sessions[focused.id]?.reload()
     }
 
-    fun stopSelectedTab() {
-        val selected = _state.value.selectedTab ?: return
-        sessions[selected.id]?.stop()
+    fun stopFocusedTab() {
+        val focused = _state.value.focusedTab ?: return
+        sessions[focused.id]?.stop()
     }
 
-    fun goBackSelectedTab() {
-        val selected = _state.value.selectedTab ?: return
-        if (selected.canGoBack) {
-            sessions[selected.id]?.goBack()
-        }
-    }
-
-    fun goForwardSelectedTab() {
-        val selected = _state.value.selectedTab ?: return
-        if (selected.canGoForward) {
-            sessions[selected.id]?.goForward()
+    fun goBackFocusedTab() {
+        val focused = _state.value.focusedTab ?: return
+        if (focused.canGoBack) {
+            sessions[focused.id]?.goBack()
         }
     }
 
@@ -166,10 +263,6 @@ class KronoEngineManager(appContext: Context) {
         }
     }
 
-    /**
-     * Toggles Long-Task Mode on a specific tab.
-     * Returns the updated total number of pinned long-task tabs.
-     */
     fun togglePinLongTask(tabId: String): Int {
         val tab = _state.value.tabs.firstOrNull { it.id == tabId } ?: return _state.value.pinnedCount
         if (tab.isStartPage) return _state.value.pinnedCount
@@ -214,12 +307,11 @@ class KronoEngineManager(appContext: Context) {
         syncSessionActiveStates()
     }
 
-    /**
-     * Freezes a non-pinned tab by closing its GeckoSession while preserving URL & SessionState.
-     */
     fun freezeTab(tabId: String): Boolean {
-        val tab = _state.value.tabs.firstOrNull { it.id == tabId } ?: return false
+        val current = _state.value
+        val tab = current.tabs.firstOrNull { it.id == tabId } ?: return false
         if (tab.isPinned || tab.isStartPage || tab.isFrozen) return false
+        if (tab.id == current.selectedTabId || tab.id == current.secondaryTabId) return false
 
         sessions.remove(tabId)?.let { session ->
             session.setActive(false)
@@ -235,15 +327,12 @@ class KronoEngineManager(appContext: Context) {
         return true
     }
 
-    /**
-     * Reclaims RAM immediately by freezing all background non-pinned tabs,
-     * leaving only the selected tab and all Pinned Long-Task tabs in memory.
-     */
     fun freezeAllNonPinnedBackgroundTabs(): Int {
-        val selectedId = _state.value.selectedTabId
+        val current = _state.value
         var frozenNow = 0
-        _state.value.tabs.forEach { tab ->
-            if (tab.id != selectedId && !tab.isPinned && !tab.isFrozen && !tab.isStartPage) {
+        current.tabs.forEach { tab ->
+            val isVisible = tab.id == current.selectedTabId || tab.id == current.secondaryTabId
+            if (!isVisible && !tab.isPinned && !tab.isFrozen && !tab.isStartPage) {
                 if (freezeTab(tab.id)) {
                     frozenNow += 1
                 }
@@ -257,14 +346,9 @@ class KronoEngineManager(appContext: Context) {
         syncSessionActiveStates()
     }
 
-    fun getSelectedGeckoSession(): GeckoSession? {
-        val selected = _state.value.selectedTab ?: return null
-        if (selected.isStartPage || selected.isFrozen) return null
-        return sessions[selected.id]
-    }
-
-    fun attachSelectedToView(geckoView: GeckoView) {
-        val session = getSelectedGeckoSession()
+    fun attachTabToView(tabId: String, geckoView: GeckoView) {
+        val tab = _state.value.tabs.firstOrNull { it.id == tabId }
+        val session = if (tab == null || tab.isStartPage || tab.isFrozen) null else sessions[tabId]
         if (session == null) {
             if (geckoView.session != null) {
                 geckoView.releaseSession()
@@ -366,10 +450,11 @@ class KronoEngineManager(appContext: Context) {
     }
 
     private fun syncSessionActiveStates() {
-        val selectedId = _state.value.selectedTabId
-        _state.value.tabs.forEach { tab ->
+        val current = _state.value
+        current.tabs.forEach { tab ->
             val session = sessions[tab.id] ?: return@forEach
-            val keepActive = tab.isPinned || (hostInForeground && tab.id == selectedId)
+            val isVisiblePane = tab.id == current.selectedTabId || tab.id == current.secondaryTabId
+            val keepActive = tab.isPinned || (hostInForeground && isVisiblePane)
             session.setActive(keepActive)
         }
     }

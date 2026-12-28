@@ -13,6 +13,11 @@ enum class TabLifecycleState {
     FROZEN,
 }
 
+enum class SplitPane {
+    PRIMARY,
+    SECONDARY,
+}
+
 data class KronoTab(
     val id: String = UUID.randomUUID().toString(),
     val url: String = "",
@@ -45,9 +50,26 @@ data class KronoTab(
 data class KronoBrowserState(
     val tabs: List<KronoTab> = emptyList(),
     val selectedTabId: String = "",
+    val secondaryTabId: String? = null,
+    val activePane: SplitPane = SplitPane.PRIMARY,
+    val splitRatio: Float = 0.5f,
 ) {
+    val isSplitScreen: Boolean
+        get() = secondaryTabId != null && tabs.any { it.id == secondaryTabId }
+
     val selectedTab: KronoTab?
         get() = tabs.firstOrNull { it.id == selectedTabId } ?: tabs.firstOrNull()
+
+    val secondaryTab: KronoTab?
+        get() = secondaryTabId?.let { secId -> tabs.firstOrNull { it.id == secId } }
+
+    /** The tab currently targeted by the bottom omnibar, back, reload, Desktop Mode, and Pin controls. */
+    val focusedTab: KronoTab?
+        get() = if (isSplitScreen && activePane == SplitPane.SECONDARY) {
+            secondaryTab ?: selectedTab
+        } else {
+            selectedTab
+        }
 
     val pinnedTabs: List<KronoTab>
         get() = tabs.filter { it.lifecycleState == TabLifecycleState.PINNED_LONG_TASK }

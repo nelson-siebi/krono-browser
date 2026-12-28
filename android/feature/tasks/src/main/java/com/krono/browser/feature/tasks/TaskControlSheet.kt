@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -34,7 +35,8 @@ import com.krono.browser.core.engine.KronoBrowserState
 import com.krono.browser.core.runtime.RuntimeMetrics
 
 /**
- * Flagship v2 Floating Quick-Tile Hub (Samsung Internet / Quetta / Opera One spirit).
+ * Flagship v2 Floating Quick-Tile Hub with Split-Screen toggle, Theme switcher,
+ * Extensions, IDM Downloader, Desktop Mode, and Long-Task controls.
  */
 @Composable
 fun TaskControlSheetContent(
@@ -45,6 +47,7 @@ fun TaskControlSheetContent(
     isBatteryExempt: Boolean,
     isDarkTheme: Boolean,
     onTogglePinCurrentTab: () -> Unit,
+    onToggleSplitScreen: () -> Unit,
     onToggleWakeLock: (Boolean) -> Unit,
     onRequestBatteryExemption: () -> Unit,
     onToggleDesktopModeCurrentTab: () -> Unit,
@@ -54,9 +57,9 @@ fun TaskControlSheetContent(
     onReleaseAllTasks: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val selectedTab = browserState.selectedTab
-    val isCurrentPinned = selectedTab?.isPinned == true
-    val isDesktop = selectedTab?.isDesktopMode == true
+    val focusedTab = browserState.focusedTab
+    val isCurrentPinned = focusedTab?.isPinned == true
+    val isDesktop = focusedTab?.isDesktopMode == true
     val mins = metrics.uptimeSeconds / 60
     val secs = metrics.uptimeSeconds % 60
     val uptimeStr = "%02d:%02d".format(mins, secs)
@@ -69,7 +72,6 @@ fun TaskControlSheetContent(
     ) {
         KronoSheetHandle()
 
-        // Compact Telemetry Header
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -104,7 +106,7 @@ fun TaskControlSheetContent(
 
         Spacer(Modifier.height(16.dp))
 
-        // Row 1 of Quick Tiles (3 columns)
+        // Row 1: Long-Task, Split-Screen, Desktop Mode
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -117,26 +119,26 @@ fun TaskControlSheetContent(
                 modifier = Modifier.weight(1f),
             )
             KronoQuickTile(
+                label = if (browserState.isSplitScreen) "Quitter Split" else "Écran partagé",
+                icon = Icons.Filled.ViewAgenda,
+                active = browserState.isSplitScreen,
+                activeColor = KronoColors.FrozenIce,
+                activeBg = KronoColors.FrozenIceDim,
+                onClick = onToggleSplitScreen,
+                modifier = Modifier.weight(1f),
+            )
+            KronoQuickTile(
                 label = "Mode PC",
                 icon = Icons.Filled.DesktopWindows,
                 active = isDesktop,
                 onClick = onToggleDesktopModeCurrentTab,
                 modifier = Modifier.weight(1f),
             )
-            KronoQuickTile(
-                label = if (isBatteryExempt) "Doze OK" else "Exclure Doze",
-                icon = Icons.Filled.Shield,
-                active = isBatteryExempt,
-                activeColor = KronoColors.SignalEmerald,
-                activeBg = KronoColors.SignalEmeraldDim,
-                onClick = onRequestBatteryExemption,
-                modifier = Modifier.weight(1f),
-            )
         }
 
         Spacer(Modifier.height(10.dp))
 
-        // Row 2 of Quick Tiles (3 columns)
+        // Row 2: IDM, Extensions, Doze / Theme
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -168,28 +170,35 @@ fun TaskControlSheetContent(
 
         Spacer(Modifier.height(14.dp))
 
-        // Bottom Pill Actions (CPU Lock + Release All Tasks)
+        // Bottom Pill Actions (Doze, CPU Lock, Release All)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             KronoActionChip(
-                label = if (wakeLockEnabled) "CPU Lock : ON" else "CPU Lock : OFF",
+                label = if (isBatteryExempt) "Doze OK" else "Doze",
+                icon = Icons.Filled.Shield,
+                active = isBatteryExempt,
+                activeAccent = KronoColors.SignalEmerald,
+                activeBg = KronoColors.SignalEmeraldDim,
+                onClick = onRequestBatteryExemption,
+                modifier = Modifier.weight(1f),
+            )
+            KronoActionChip(
+                label = if (wakeLockEnabled) "CPU Lock ON" else "CPU Lock",
                 icon = Icons.Filled.Memory,
                 active = wakeLockEnabled,
                 onClick = { onToggleWakeLock(!wakeLockEnabled) },
                 modifier = Modifier.weight(1f),
             )
-
             if (browserState.pinnedCount > 0) {
                 KronoActionChip(
-                    label = "Libérer tâches",
+                    label = "Libérer",
                     icon = Icons.Filled.PowerSettingsNew,
                     active = true,
                     activeAccent = KronoColors.AlertTerracotta,
                     activeBg = KronoColors.AlertTerracottaDim,
                     onClick = onReleaseAllTasks,
-                    modifier = Modifier.weight(1f),
                 )
             }
         }
