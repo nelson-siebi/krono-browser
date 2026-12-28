@@ -80,11 +80,15 @@ class KronoDownloadEngine(private val appContext: Context) {
     private val _downloads = MutableStateFlow<List<DownloadTaskItem>>(emptyList())
     val downloads: StateFlow<List<DownloadTaskItem>> = _downloads.asStateFlow()
 
-    fun enqueue(rawUrl: String, requestedSegments: Int = 8) {
+    fun enqueue(
+        rawUrl: String,
+        requestedSegments: Int = 8,
+        customFileName: String? = null,
+    ) {
         val url = rawUrl.trim()
         if (url.isEmpty()) return
 
-        val fileName = deriveFileName(url)
+        val fileName = sanitizeFileName(customFileName) ?: deriveFileName(url)
         val dir = appContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: appContext.filesDir
         val outFile = File(dir, fileName)
 
@@ -97,6 +101,11 @@ class KronoDownloadEngine(private val appContext: Context) {
         )
         _downloads.update { listOf(task) + it }
         launchTask(task.id)
+    }
+
+    private fun sanitizeFileName(name: String?): String? {
+        val clean = name?.trim()?.replace(Regex("[^a-zA-Z0-9._\\- ]"), "_")?.take(96)
+        return clean?.takeIf { it.isNotBlank() }
     }
 
     fun pause(taskId: String) {

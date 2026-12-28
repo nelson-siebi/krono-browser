@@ -12,8 +12,8 @@ android {
         applicationId = "com.krono.browser"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
 
     splits {
@@ -71,6 +71,7 @@ dependencies {
     implementation(project(":feature:extensions"))
     implementation(project(":feature:downloads"))
     implementation(project(":feature:ai"))
+    implementation(project(":feature:izydownloader"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

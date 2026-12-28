@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <external-files-path name="krono_downloads" path="Download/" />
+    <external-files-path name="krono_ext_root" path="." />
+    <files-path name="krono_internal" path="." />
+    <cache-path name="krono_cache" path="." />
+</paths>

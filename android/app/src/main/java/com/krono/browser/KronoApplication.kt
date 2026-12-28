@@ -7,6 +7,7 @@ import com.krono.browser.core.extensions.KronoExtensionManager
 import com.krono.browser.core.storage.KronoSettingsRepository
 import com.krono.browser.core.storage.KronoStorageRepository
 import com.krono.browser.feature.ai.KronoAiManager
+import com.krono.browser.feature.izydownloader.IzyDownloaderManager
 
 class KronoApplication : Application() {
 
@@ -29,6 +30,10 @@ class KronoApplication : Application() {
 
     val aiManager: KronoAiManager by lazy {
         KronoAiManager(applicationContext)
+    }
+
+    val izyDownloaderManager: IzyDownloaderManager by lazy {
+        IzyDownloaderManager()
     }
 
     override fun onCreate() {

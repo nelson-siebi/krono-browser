@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -93,6 +94,7 @@ fun KronoStartPage(
     onSelectPinnedTab: (String) -> Unit,
     onOpenHistoryPage: () -> Unit,
     onOpenDownloadsPage: () -> Unit,
+    onOpenIzyDownloaderPage: () -> Unit = {},
     onOpenExtensionsPage: () -> Unit,
     onOpenSettingsPage: () -> Unit,
     modifier: Modifier = Modifier,
@@ -151,6 +153,14 @@ fun KronoStartPage(
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    IconButton(onClick = onOpenIzyDownloaderPage, modifier = Modifier.size(36.dp)) {
+                        Icon(
+                            imageVector = Icons.Filled.Movie,
+                            contentDescription = "IzyDownloader Vidéos Sociales",
+                            tint = KronoColors.ChronoAmber,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                     IconButton(onClick = onOpenHistoryPage, modifier = Modifier.size(36.dp)) {
                         Icon(
                             imageVector = Icons.Filled.History,

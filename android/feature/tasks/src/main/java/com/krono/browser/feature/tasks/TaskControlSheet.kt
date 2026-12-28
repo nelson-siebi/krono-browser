@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.ViewAgenda
@@ -54,6 +55,7 @@ fun TaskControlSheetContent(
     onToggleTheme: () -> Unit,
     onOpenExtensions: () -> Unit,
     onOpenDownloads: () -> Unit,
+    onOpenIzyDownloader: () -> Unit = {},
     onOpenAi: () -> Unit,
     onReleaseAllTasks: () -> Unit,
     modifier: Modifier = Modifier,
@@ -78,7 +80,7 @@ fun TaskControlSheetContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Outils Krono",
                     fontSize = 18.sp,
@@ -98,12 +100,22 @@ fun TaskControlSheetContent(
                 )
             }
 
-            KronoActionChip(
-                label = "Krono IA",
-                icon = Icons.Filled.Bolt,
-                active = true,
-                onClick = onOpenAi,
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                KronoActionChip(
+                    label = "IzyDL",
+                    icon = Icons.Filled.Movie,
+                    active = true,
+                    activeAccent = KronoColors.SignalEmerald,
+                    activeBg = KronoColors.SignalEmeraldDim,
+                    onClick = onOpenIzyDownloader,
+                )
+                KronoActionChip(
+                    label = "IA",
+                    icon = Icons.Filled.Bolt,
+                    active = true,
+                    onClick = onOpenAi,
+                )
+            }
         }
 
         Spacer(Modifier.height(16.dp))

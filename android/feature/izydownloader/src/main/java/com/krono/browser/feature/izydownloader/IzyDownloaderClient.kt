@@ -1,0 +1,268 @@
+package com.krono.browser.feature.izydownloader
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+data class IzyFormatItem(
+    val formatId: String,
+    val label: String,
+    val quality: String,
+    val ext: String,
+    val type: String, // "video" or "audio"
+    val filesizeHuman: String,
+    val filesizeBytes: Long?,
+    val directUrl: String?,
+    val needsMerge: Boolean,
+)
+
+data class IzyMediaMetadata(
+    val id: String?,
+    val url: String,
+    val title: String,
+    val durationHuman: String,
+    val thumbnailUrl: String?,
+    val uploader: String,
+    val platform: String,
+    val isPlaylist: Boolean,
+    val videoFormats: List<IzyFormatItem>,
+    val audioFormats: List<IzyFormatItem>,
+)
+
+data class IzyDownloaderUiState(
+    val inputUrl: String = "",
+    val isAnalyzing: Boolean = false,
+    val media: IzyMediaMetadata? = null,
+    val thumbnail: Bitmap? = null,
+    val errorMessage: String? = null,
+    val recentUrls: List<String> = emptyList(),
+)
+
+/**
+ * Dedicated client for the live IzyDownloader Universal Media API v2.0.0
+ * (`https://izydownloader.yellowbooster.site/api/v1/`).
+ *
+ * Uses the existing production API non-intrusively (no server changes required)
+ * and hands off resolved media streams to Krono's 8-segment IDM engine.
+ */
+class IzyDownloaderManager {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val _state = MutableStateFlow(IzyDownloaderUiState())
+    val state: StateFlow<IzyDownloaderUiState> = _state.asStateFlow()
+
+    fun setInputUrl(url: String) {
+        _state.update { it.copy(inputUrl = url, errorMessage = null) }
+    }
+
+    fun analyzeUrl(rawUrl: String) {
+        val cleaned = rawUrl.trim()
+        if (cleaned.isEmpty()) {
+            _state.update { it.copy(errorMessage = "Colle un lien vidéo valide (YouTube, TikTok, Instagram, Facebook, X…).") }
+            return
+        }
+        if (!cleaned.startsWith("http://", ignoreCase = true) && !cleaned.startsWith("https://", ignoreCase = true)) {
+            _state.update { it.copy(errorMessage = "Le lien doit commencer par https://") }
+            return
+        }
+
+        _state.update {
+            it.copy(
+                inputUrl = cleaned,
+                isAnalyzing = true,
+                errorMessage = null,
+                media = null,
+                thumbnail = null,
+            )
+        }
+
+        scope.launch {
+            try {
+                val metadata = fetchMetadata(cleaned)
+                _state.update { cur ->
+                    val nextRecent = (listOf(cleaned) + cur.recentUrls.filterNot { it == cleaned }).take(6)
+                    cur.copy(
+                        isAnalyzing = false,
+                        media = metadata,
+                        errorMessage = null,
+                        recentUrls = nextRecent,
+                    )
+                }
+
+                // Load HD thumbnail in background
+                val thumbUrl = metadata.thumbnailUrl
+                if (!thumbUrl.isNullOrBlank()) {
+                    val bmp = fetchBitmap(thumbUrl)
+                    if (bmp != null) {
+                        _state.update { cur ->
+                            if (cur.media?.url == metadata.url) cur.copy(thumbnail = bmp) else cur
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        isAnalyzing = false,
+                        errorMessage = e.message ?: "Impossible d'analyser ce média pour le moment.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun buildDownloadUrl(media: IzyMediaMetadata, format: IzyFormatItem): String {
+        val enc = { s: String -> URLEncoder.encode(s, "UTF-8") }
+        val base = StringBuilder("$API_BASE/api/v1/download")
+            .append("?url=").append(enc(media.url))
+            .append("&format_id=").append(enc(format.formatId))
+            .append("&title=").append(enc(media.title.take(72)))
+        if (!format.directUrl.isNullOrBlank() && !format.needsMerge) {
+            base.append("&direct_url=").append(enc(format.directUrl))
+        }
+        return base.toString()
+    }
+
+    fun buildSuggestedFileName(media: IzyMediaMetadata, format: IzyFormatItem): String {
+        val safeTitle = media.title
+            .replace(Regex("[^a-zA-Z0-9._\\- ]"), "")
+            .trim()
+            .replace(Regex("\\s+"), "_")
+            .take(56)
+            .ifBlank { "izy_media" }
+        val safeQuality = format.quality
+            .replace(Regex("[^a-zA-Z0-9]"), "")
+            .take(12)
+        val ext = format.ext.lowercase().ifBlank { if (format.type == "audio") "mp3" else "mp4" }
+        return if (safeQuality.isNotBlank()) "${safeTitle}_${safeQuality}.$ext" else "$safeTitle.$ext"
+    }
+
+    private suspend fun fetchMetadata(targetUrl: String): IzyMediaMetadata = withContext(Dispatchers.IO) {
+        val conn = (URL("$API_BASE/api/v1/extract").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15_000
+            readTimeout = 45_000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("User-Agent", "KronoBrowser/0.3 (IzyDownloader)")
+        }
+        try {
+            val payload = JSONObject().put("url", targetUrl).toString()
+            conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+
+            val code = conn.responseCode
+            val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                ?.bufferedReader(Charsets.UTF_8)
+                ?.use { it.readText() }
+                ?: throw IllegalStateException("Réponse vide du serveur IzyDownloader (HTTP $code)")
+
+            if (code !in 200..299) {
+                val parsedErr = runCatching { JSONObject(body).optString("error").ifBlank { JSONObject(body).optString("detail") } }.getOrNull()
+                throw IllegalStateException(parsedErr?.takeIf { it.isNotBlank() } ?: "Erreur serveur IzyDownloader (HTTP $code)")
+            }
+
+            val root = JSONObject(body)
+            if (!root.optBoolean("success", false)) {
+                throw IllegalStateException(root.optString("error", "Extraction refusée par le serveur"))
+            }
+            val data = root.optJSONObject("data")
+                ?: throw IllegalStateException("Aucune métadonnée trouvée pour ce lien")
+
+            IzyMediaMetadata(
+                id = data.optString("id").takeIf { it.isNotBlank() && it != "null" },
+                url = data.optString("url", targetUrl),
+                title = data.optString("title", "Média sans titre"),
+                durationHuman = data.optString("duration_human", "--:--"),
+                thumbnailUrl = data.optString("thumbnail").takeIf { it.isNotBlank() && it != "null" },
+                uploader = data.optString("uploader", "Créateur inconnu"),
+                platform = data.optString("platform", detectPlatformLabel(targetUrl) ?: "Web"),
+                isPlaylist = data.optBoolean("is_playlist", false),
+                videoFormats = parseFormats(data.optJSONArray("video_formats"), "video"),
+                audioFormats = parseFormats(data.optJSONArray("audio_formats"), "audio"),
+            )
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun parseFormats(arr: JSONArray?, fallbackType: String): List<IzyFormatItem> {
+        if (arr == null) return emptyList()
+        val list = ArrayList<IzyFormatItem>(arr.length())
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val fid = obj.optString("format_id")
+            if (fid.isBlank()) continue
+            list.add(
+                IzyFormatItem(
+                    formatId = fid,
+                    label = obj.optString("label", fid),
+                    quality = obj.optString("quality", "Standard"),
+                    ext = obj.optString("ext", if (fallbackType == "audio") "mp3" else "mp4"),
+                    type = obj.optString("type", fallbackType),
+                    filesizeHuman = obj.optString("filesize_human", "Taille auto"),
+                    filesizeBytes = if (obj.isNull("filesize_bytes")) null else obj.optLong("filesize_bytes"),
+                    directUrl = obj.optString("direct_url").takeIf { it.isNotBlank() && it != "null" },
+                    needsMerge = obj.optBoolean("needs_merge", false),
+                ),
+            )
+        }
+        return list
+    }
+
+    private suspend fun fetchBitmap(urlStr: String): Bitmap? = withContext(Dispatchers.IO) {
+        runCatching {
+            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 8_000
+                readTimeout = 10_000
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "KronoBrowser/0.3")
+            }
+            try {
+                if (conn.responseCode in 200..299) {
+                    conn.inputStream.use { BitmapFactory.decodeStream(it) }
+                } else {
+                    null
+                }
+            } finally {
+                conn.disconnect()
+            }
+        }.getOrNull()
+    }
+
+    companion object {
+        const val API_BASE = "https://izydownloader.yellowbooster.site"
+
+        fun detectPlatformLabel(url: String?): String? {
+            if (url.isNullOrBlank()) return null
+            val lower = url.lowercase()
+            return when {
+                lower.contains("youtube.com/watch") || lower.contains("youtube.com/shorts") || lower.contains("youtu.be/") -> "YouTube"
+                lower.contains("tiktok.com/") || lower.contains("vm.tiktok.com/") -> "TikTok"
+                lower.contains("instagram.com/reel") || lower.contains("instagram.com/p/") || lower.contains("instagram.com/tv/") -> "Instagram"
+                lower.contains("facebook.com/watch") || lower.contains("facebook.com/reel") || lower.contains("fb.watch/") || lower.contains("facebook.com/share/v/") -> "Facebook"
+                lower.contains("twitter.com/") && lower.contains("/status/") -> "X / Twitter"
+                lower.contains("x.com/") && lower.contains("/status/") -> "X / Twitter"
+                lower.contains("soundcloud.com/") -> "SoundCloud"
+                lower.contains("vimeo.com/") -> "Vimeo"
+                lower.contains("dailymotion.com/video/") -> "Dailymotion"
+                lower.contains("reddit.com/r/") && lower.contains("/comments/") -> "Reddit"
+                else -> null
+            }
+        }
+
+        fun isSupportedSocialMediaUrl(url: String?): Boolean = detectPlatformLabel(url) != null
+    }
+}

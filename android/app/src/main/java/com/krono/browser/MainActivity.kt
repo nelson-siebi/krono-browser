@@ -4,10 +4,12 @@ import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.view.ViewGroup
+import android.webkit.MimeTypeMap
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -42,6 +44,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -82,6 +85,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.krono.browser.core.designsystem.KronoColors
 import com.krono.browser.core.designsystem.KronoRadii
@@ -110,15 +114,19 @@ import com.krono.browser.feature.ai.AiAssistantSheetContent
 import com.krono.browser.feature.ai.KronoAiManager
 import com.krono.browser.feature.downloads.DownloadsSheetContent
 import com.krono.browser.feature.extensions.ExtensionsSheetContent
+import com.krono.browser.feature.izydownloader.IzyDownloaderManager
+import com.krono.browser.feature.izydownloader.IzyDownloaderPageContent
 import com.krono.browser.feature.tabs.TabManagerSheetContent
 import com.krono.browser.feature.tasks.TaskControlSheetContent
 import org.mozilla.geckoview.GeckoView
+import java.io.File
 
 private enum class KronoPageRoute {
     BROWSER,
     SETTINGS,
     HISTORY,
     DOWNLOADS,
+    IZY_DOWNLOADER,
     EXTENSIONS,
     AI,
 }
@@ -181,6 +189,7 @@ class MainActivity : ComponentActivity() {
                     extensionManagerProvider = { app.extensionManager },
                     downloadEngineProvider = { app.downloadEngine },
                     aiManagerProvider = { app.aiManager },
+                    izyDownloaderProvider = { app.izyDownloaderManager },
                     browserState = browserState,
                     runtimeMetrics = runtimeMetrics,
                     isBatteryExempt = isBatteryExempt,
@@ -288,6 +297,7 @@ private fun KronoBrowserShell(
     extensionManagerProvider: () -> KronoExtensionManager,
     downloadEngineProvider: () -> KronoDownloadEngine,
     aiManagerProvider: () -> KronoAiManager,
+    izyDownloaderProvider: () -> IzyDownloaderManager,
     browserState: KronoBrowserState,
     runtimeMetrics: RuntimeMetrics,
     isBatteryExempt: Boolean,
@@ -399,7 +409,7 @@ private fun KronoBrowserShell(
 
             KronoPageRoute.DOWNLOADS -> KronoFullPageScaffold(
                 title = "Téléchargements IDM",
-                subtitle = "Téléchargement segmenté multi-flux avec reprise",
+                subtitle = "Multi-segments • Lecture, aperçu et partage intégrés",
                 onBack = { currentPage = KronoPageRoute.BROWSER },
             ) {
                 DownloadsSheetContent(
@@ -408,8 +418,45 @@ private fun KronoBrowserShell(
                     onPause = { id -> dlEngine.pause(id) },
                     onResume = { id -> dlEngine.resume(id) },
                     onRemove = { id -> dlEngine.remove(id) },
+                    onOpenFile = { item -> openDownloadedFile(context, item) },
+                    onShareFile = { item -> shareDownloadedFile(context, item) },
                     modifier = Modifier.fillMaxSize(),
                 )
+            }
+
+            KronoPageRoute.IZY_DOWNLOADER -> {
+                val izyManager = remember { izyDownloaderProvider() }
+                val izyState by izyManager.state.collectAsStateWithLifecycle()
+                KronoFullPageScaffold(
+                    title = "IzyDownloader",
+                    subtitle = "Vidéos & Audios HD • YouTube, TikTok, Instagram, Facebook, X",
+                    onBack = { currentPage = KronoPageRoute.BROWSER },
+                ) {
+                    IzyDownloaderPageContent(
+                        uiState = izyState,
+                        currentTabUrl = focusedTab?.takeIf { !it.isStartPage }?.url,
+                        onInputChange = { izyManager.setInputUrl(it) },
+                        onAnalyze = { url -> izyManager.analyzeUrl(url) },
+                        onDownloadFormat = { media, format ->
+                            val downloadUrl = izyManager.buildDownloadUrl(media, format)
+                            val fileName = izyManager.buildSuggestedFileName(media, format)
+                            // Direct CDN files can use 8 segments; server-merged streams use 1 clean stream
+                            val segs = if (format.needsMerge) 1 else 8
+                            dlEngine.enqueue(
+                                rawUrl = downloadUrl,
+                                requestedSegments = segs,
+                                customFileName = fileName,
+                            )
+                            Toast.makeText(
+                                context,
+                                "Téléchargement lancé : $fileName",
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                            currentPage = KronoPageRoute.DOWNLOADS
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
 
             KronoPageRoute.EXTENSIONS -> {
@@ -506,6 +553,7 @@ private fun KronoBrowserShell(
                             onSelectPinnedTab = { tabId -> engineManager.selectTab(tabId) },
                             onOpenHistoryPage = { currentPage = KronoPageRoute.HISTORY },
                             onOpenDownloadsPage = { currentPage = KronoPageRoute.DOWNLOADS },
+                            onOpenIzyDownloaderPage = { currentPage = KronoPageRoute.IZY_DOWNLOADER },
                             onOpenExtensionsPage = { currentPage = KronoPageRoute.EXTENSIONS },
                             onOpenSettingsPage = { currentPage = KronoPageRoute.SETTINGS },
                         )
@@ -532,6 +580,47 @@ private fun KronoBrowserShell(
                         color = KronoColors.ChronoAmber,
                         trackColor = KronoColors.SurfaceElevated,
                     )
+                }
+
+                // 2.5 Floating Social Video Auto-Detect Banner (YouTube / TikTok / Instagram / Facebook / X)
+                val socialPlatform = if (focusedTab != null && !focusedTab.isStartPage && !isEditingUrl) {
+                    IzyDownloaderManager.detectPlatformLabel(focusedTab.url)
+                } else {
+                    null
+                }
+                if (socialPlatform != null && focusedTab != null) {
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 76.dp, start = 16.dp, end = 16.dp)
+                            .shadow(12.dp, RoundedCornerShape(KronoRadii.Pill), clip = false)
+                            .clip(RoundedCornerShape(KronoRadii.Pill))
+                            .background(KronoColors.ChronoAmber)
+                            .clickable {
+                                val izy = izyDownloaderProvider()
+                                izy.setInputUrl(focusedTab.url)
+                                izy.analyzeUrl(focusedTab.url)
+                                currentPage = KronoPageRoute.IZY_DOWNLOADER
+                            }
+                            .padding(horizontal = 16.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Download,
+                            contentDescription = null,
+                            tint = Color(0xFF111111),
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = "Télécharger cette vidéo $socialPlatform (IzyDownloader)",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF111111),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
 
                 // 3. Flagship v2 Floating Pill Bottom Toolbar (with explicit Go button + Loader)
@@ -641,6 +730,10 @@ private fun KronoBrowserShell(
                     onOpenDownloads = {
                         activeSheet = ActiveSheet.NONE
                         currentPage = KronoPageRoute.DOWNLOADS
+                    },
+                    onOpenIzyDownloader = {
+                        activeSheet = ActiveSheet.NONE
+                        currentPage = KronoPageRoute.IZY_DOWNLOADER
                     },
                     onOpenAi = {
                         activeSheet = ActiveSheet.NONE
@@ -1148,22 +1241,85 @@ private fun GeckoViewHost(
         }
     }
 
-    AndroidView(
-        modifier = modifier.background(Color.Black),
-        factory = { context ->
-            GeckoView(context).apply {
-                layoutParams = ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                )
-                engineManager.attachTabToView(tabId, this)
-                viewRef = this
-                onViewReady(this)
-            }
-        },
-        update = { view ->
-            engineManager.attachTabToView(tabId, view)
-            onViewReady(view)
-        },
-    )
+    Box(modifier = modifier.background(KronoColors.Canvas)) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { context ->
+                GeckoView(context).apply {
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                    )
+                    engineManager.attachTabToView(tabId, this)
+                    viewRef = this
+                    onViewReady(this)
+                }
+            },
+            update = { view ->
+                engineManager.attachTabToView(tabId, view)
+                onViewReady(view)
+            },
+        )
+    }
+}
+
+private fun resolveMimeType(fileName: String): String {
+    val ext = fileName.substringAfterLast('.', "").lowercase()
+    return when (ext) {
+        "mp4", "m4v" -> "video/mp4"
+        "webm" -> "video/webm"
+        "mkv" -> "video/x-matroska"
+        "mp3" -> "audio/mpeg"
+        "m4a" -> "audio/mp4"
+        "ogg" -> "audio/ogg"
+        "wav" -> "audio/wav"
+        "jpg", "jpeg" -> "image/jpeg"
+        "png" -> "image/png"
+        "webp" -> "image/webp"
+        "gif" -> "image/gif"
+        "pdf" -> "application/pdf"
+        "apk" -> "application/vnd.android.package-archive"
+        else -> MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
+    }
+}
+
+private fun openDownloadedFile(context: Context, item: DownloadTaskItem) {
+    val file = File(item.outputPath)
+    if (!file.exists()) {
+        Toast.makeText(context, "Fichier introuvable sur l'appareil", Toast.LENGTH_SHORT).show()
+        return
+    }
+    runCatching {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val mime = resolveMimeType(item.fileName)
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mime)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(Intent.createChooser(intent, "Ouvrir avec"))
+    }.onFailure {
+        Toast.makeText(context, "Aucune application compatible pour ouvrir ce fichier", Toast.LENGTH_SHORT).show()
+    }
+}
+
+private fun shareDownloadedFile(context: Context, item: DownloadTaskItem) {
+    val file = File(item.outputPath)
+    if (!file.exists()) {
+        Toast.makeText(context, "Fichier introuvable sur l'appareil", Toast.LENGTH_SHORT).show()
+        return
+    }
+    runCatching {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val mime = resolveMimeType(item.fileName)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = mime
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, item.fileName)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(intent, "Partager ${item.fileName}"))
+    }.onFailure {
+        Toast.makeText(context, "Impossible de partager ce fichier", Toast.LENGTH_SHORT).show()
+    }
 }

@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoRuntimeSettings
@@ -36,6 +37,8 @@ class KronoEngineManager(
     val geckoRuntime: GeckoRuntime
     private val sessions = LinkedHashMap<String, GeckoSession>()
     private val savedStates = HashMap<String, GeckoSession.SessionState>()
+    private val attachedTabIds = HashSet<String>()
+    private val pendingUrls = HashMap<String, String>()
     private var hostInForeground: Boolean = true
 
     private val _state = MutableStateFlow(KronoBrowserState())
@@ -140,9 +143,8 @@ class KronoEngineManager(
         }
 
         if (resolvedUrl.isNotBlank()) {
-            val session = ensureSessionOpen(tab.id, desktopMode)
-            session.setActive(true)
-            session.loadUri(resolvedUrl)
+            ensureSessionOpen(tab.id, desktopMode)
+            scheduleOrLoadUrl(tab.id, resolvedUrl)
         }
         syncSessionActiveStates()
         return tab.id
@@ -234,6 +236,8 @@ class KronoEngineManager(
             session.close()
         }
         savedStates.remove(tabId)
+        attachedTabIds.remove(tabId)
+        pendingUrls.remove(tabId)
         _thumbnails.update { it - tabId }
 
         _state.update { current ->
@@ -297,9 +301,8 @@ class KronoEngineManager(
             )
         }
 
-        val session = ensureSessionOpen(tab.id, tab.isDesktopMode)
-        session.setActive(true)
-        session.loadUri(normalizedUrl)
+        ensureSessionOpen(tab.id, tab.isDesktopMode)
+        scheduleOrLoadUrl(tab.id, normalizedUrl)
         syncSessionActiveStates()
     }
 
@@ -425,25 +428,51 @@ class KronoEngineManager(
 
     fun attachTabToView(tabId: String, geckoView: GeckoView) {
         val tab = _state.value.tabs.firstOrNull { it.id == tabId }
-        val session = if (tab == null || tab.isStartPage || tab.isFrozen) null else sessions[tabId]
+        val session = if (tab == null || tab.isStartPage || tab.isFrozen) {
+            null
+        } else {
+            sessions[tabId] ?: ensureSessionOpen(tab.id, tab.isDesktopMode)
+        }
         if (session == null) {
-            if (geckoView.session != null) {
-                geckoView.releaseSession()
-            }
+            releaseViewSession(geckoView)
             return
         }
         if (geckoView.session !== session) {
-            if (geckoView.session != null) {
-                geckoView.releaseSession()
-            }
+            releaseViewSession(geckoView)
             geckoView.setSession(session)
         }
+        attachedTabIds.add(tabId)
         session.setActive(true)
+
+        // Flush any URL that was requested before GeckoView attached its GeckoDisplay
+        val queuedUrl = pendingUrls.remove(tabId)
+        if (!queuedUrl.isNullOrBlank()) {
+            session.loadUri(queuedUrl)
+        }
     }
 
     fun detachFromView(geckoView: GeckoView) {
-        if (geckoView.session != null) {
-            geckoView.releaseSession()
+        releaseViewSession(geckoView)
+    }
+
+    private fun releaseViewSession(geckoView: GeckoView) {
+        val currentSession = geckoView.session ?: return
+        val matchingTabId = sessions.entries.firstOrNull { it.value === currentSession }?.key
+        if (matchingTabId != null) {
+            attachedTabIds.remove(matchingTabId)
+        }
+        geckoView.releaseSession()
+    }
+
+    private fun scheduleOrLoadUrl(tabId: String, url: String) {
+        val session = sessions[tabId] ?: return
+        if (tabId in attachedTabIds) {
+            pendingUrls.remove(tabId)
+            session.setActive(true)
+            session.loadUri(url)
+        } else {
+            // Defer loadUri until GeckoView mounts and attaches a GeckoDisplay surface
+            pendingUrls[tabId] = url
         }
     }
 
@@ -461,7 +490,7 @@ class KronoEngineManager(
         if (saved != null) {
             session.restoreState(saved)
         } else if (tab.url.isNotBlank()) {
-            session.loadUri(tab.url)
+            scheduleOrLoadUrl(tab.id, tab.url)
         }
     }
 
@@ -479,6 +508,13 @@ class KronoEngineManager(
 
         val session = GeckoSession(settings).apply {
             navigationDelegate = object : GeckoSession.NavigationDelegate {
+                override fun onLoadRequest(
+                    session: GeckoSession,
+                    request: GeckoSession.NavigationDelegate.LoadRequest,
+                ): GeckoResult<AllowOrDeny> {
+                    return GeckoResult.fromValue(AllowOrDeny.ALLOW)
+                }
+
                 override fun onLocationChange(
                     session: GeckoSession,
                     url: String?,
