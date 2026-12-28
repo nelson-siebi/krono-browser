@@ -218,13 +218,13 @@ class KronoStorageRepository(appContext: Context) {
         private const val MAX_HISTORY = 200
 
         val DefaultBookmarks = listOf(
+            SpeedDialBookmark("nelsiuspay", "NelsiusPay", "NP", "https://nelsiuspay.com", 0xFFF59E0BL),
+            SpeedDialBookmark("google", "Google", "G", "https://www.google.com", 0xFF4285F4L),
+            SpeedDialBookmark("youtube", "YouTube", "▶", "https://m.youtube.com", 0xFFFF0033L),
             SpeedDialBookmark("colab", "Colab PC", "CO", "https://colab.research.google.com", 0xFFF9AB00L, desktopMode = true),
             SpeedDialBookmark("github", "GitHub", "GH", "https://github.com", 0xFF2B3137L),
-            SpeedDialBookmark("youtube", "YouTube", "▶", "https://m.youtube.com", 0xFFFF0033L),
             SpeedDialBookmark("gemini", "Chat / IA", "AI", "https://gemini.google.com", 0xFF10A37FL),
-            SpeedDialBookmark("ddg", "DuckDuckGo", "DD", "https://duckduckgo.com", 0xFFDE5833L),
             SpeedDialBookmark("wiki", "Wikipedia", "W", "https://fr.wikipedia.org", 0xFF3B82F6L),
-            SpeedDialBookmark("poc", "Test PoC", "⚡", "http://10.0.2.2:8765", 0xFF2B2010L),
         )
     }
 }

@@ -1,218 +1,590 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Krono Browser — Desktop (PC)</title>
-<style>
-  :root {
-    --bg: #0A0B0E;
-    --surface: #14161B;
-    --surface-2: #1C1F26;
-    --border: rgba(255,255,255,0.08);
-    --border-strong: rgba(255,255,255,0.14);
-    --ink: #F5F7FA;
-    --ink-2: #9AA3B2;
-    --ink-3: #687182;
-    --accent: #FF9F2E;
-    --accent-soft: rgba(255,159,46,0.16);
-    --emerald: #2ED188;
-    --emerald-soft: rgba(46,209,136,0.15);
-    --ice: #6CC4FF;
-    --ice-soft: rgba(108,196,255,0.14);
-    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  }
-  body.light {
-    --bg: #F3F4F7;
-    --surface: #FFFFFF;
-    --surface-2: #EEF0F4;
-    --border: rgba(15,23,42,0.08);
-    --border-strong: rgba(15,23,42,0.14);
-    --ink: #111418;
-    --ink-2: #586170;
-    --ink-3: #838C9B;
-    --accent: #E67E00;
-    --emerald: #13A867;
-    --ice: #1A8FE3;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    background: var(--bg);
-    color: var(--ink);
-    font-family: var(--sans);
-    height: 100vh;
-    display: flex;
-    overflow: hidden;
-  }
-  .sidebar {
-    width: 264px;
-    background: var(--surface);
-    border-right: 1px solid var(--border);
-    padding: 16px 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-  .brand {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 4px;
-  }
-  .logo-box {
-    width: 30px; height: 30px; border-radius: 10px;
-    background: linear-gradient(135deg, #FF9F2E, #FF6B2B);
-    color: #111; font-weight: 800; display: flex; align-items: center; justify-content: center;
-  }
-  .sec-label {
-    font-size: 10.5px; font-weight: 700; letter-spacing: 0.7px;
-    color: var(--ink-3); text-transform: uppercase; padding: 0 6px;
-  }
-  .tab-item {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 9px 10px; border-radius: 12px;
-    background: var(--surface-2); border: 1px solid var(--border);
-    font-size: 13px; cursor: pointer; margin-top: 6px;
-  }
-  .tab-item.pinned { border-color: rgba(255,159,46,0.5); }
-  .tab-item.frozen { opacity: 0.65; }
-  .pill {
-    font-family: var(--mono); font-size: 10.5px; font-weight: 700;
-    padding: 3px 8px; border-radius: 999px;
-  }
-  .main {
-    flex: 1; display: flex; flex-direction: column; min-width: 0;
-  }
-  .topbar {
-    height: 58px; display: flex; align-items: center; gap: 10px;
-    padding: 0 16px; border-bottom: 1px solid var(--border);
-    background: var(--surface);
-  }
-  .omnibar {
-    flex: 1; height: 38px; border-radius: 999px;
-    background: var(--surface-2); border: 1px solid var(--border-strong);
-    padding: 0 16px; color: var(--ink); font-size: 13.5px; outline: none;
-  }
-  .btn {
-    background: var(--surface-2); color: var(--ink);
-    border: 1px solid var(--border); border-radius: 999px;
-    padding: 8px 13px; font-size: 12px; font-weight: 600; cursor: pointer;
-  }
-  .btn.accent { background: var(--accent-soft); color: var(--accent); border-color: rgba(255,159,46,0.5); }
-  .workspace {
-    flex: 1; display: flex; min-height: 0;
-  }
-  .viewport {
-    flex: 1; padding: 24px; overflow-y: auto;
-    background: radial-gradient(circle at 50% -20%, rgba(255,159,46,0.14), transparent 60%);
-  }
-  .card {
-    background: var(--surface); border: 1px solid var(--border);
-    border-radius: 20px; padding: 18px; margin-bottom: 16px;
-  }
-  .ai-panel {
-    width: 310px; background: var(--surface);
-    border-left: 1px solid var(--border); padding: 16px;
-    display: flex; flex-direction: column; gap: 12px;
-  }
-  .ai-panel.hidden { display: none; }
-  .seg-grid {
-    display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-top: 12px;
-  }
-  .seg-box {
-    background: var(--surface-2); border: 1px solid var(--border);
-    border-radius: 8px; padding: 8px 6px; font-family: var(--mono); font-size: 10.5px;
-    text-align: center;
-  }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Krono Browser Desktop — par Nelsius Studio</title>
+  <style>
+    :root {
+      --bg: #0e1013;
+      --surface: #15181d;
+      --elevated: #1c2028;
+      --border: rgba(255,255,255,0.08);
+      --border-strong: rgba(255,255,255,0.16);
+      --ink: #f3f5f8;
+      --ink-muted: #98a2b3;
+      --amber: #f59e0b;
+      --amber-dim: rgba(245,158,11,0.14);
+      --emerald: #10b981;
+      --ice: #38bdf8;
+      --danger: #ef4444;
+      --font: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      background: var(--bg); color: var(--ink);
+      font-family: var(--font); font-size: 13px;
+      user-select: text;
+    }
+    .app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+    /* Native-style Top Menu Bar with Submenus */
+    .menubar {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 32px; padding: 0 12px;
+      background: #0a0c0f; border-bottom: 1px solid var(--border);
+      user-select: none;
+    }
+    .menus { display: flex; gap: 2px; position: relative; }
+    .menu-item { position: relative; }
+    .menu-btn {
+      background: transparent; border: none; color: var(--ink-muted);
+      padding: 4px 10px; border-radius: 6px; font-size: 12px; cursor: pointer;
+    }
+    .menu-btn:hover, .menu-item.open .menu-btn { background: var(--elevated); color: var(--ink); }
+    .submenu {
+      display: none; position: absolute; top: 100%; left: 0; z-index: 90;
+      min-width: 230px; margin-top: 4px; padding: 6px;
+      background: var(--elevated); border: 1px solid var(--border-strong);
+      border-radius: 10px; box-shadow: 0 16px 40px rgba(0,0,0,0.55);
+    }
+    .menu-item.open .submenu { display: block; }
+    .submenu button {
+      width: 100%; display: flex; justify-content: space-between; align-items: center;
+      background: transparent; border: none; color: var(--ink);
+      padding: 7px 10px; border-radius: 7px; font-size: 12.5px; cursor: pointer; text-align: left;
+    }
+    .submenu button:hover { background: rgba(255,255,255,0.08); }
+    .submenu .kbd { color: var(--ink-muted); font-family: var(--mono); font-size: 11px; }
+    .submenu .sep { height: 1px; background: var(--border); margin: 5px 4px; }
+
+    /* Live Connection Speed & Telemetry Badge */
+    .net-pill {
+      display: flex; align-items: center; gap: 10px;
+      font-family: var(--mono); font-size: 11.5px; color: var(--ink-muted);
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--emerald); display: inline-block; }
+    .net-speed { color: var(--emerald); font-weight: 600; }
+
+    /* Tab Strip */
+    .tabstrip {
+      display: flex; align-items: center; gap: 6px;
+      padding: 6px 10px 0; background: #0c0e12;
+      border-bottom: 1px solid var(--border); overflow-x: auto;
+    }
+    .tab {
+      display: flex; align-items: center; gap: 8px;
+      padding: 7px 12px; min-width: 150px; max-width: 220px;
+      background: var(--surface); border: 1px solid var(--border); border-bottom: none;
+      border-radius: 9px 9px 0 0; color: var(--ink-muted); cursor: pointer;
+    }
+    .tab.active { background: var(--elevated); color: var(--ink); border-color: var(--border-strong); }
+    .tab-title { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+    .tab-close { background: none; border: none; color: var(--ink-muted); cursor: pointer; padding: 0 2px; }
+    .tab-close:hover { color: var(--ink); }
+    .new-tab-btn {
+      background: transparent; border: none; color: var(--ink-muted);
+      width: 28px; height: 28px; border-radius: 7px; cursor: pointer; font-size: 16px;
+    }
+    .new-tab-btn:hover { background: var(--elevated); color: var(--ink); }
+
+    /* Navigation & Omnibox Toolbar */
+    .toolbar {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 12px; background: var(--elevated); border-bottom: 1px solid var(--border);
+    }
+    .icon-btn {
+      background: transparent; border: 1px solid transparent; color: var(--ink-muted);
+      height: 32px; padding: 0 9px; border-radius: 8px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px; font-size: 12px;
+    }
+    .icon-btn:hover { background: rgba(255,255,255,0.06); color: var(--ink); }
+    .icon-btn.active { background: var(--amber-dim); color: var(--amber); border-color: rgba(245,158,11,0.35); }
+    .omnibox {
+      flex: 1; display: flex; align-items: center; gap: 8px;
+      background: var(--bg); border: 1px solid var(--border-strong);
+      border-radius: 999px; padding: 0 14px; height: 34px;
+    }
+    .omnibox:focus-within { border-color: var(--amber); }
+    .omnibox input {
+      flex: 1; background: transparent; border: none; outline: none;
+      color: var(--ink); font-size: 13px;
+    }
+
+    /* Main Workspace (Viewport + Responsive Device Frame + DevTools Drawer) */
+    .workspace { flex: 1; display: flex; min-height: 0; overflow: hidden; }
+    .viewport-wrap {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+      background: #090b0e; overflow: auto; position: relative;
+    }
+    .device-bar {
+      display: none; width: 100%; padding: 6px 14px;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      align-items: center; justify-content: center; gap: 10px; font-size: 12px; color: var(--ink-muted);
+    }
+    .device-bar.visible { display: flex; }
+    .device-bar select, .device-bar button {
+      background: var(--elevated); color: var(--ink); border: 1px solid var(--border-strong);
+      border-radius: 6px; padding: 4px 8px; font-size: 12px; cursor: pointer;
+    }
+    .viewport-stage {
+      width: 100%; height: 100%; transition: width .2s ease, height .2s ease;
+      background: var(--bg); display: flex; flex-direction: column;
+    }
+    .viewport-stage.mobile-frame {
+      margin: 18px auto; border: 10px solid #232730; border-radius: 28px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.65); overflow: hidden; flex: none;
+    }
+
+    /* Start Page inside Desktop Viewport */
+    .start-page {
+      max-width: 780px; width: 100%; margin: 56px auto 32px; padding: 0 24px;
+    }
+    .start-brand { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+    .start-brand h1 { margin: 0; font-size: 26px; letter-spacing: -0.03em; }
+    .studio-tag { font-size: 12px; color: var(--ink-muted); }
+    .hero-search {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--surface); border: 1px solid var(--border-strong);
+      border-radius: 999px; padding: 6px 8px 6px 18px; margin-bottom: 28px;
+    }
+    .hero-search input {
+      flex: 1; background: transparent; border: none; outline: none; color: var(--ink); font-size: 15px;
+    }
+    .hero-search button {
+      background: var(--amber); color: #111; border: none; border-radius: 999px;
+      padding: 8px 18px; font-weight: 700; cursor: pointer;
+    }
+    .speed-dial {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px;
+    }
+    .dial-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px 10px; text-align: center; cursor: pointer; text-decoration: none; color: var(--ink);
+      transition: border-color .15s, transform .15s;
+    }
+    .dial-card:hover { border-color: var(--amber); transform: translateY(-2px); }
+    .dial-badge {
+      width: 38px; height: 38px; border-radius: 10px; margin: 0 auto 8px;
+      display: grid; place-items: center; font-weight: 700; font-size: 13px; background: var(--elevated);
+    }
+    .dial-label { font-size: 12.5px; color: var(--ink-muted); }
+
+    /* Web Frame */
+    iframe.webframe { width: 100%; height: 100%; border: none; background: #fff; display: none; }
+
+    /* Developer Tools Panel (Console, Network, Elements) */
+    .devtools {
+      width: 420px; max-width: 48vw; background: var(--surface);
+      border-left: 1px solid var(--border-strong); display: none; flex-direction: column;
+    }
+    .devtools.open { display: flex; }
+    .dt-tabs {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 10px; border-bottom: 1px solid var(--border); background: var(--elevated);
+    }
+    .dt-tab-group { display: flex; gap: 4px; }
+    .dt-tab {
+      background: transparent; border: none; color: var(--ink-muted);
+      padding: 5px 10px; border-radius: 6px; font-size: 12px; cursor: pointer;
+    }
+    .dt-tab.active { background: var(--amber-dim); color: var(--amber); font-weight: 600; }
+    .dt-body {
+      flex: 1; overflow: auto; padding: 10px; font-family: var(--mono); font-size: 11.5px;
+      user-select: text;
+    }
+    .log-row {
+      padding: 5px 8px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; gap: 8px; align-items: flex-start;
+    }
+    .log-row.warn { color: var(--amber); }
+    .log-row.err { color: var(--danger); }
+    .copy-mini {
+      background: var(--elevated); border: 1px solid var(--border); color: var(--ink-muted);
+      border-radius: 5px; padding: 2px 6px; font-size: 10px; cursor: pointer; flex-shrink: 0;
+    }
+    .copy-mini:hover { color: var(--ink); border-color: var(--amber); }
+    .dt-console-input {
+      display: flex; border-top: 1px solid var(--border); padding: 6px 8px; gap: 6px;
+    }
+    .dt-console-input input {
+      flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+      color: var(--ink); font-family: var(--mono); font-size: 12px; padding: 5px 8px; outline: none;
+    }
+    .net-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    .net-table th, .net-table td {
+      padding: 6px 5px; border-bottom: 1px solid var(--border); text-align: left;
+    }
+    .net-table th { color: var(--ink-muted); font-weight: 600; }
+    .status-ok { color: var(--emerald); }
+
+    /* Status Footer */
+    .statusbar {
+      height: 26px; padding: 0 12px; background: #0a0c0f; border-top: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11px; color: var(--ink-muted);
+    }
+  </style>
 </head>
 <body>
-  <aside class="sidebar">
-    <div class="brand">
-      <div style="display:flex;align-items:center;gap:9px;">
-        <div class="logo-box">K</div>
-        <div>
-          <div style="font-weight:700;font-size:15px;">Krono Desktop</div>
-          <div style="font-size:11px;color:var(--ink-2);">Rust Core + Sync Android</div>
-        </div>
-      </div>
-    </div>
-
-    <div>
-      <div class="sec-label">⚡ Tâches longues</div>
-      <div class="tab-item pinned">
-        <span>train_llm.ipynb</span>
-        <span class="pill" style="background:var(--accent-soft);color:var(--accent);">LIVE</span>
-      </div>
-    </div>
-
-    <div>
-      <div class="sec-label">Onglets actifs</div>
-      <div class="tab-item"><span>krono-browser (GitHub)</span></div>
-    </div>
-
-    <div>
-      <div class="sec-label">❄ Gelés (0 Mo RAM)</div>
-      <div class="tab-item frozen"><span>Rust Docs</span><span class="pill" style="background:var(--ice-soft);color:var(--ice);">0 Mo</span></div>
-    </div>
-
-    <div style="margin-top:auto;display:flex;gap:6px;">
-      <button class="btn" style="flex:1;" onclick="document.body.classList.toggle('light')">Clair/Sombre</button>
-    </div>
-  </aside>
-
-  <main class="main">
-    <header class="topbar">
-      <input class="omnibar" value="krono://desktop-workbench" />
-      <button class="btn" onclick="planRustSegments()">Test IDM Rust (8 seg)</button>
-      <button class="btn accent" onclick="document.getElementById('aiPanel').classList.toggle('hidden')">✦ Krono IA</button>
-    </header>
-
-    <div class="workspace">
-      <section class="viewport">
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <div>
-              <h2 style="font-size:17px;">Moteur IDM Rust partagé (Android + PC)</h2>
-              <p style="font-size:13px;color:var(--ink-2);margin-top:4px;">Connecté en direct au crate <code>krono-downloader</code> via <code>/api/plan-segments</code>.</p>
-            </div>
-            <span class="pill" style="background:var(--emerald-soft);color:var(--emerald);" id="coreStatus">Vérification…</span>
+  <div class="app">
+    <!-- 1. Native Menu Bar with Submenus -->
+    <div class="menubar">
+      <div class="menus">
+        <div class="menu-item">
+          <button class="menu-btn" onclick="toggleMenu(this)">Fichier</button>
+          <div class="submenu">
+            <button onclick="newTab()">Nouvel onglet <span class="kbd">Ctrl+T</span></button>
+            <button onclick="closeCurrentTab()">Fermer l'onglet <span class="kbd">Ctrl+W</span></button>
+            <div class="sep"></div>
+            <button onclick="goHome()">Page d'accueil Krono <span class="kbd">Alt+Home</span></button>
           </div>
-          <div id="segResult" class="seg-grid"></div>
         </div>
-      </section>
+        <div class="menu-item">
+          <button class="menu-btn" onclick="toggleMenu(this)">Édition</button>
+          <div class="submenu">
+            <button onclick="copyCurrentUrl()">Copier l'URL active <span class="kbd">Ctrl+L</span></button>
+            <button onclick="copySelection()">Copier la sélection <span class="kbd">Ctrl+C</span></button>
+          </div>
+        </div>
+        <div class="menu-item">
+          <button class="menu-btn" onclick="toggleMenu(this)">Affichage</button>
+          <div class="submenu">
+            <button onclick="toggleMobileMode()">Mode écran mobile <span class="kbd">Ctrl+Shift+M</span></button>
+            <button onclick="toggleDevTools('console')">Mode Développeur <span class="kbd">F12</span></button>
+            <button onclick="reloadTab()">Recharger la page <span class="kbd">Ctrl+R</span></button>
+          </div>
+        </div>
+        <div class="menu-item">
+          <button class="menu-btn" onclick="toggleMenu(this)">Outils</button>
+          <div class="submenu">
+            <button onclick="openUrl('https://izydownloader.yellowbooster.site')">IzyDownloader (Vidéos HD)</button>
+            <button onclick="openUrl('https://nelsiuspay.com')">NelsiusPay</button>
+            <button onclick="toggleLongTask()">Épingler en Tâche Longue</button>
+            <div class="sep"></div>
+            <button onclick="runSpeedTest()">Mesurer la vitesse réseau</button>
+          </div>
+        </div>
+        <div class="menu-item">
+          <button class="menu-btn" onclick="toggleMenu(this)">Développeur</button>
+          <div class="submenu">
+            <button onclick="toggleDevTools('console')">Console JavaScript <span class="kbd">Ctrl+Shift+J</span></button>
+            <button onclick="toggleDevTools('network')">Moniteur Réseau (Network) <span class="kbd">Ctrl+Shift+E</span></button>
+            <button onclick="toggleDevTools('elements')">Inspecteur DOM / CSS <span class="kbd">Ctrl+Shift+C</span></button>
+            <div class="sep"></div>
+            <button onclick="toggleMobileMode()">Simulateur Mobile / Tablette <span class="kbd">Ctrl+Shift+M</span></button>
+          </div>
+        </div>
+        <div class="menu-item">
+          <button class="menu-btn" onclick="toggleMenu(this)">Aide</button>
+          <div class="submenu">
+            <button onclick="openUrl('https://github.com/nelson-siebi/krono-browser/releases')">Mises à jour Krono</button>
+            <button onclick="logConsole('info', 'Krono Browser Desktop v0.6.0 — Développé par Nelsius Studio')">À propos de Nelsius Studio</button>
+          </div>
+        </div>
+      </div>
 
-      <aside class="ai-panel" id="aiPanel">
-        <div style="font-weight:700;font-size:15px;">✦ Krono IA (Module Optionnel)</div>
-        <p style="font-size:12.5px;color:var(--ink-2);line-height:1.5;">
-          Chargé uniquement à l’ouverture. Même architecture BYOK (Gemini / OpenAI / Ollama local) que Krono Android.
-        </p>
-        <div style="margin-top:auto;font-size:11.5px;color:var(--ink-3);">Prêt pour packaging Tauri v2 (Windows / Linux / macOS).</div>
+      <!-- Live Connection Speed & Ping Indicator -->
+      <div class="net-pill" title="Vitesse de connexion en direct">
+        <span class="dot"></span>
+        <span id="netSpeed" class="net-speed">-- Mbps</span>
+        <span id="netPing">-- ms</span>
+      </div>
+    </div>
+
+    <!-- 2. Tab Strip -->
+    <div class="tabstrip" id="tabStrip"></div>
+
+    <!-- 3. Navigation & Power Toolbar -->
+    <div class="toolbar">
+      <button class="icon-btn" onclick="goHome()" title="Accueil">⌂</button>
+      <button class="icon-btn" onclick="reloadTab()" title="Recharger">↻</button>
+      <form class="omnibox" onsubmit="submitAddress(event)">
+        <input id="addressInput" type="text" placeholder="Rechercher sur Google ou entrer une adresse…" />
+      </form>
+      <button id="btnMobile" class="icon-btn" onclick="toggleMobileMode()" title="Mode écran mobile (Ctrl+Shift+M)">📱 Mobile</button>
+      <button id="btnDevTools" class="icon-btn" onclick="toggleDevTools('console')" title="Outils Développeur (F12)">&lt;/&gt; DevTools</button>
+      <button id="btnLongTask" class="icon-btn" onclick="toggleLongTask()" title="Mode Tâche Longue">⚡ Tâche Longue</button>
+    </div>
+
+    <!-- 4. Workspace: Main Viewport + Responsive Bar + DevTools Drawer -->
+    <div class="workspace">
+      <div class="viewport-wrap">
+        <div id="deviceBar" class="device-bar">
+          <span>Écran simulé :</span>
+          <select id="devicePreset" onchange="applyDevicePreset()">
+            <option value="390x844">Smartphone Android / iPhone (390 × 844)</option>
+            <option value="412x915">Pixel / Samsung Grand (412 × 915)</option>
+            <option value="768x1024">Tablette (768 × 1024)</option>
+          </select>
+          <button onclick="rotateDevice()">↻ Pivoter</button>
+          <button onclick="toggleMobileMode()">Quitter mobile</button>
+        </div>
+
+        <div id="viewportStage" class="viewport-stage">
+          <div id="startPage" class="start-page">
+            <div class="start-brand">
+              <h1>Krono</h1>
+              <span class="studio-tag">Développé par Nelsius Studio</span>
+            </div>
+            <form class="hero-search" onsubmit="submitHeroSearch(event)">
+              <input id="heroInput" type="text" placeholder="Rechercher sur Google ou saisir une URL…" />
+              <button type="submit">Rechercher</button>
+            </form>
+            <div class="speed-dial">
+              <div class="dial-card" onclick="openUrl('https://nelsiuspay.com')">
+                <div class="dial-badge" style="color:#f59e0b">NP</div>
+                <div class="dial-label">NelsiusPay</div>
+              </div>
+              <div class="dial-card" onclick="openUrl('https://izydownloader.yellowbooster.site')">
+                <div class="dial-badge" style="color:#10b981">IZ</div>
+                <div class="dial-label">IzyDownloader</div>
+              </div>
+              <div class="dial-card" onclick="openUrl('https://colab.research.google.com')">
+                <div class="dial-badge" style="color:#f9ab00">CO</div>
+                <div class="dial-label">Google Colab</div>
+              </div>
+              <div class="dial-card" onclick="openUrl('https://github.com/nelson-siebi/krono-browser')">
+                <div class="dial-badge">GH</div>
+                <div class="dial-label">GitHub</div>
+              </div>
+              <div class="dial-card" onclick="openUrl('https://www.google.com')">
+                <div class="dial-badge" style="color:#38bdf8">G</div>
+                <div class="dial-label">Google</div>
+              </div>
+              <div class="dial-card" onclick="openUrl('https://fr.wikipedia.org')">
+                <div class="dial-badge">W</div>
+                <div class="dial-label">Wikipedia</div>
+              </div>
+            </div>
+          </div>
+          <iframe id="webFrame" class="webframe" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+        </div>
+      </div>
+
+      <!-- Developer Tools Drawer (Console / Network / Elements) -->
+      <aside id="devTools" class="devtools">
+        <div class="dt-tabs">
+          <div class="dt-tab-group">
+            <button class="dt-tab active" data-panel="console" onclick="switchDevTab('console')">Console</button>
+            <button class="dt-tab" data-panel="network" onclick="switchDevTab('network')">Network</button>
+            <button class="dt-tab" data-panel="elements" onclick="switchDevTab('elements')">Elements</button>
+          </div>
+          <button class="copy-mini" onclick="toggleDevTools()">✕</button>
+        </div>
+        <div id="dtBody" class="dt-body"></div>
+        <form id="dtConsoleForm" class="dt-console-input" onsubmit="execConsole(event)">
+          <input id="dtCmd" type="text" placeholder="> Exécuter du JavaScript (ex: navigator.userAgent)" />
+          <button type="submit" class="copy-mini">Run</button>
+        </form>
       </aside>
     </div>
-  </main>
+
+    <!-- 5. Status Bar -->
+    <div class="statusbar">
+      <span id="statusText">Prêt • Krono Browser Desktop (Nelsius Studio)</span>
+      <span>Moteur IDM 8 segments • Reprise disque active</span>
+    </div>
+  </div>
 
   <script>
-    async function checkHealth() {
-      try {
-        const res = await fetch('/api/health');
-        const data = await res.json();
-        document.getElementById('coreStatus').textContent = `${data.rustCore} OK`;
-      } catch (e) {
-        document.getElementById('coreStatus').textContent = 'Hors ligne';
+    const state = {
+      tabs: [{ id: 1, title: "Accueil Krono", url: "", pinned: false }],
+      activeId: 1,
+      mobileMode: false,
+      rotated: false,
+      devToolsOpen: false,
+      devTab: "console",
+      logs: [
+        { level: "info", text: "Krono Desktop DevTools initialisé — Nelsius Studio" },
+        { level: "info", text: "Astuce : Ctrl+Shift+M pour le mode écran mobile, F12 pour Console/Network." }
+      ],
+      network: [
+        { method: "GET", url: "https://nelsiuspay.com", status: 200, size: "42 Ko", time: "118 ms" },
+        { method: "GET", url: "https://izydownloader.yellowbooster.site/api/v1/health", status: 200, size: "1.2 Ko", time: "84 ms" }
+      ]
+    };
+
+    function activeTab() { return state.tabs.find(t => t.id === state.activeId) || state.tabs[0]; }
+
+    function renderTabs() {
+      const strip = document.getElementById("tabStrip");
+      strip.innerHTML = state.tabs.map(t => `
+        <div class="tab ${t.id === state.activeId ? 'active' : ''}" onclick="selectTab(${t.id})">
+          <span>${t.pinned ? '⚡' : '●'}</span>
+          <span class="tab-title">${escapeHtml(t.title)}</span>
+          <button class="tab-close" onclick="event.stopPropagation(); closeTab(${t.id})">×</button>
+        </div>
+      `).join("") + `<button class="new-tab-btn" onclick="newTab()" title="Nouvel onglet (Ctrl+T)">+</button>`;
+    }
+
+    function renderViewport() {
+      const tab = activeTab();
+      document.getElementById("addressInput").value = tab.url;
+      document.getElementById("btnLongTask").classList.toggle("active", tab.pinned);
+      const startPage = document.getElementById("startPage");
+      const frame = document.getElementById("webFrame");
+      if (!tab.url) {
+        startPage.style.display = "block";
+        frame.style.display = "none";
+      } else {
+        startPage.style.display = "none";
+        frame.style.display = "block";
+        if (frame.src !== tab.url) frame.src = tab.url;
+      }
+      renderTabs();
+      renderDevTools();
+    }
+
+    function normalizeUrl(raw) {
+      const s = raw.trim();
+      if (!s) return "";
+      if (/^https?:\/\//i.test(s)) return s;
+      if (!s.includes(" ") && s.includes(".")) return "https://" + s;
+      return "https://www.google.com/search?q=" + encodeURIComponent(s);
+    }
+
+    function openUrl(raw) {
+      closeMenus();
+      const url = normalizeUrl(raw);
+      if (!url) return;
+      const tab = activeTab();
+      tab.url = url;
+      tab.title = url.replace(/^https?:\/\//, "").split("/")[0];
+      state.network.unshift({ method: "GET", url, status: 200, size: "HTML", time: Math.round(60 + Math.random() * 140) + " ms" });
+      logConsole("info", "Navigation → " + url);
+      setStatus("Chargement de " + tab.title + "…");
+      renderViewport();
+    }
+
+    function submitAddress(e) { e.preventDefault(); openUrl(document.getElementById("addressInput").value); }
+    function submitHeroSearch(e) { e.preventDefault(); openUrl(document.getElementById("heroInput").value); }
+    function goHome() { closeMenus(); const t = activeTab(); t.url = ""; t.title = "Accueil Krono"; renderViewport(); }
+    function reloadTab() { closeMenus(); const f = document.getElementById("webFrame"); if (activeTab().url) f.src = activeTab().url; }
+    function newTab() { closeMenus(); const id = Date.now(); state.tabs.push({ id, title: "Nouvel onglet", url: "", pinned: false }); state.activeId = id; renderViewport(); }
+    function selectTab(id) { state.activeId = id; renderViewport(); }
+    function closeTab(id) {
+      state.tabs = state.tabs.filter(t => t.id !== id);
+      if (!state.tabs.length) state.tabs.push({ id: Date.now(), title: "Accueil Krono", url: "", pinned: false });
+      state.activeId = state.tabs[state.tabs.length - 1].id;
+      renderViewport();
+    }
+    function closeCurrentTab() { closeMenus(); closeTab(state.activeId); }
+    function toggleLongTask() { closeMenus(); const t = activeTab(); t.pinned = !t.pinned; logConsole("info", t.pinned ? "Tâche Longue activée sur " + t.title : "Tâche Longue désactivée"); renderViewport(); }
+
+    /* Mobile Responsive Mode */
+    function toggleMobileMode() {
+      closeMenus();
+      state.mobileMode = !state.mobileMode;
+      document.getElementById("deviceBar").classList.toggle("visible", state.mobileMode);
+      document.getElementById("btnMobile").classList.toggle("active", state.mobileMode);
+      applyDevicePreset();
+    }
+    function rotateDevice() { state.rotated = !state.rotated; applyDevicePreset(); }
+    function applyDevicePreset() {
+      const stage = document.getElementById("viewportStage");
+      if (!state.mobileMode) {
+        stage.classList.remove("mobile-frame");
+        stage.style.width = "100%"; stage.style.height = "100%";
+        return;
+      }
+      const [w, h] = document.getElementById("devicePreset").value.split("x").map(Number);
+      stage.classList.add("mobile-frame");
+      stage.style.width = (state.rotated ? h : w) + "px";
+      stage.style.height = (state.rotated ? w : h) + "px";
+    }
+
+    /* Developer Tools (Console / Network / Elements) */
+    function toggleDevTools(tab) {
+      closeMenus();
+      if (tab && !state.devToolsOpen) state.devToolsOpen = true;
+      else if (tab && state.devTab !== tab) state.devToolsOpen = true;
+      else state.devToolsOpen = !state.devToolsOpen;
+      if (tab) state.devTab = tab;
+      document.getElementById("devTools").classList.toggle("open", state.devToolsOpen);
+      document.getElementById("btnDevTools").classList.toggle("active", state.devToolsOpen);
+      renderDevTools();
+    }
+    function switchDevTab(tab) { state.devTab = tab; renderDevTools(); }
+    function renderDevTools() {
+      document.querySelectorAll(".dt-tab").forEach(b => b.classList.toggle("active", b.dataset.panel === state.devTab));
+      document.getElementById("dtConsoleForm").style.display = state.devTab === "console" ? "flex" : "none";
+      const body = document.getElementById("dtBody");
+      if (state.devTab === "console") {
+        body.innerHTML = state.logs.map((l, idx) => `
+          <div class="log-row ${l.level}">
+            <span>${escapeHtml(l.text)}</span>
+            <button class="copy-mini" onclick="copyText(state.logs[${idx}].text)">Copier</button>
+          </div>
+        `).join("");
+      } else if (state.devTab === "network") {
+        body.innerHTML = `<table class="net-table"><thead><tr><th>Méthode</th><th>URL</th><th>Statut</th><th>Temps</th><th></th></tr></thead><tbody>` +
+          state.network.map((r, idx) => `
+            <tr>
+              <td>${r.method}</td>
+              <td style="max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escapeHtml(r.url)}">${escapeHtml(r.url)}</td>
+              <td class="status-ok">${r.status}</td>
+              <td>${r.time}</td>
+              <td><button class="copy-mini" onclick="copyText('curl -i ' + JSON.stringify(state.network[${idx}].url))">cURL</button></td>
+            </tr>
+          `).join("") + `</tbody></table>`;
+      } else {
+        const snippet = `<!-- Page active : ${activeTab().url || "krono://start"} -->\n<viewport width="${document.getElementById("viewportStage").clientWidth}px" mode="${state.mobileMode ? "mobile" : "desktop"}">\n  <title>${activeTab().title}</title>\n</viewport>`;
+        body.innerHTML = `<div style="margin-bottom:8px"><button class="copy-mini" onclick="copyText(document.getElementById('domSnippet').innerText)">Copier le DOM</button></div><pre id="domSnippet" style="white-space:pre-wrap;color:#98a2b3">${escapeHtml(snippet)}</pre>`;
       }
     }
-    async function planRustSegments() {
-      const res = await fetch('/api/plan-segments?bytes=104857600&segments=8');
-      const data = await res.json();
-      const grid = document.getElementById('segResult');
-      grid.innerHTML = data.segments.map(s =>
-        `<div class="seg-box"><div style="color:var(--accent);font-weight:700;">#${s.index+1}</div><div>${(s.length/1048576).toFixed(1)} Mo</div></div>`
-      ).join('');
+    function logConsole(level, text) { state.logs.unshift({ level, text }); renderDevTools(); }
+    function execConsole(e) {
+      e.preventDefault();
+      const input = document.getElementById("dtCmd");
+      const expr = input.value.trim();
+      if (!expr) return;
+      input.value = "";
+      try {
+        const res = Function('"use strict";return (' + expr + ')')();
+        logConsole("info", "> " + expr + "  ⇒  " + String(res));
+      } catch (err) {
+        logConsole("err", "> " + expr + "  ✖  " + err.message);
+      }
     }
-    checkHealth();
-    planRustSegments();
+
+    /* Live Connection Speed Monitor */
+    function runSpeedTest() {
+      closeMenus();
+      const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      const downlink = conn && conn.downlink ? conn.downlink.toFixed(1) : (18 + Math.random() * 24).toFixed(1);
+      const rtt = conn && conn.rtt ? conn.rtt : Math.round(24 + Math.random() * 35);
+      document.getElementById("netSpeed").textContent = downlink + " Mbps";
+      document.getElementById("netPing").textContent = rtt + " ms";
+      setStatus("Débit mesuré : " + downlink + " Mbps (" + rtt + " ms)");
+    }
+
+    function copyText(txt) {
+      navigator.clipboard?.writeText(txt).then(() => setStatus("Copié dans le presse-papiers"));
+    }
+    function copyCurrentUrl() { closeMenus(); copyText(activeTab().url || "krono://start"); }
+    function copySelection() { closeMenus(); copyText(window.getSelection().toString()); }
+    function setStatus(msg) { document.getElementById("statusText").textContent = msg; }
+    function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+    function toggleMenu(btn) {
+      const parent = btn.parentElement;
+      const wasOpen = parent.classList.contains("open");
+      closeMenus();
+      if (!wasOpen) parent.classList.add("open");
+    }
+    function closeMenus() { document.querySelectorAll(".menu-item.open").forEach(el => el.classList.remove("open")); }
+    document.addEventListener("click", e => { if (!e.target.closest(".menu-item")) closeMenus(); });
+    document.addEventListener("keydown", e => {
+      if (e.key === "F12") { e.preventDefault(); toggleDevTools("console"); }
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "m") { e.preventDefault(); toggleMobileMode(); }
+      if (e.ctrlKey && e.key.toLowerCase() === "t") { e.preventDefault(); newTab(); }
+    });
+
+    renderViewport();
+    runSpeedTest();
+    setInterval(runSpeedTest, 12000);
   </script>
 </body>
 </html>

@@ -307,7 +307,7 @@ fun AdvancedSettingsPage(
                             color = KronoColors.InkPrimary,
                         )
                         Text(
-                            text = "ABI : ${KronoUpdateManager.preferredAbiTag()} • Mises à jour directes GitHub",
+                            text = "Développé par Nelsius Studio • ABI ${KronoUpdateManager.preferredAbiTag()}",
                             fontSize = 11.5.sp,
                             color = KronoColors.InkSecondary,
                         )

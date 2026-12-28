@@ -213,11 +213,29 @@ const server = http.createServer(async (req, res) => {
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
+  <url>
+    <loc>${base}/telecharger</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>${base}/studio</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
 </urlset>`);
     return;
   }
 
-  const safePath = path.normalize(pathname === "/" ? "/index.html" : pathname).replace(/^(\.\.[/\\])+/, "");
+  const pageRoutes = {
+    "/": "/index.html",
+    "/telecharger": "/telecharger.html",
+    "/studio": "/studio.html",
+  };
+  const mappedPath = pageRoutes[pathname] || pathname;
+  const safePath = path.normalize(mappedPath).replace(/^(\.\.[/\\])+/, "");
   const fullPath = path.join(PUBLIC_DIR, safePath);
 
   if (!fullPath.startsWith(PUBLIC_DIR) || !fs.existsSync(fullPath) || fs.statSync(fullPath).isDirectory()) {

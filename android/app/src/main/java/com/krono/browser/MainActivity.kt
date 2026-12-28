@@ -41,11 +41,14 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SwapVert
@@ -382,7 +385,7 @@ private fun KronoBrowserShell(
             activeSheet != ActiveSheet.NONE ||
             contextMenuReq != null ||
             isEditingUrl ||
-            focusedTab?.canGoBack == true,
+            (focusedTab != null && !focusedTab.isStartPage),
     ) {
         when {
             contextMenuReq != null -> engineManager.dismissContextMenu()
@@ -392,7 +395,7 @@ private fun KronoBrowserShell(
                 isEditingUrl = false
                 focusManager.clearFocus()
             }
-            focusedTab?.canGoBack == true -> engineManager.goBackFocusedTab()
+            focusedTab != null && !focusedTab.isStartPage -> engineManager.goBackFocusedTab()
         }
     }
 
@@ -711,6 +714,9 @@ private fun KronoBrowserShell(
                         if (focusedTab?.isLoading == true) engineManager.stopFocusedTab()
                         else engineManager.reloadFocusedTab()
                     },
+                    onGoBack = { engineManager.goBackFocusedTab() },
+                    onOpenDownloads = { currentPage = KronoPageRoute.DOWNLOADS },
+                    onOpenIzyDownloader = { currentPage = KronoPageRoute.IZY_DOWNLOADER },
                     onTogglePinCurrent = {
                         focusedTab?.let { if (!it.isStartPage) onTogglePinTab(it.id) }
                     },
@@ -1092,6 +1098,9 @@ private fun FloatingPillBottomToolbar(
     onSubmitUrl: () -> Unit,
     onCancelEditUrl: () -> Unit,
     onReloadOrStop: () -> Unit,
+    onGoBack: () -> Unit = {},
+    onOpenDownloads: () -> Unit = {},
+    onOpenIzyDownloader: () -> Unit = {},
     onTogglePinCurrent: () -> Unit,
     onOpenTabs: () -> Unit,
     onOpenTools: () -> Unit,
@@ -1105,6 +1114,74 @@ private fun FloatingPillBottomToolbar(
         isPinned -> KronoColors.ChronoAmber.copy(alpha = 0.65f)
         isSplitScreen -> KronoColors.FrozenIce.copy(alpha = 0.65f)
         else -> KronoColors.HairlineStrong
+    }
+
+    // On Start Page: clean minimal Chrome-style action dock (NO duplicate search bar!)
+    if (isStartPage && !isEditingUrl) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(54.dp)
+                .shadow(14.dp, RoundedCornerShape(KronoRadii.Pill), clip = false)
+                .clip(RoundedCornerShape(KronoRadii.Pill))
+                .background(KronoColors.Glass)
+                .border(1.dp, KronoColors.HairlineStrong, RoundedCornerShape(KronoRadii.Pill))
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly,
+        ) {
+            IconButton(onClick = onOpenIzyDownloader, modifier = Modifier.size(42.dp)) {
+                Icon(
+                    imageVector = Icons.Filled.Movie,
+                    contentDescription = "IzyDownloader",
+                    tint = KronoColors.ChronoAmber,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            IconButton(onClick = onOpenDownloads, modifier = Modifier.size(42.dp)) {
+                Icon(
+                    imageVector = Icons.Filled.Download,
+                    contentDescription = "Téléchargements",
+                    tint = KronoColors.InkPrimary,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onOpenTabs),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .border(
+                            1.8.dp,
+                            if (pinnedCount > 0) KronoColors.ChronoAmber else KronoColors.InkPrimary,
+                            RoundedCornerShape(7.dp),
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = totalTabCount.toString(),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = KronoColors.InkPrimary,
+                    )
+                }
+            }
+            IconButton(onClick = onOpenTools, modifier = Modifier.size(42.dp)) {
+                Icon(
+                    imageVector = Icons.Filled.GridView,
+                    contentDescription = "Menu Krono",
+                    tint = if (pinnedCount > 0) KronoColors.ChronoAmber else KronoColors.InkPrimary,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+        return
     }
 
     Row(
@@ -1121,10 +1198,11 @@ private fun FloatingPillBottomToolbar(
                 .background(KronoColors.Glass)
                 .border(1.dp, pillBorder, RoundedCornerShape(KronoRadii.Pill))
                 .clickable(enabled = !isEditingUrl, onClick = onStartEditingUrl)
-                .padding(start = 15.dp, end = 6.dp),
+                .padding(start = 8.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (isEditingUrl) {
+                Spacer(Modifier.width(8.dp))
                 BasicTextField(
                     value = urlDraft,
                     onValueChange = onUrlDraftChange,
@@ -1178,69 +1256,64 @@ private fun FloatingPillBottomToolbar(
                     )
                 }
             } else {
+                IconButton(onClick = onGoBack, modifier = Modifier.size(34.dp)) {
+                    Icon(
+                        imageVector = if (selectedTab?.canGoBack == true) Icons.AutoMirrored.Filled.ArrowBack else Icons.Filled.Home,
+                        contentDescription = "Retour",
+                        tint = KronoColors.InkPrimary,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
                 if (isLoading) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(15.dp),
                         strokeWidth = 2.dp,
                         color = KronoColors.ChronoAmber,
                     )
-                } else {
-                    Icon(
-                        imageVector = Icons.Filled.Search,
-                        contentDescription = null,
-                        tint = if (isPinned) KronoColors.ChronoAmber else KronoColors.InkMuted,
-                        modifier = Modifier.size(18.dp),
-                    )
+                    Spacer(Modifier.width(7.dp))
                 }
-                Spacer(Modifier.width(9.dp))
                 val prefix = if (isSplitScreen) {
                     if (activePane == SplitPane.PRIMARY) "[H] " else "[B] "
                 } else {
                     ""
                 }
                 Text(
-                    text = if (isStartPage) {
-                        "${prefix}Rechercher sur ${searchEngine.displayName}…"
-                    } else {
-                        "$prefix${selectedTab.displayHost}"
-                    },
+                    text = "$prefix${selectedTab?.displayHost ?: ""}",
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Medium,
-                    color = if (isStartPage) KronoColors.InkMuted else KronoColors.InkPrimary,
+                    color = KronoColors.InkPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
 
-                if (!isStartPage) {
-                    IconButton(onClick = onTogglePinCurrent, modifier = Modifier.size(36.dp)) {
-                        Icon(
-                            imageVector = Icons.Filled.Bolt,
-                            contentDescription = "Mode Tâche Longue",
-                            tint = if (isPinned) KronoColors.ChronoAmber else KronoColors.InkSecondary,
-                            modifier = Modifier.size(19.dp),
-                        )
-                    }
-                    IconButton(onClick = onReloadOrStop, modifier = Modifier.size(34.dp)) {
-                        Icon(
-                            imageVector = if (isLoading) Icons.Filled.Close else Icons.Filled.Refresh,
-                            contentDescription = "Recharger",
-                            tint = KronoColors.InkSecondary,
-                            modifier = Modifier.size(17.dp),
-                        )
-                    }
+                IconButton(onClick = onTogglePinCurrent, modifier = Modifier.size(34.dp)) {
+                    Icon(
+                        imageVector = Icons.Filled.Bolt,
+                        contentDescription = "Mode Tâche Longue",
+                        tint = if (isPinned) KronoColors.ChronoAmber else KronoColors.InkSecondary,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
+                IconButton(onClick = onReloadOrStop, modifier = Modifier.size(34.dp)) {
+                    Icon(
+                        imageVector = if (isLoading) Icons.Filled.Close else Icons.Filled.Refresh,
+                        contentDescription = "Recharger",
+                        tint = KronoColors.InkSecondary,
+                        modifier = Modifier.size(17.dp),
+                    )
                 }
 
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
                         .clickable(onClick = onOpenTabs),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(23.dp)
+                            .size(22.dp)
                             .clip(RoundedCornerShape(7.dp))
                             .border(
                                 1.8.dp,
@@ -1277,7 +1350,7 @@ private fun FloatingPillBottomToolbar(
             ) {
                 Icon(
                     imageVector = Icons.Filled.GridView,
-                    contentDescription = "Outils Krono",
+                    contentDescription = "Menu Krono",
                     tint = when {
                         isSplitScreen -> KronoColors.FrozenIce
                         pinnedCount > 0 -> KronoColors.ChronoAmber

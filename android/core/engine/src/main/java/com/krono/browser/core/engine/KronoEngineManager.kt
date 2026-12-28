@@ -323,7 +323,25 @@ class KronoEngineManager(
         val focused = _state.value.focusedTab ?: return
         if (focused.canGoBack) {
             sessions[focused.id]?.goBack()
+        } else if (!focused.isStartPage) {
+            returnTabToStartPage(focused.id)
         }
+    }
+
+    fun returnTabToStartPage(tabId: String) {
+        pendingUrls.remove(tabId)
+        sessions[tabId]?.stop()
+        updateTab(tabId) {
+            it.copy(
+                url = "",
+                title = "Krono",
+                isStartPage = true,
+                isLoading = false,
+                progress = 0,
+                canGoBack = false,
+            )
+        }
+        syncSessionActiveStates()
     }
 
     fun toggleDesktopMode(tabId: String) {

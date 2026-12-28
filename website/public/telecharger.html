@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Télécharger Krono Browser (Android APK &amp; PC) — Nelsius Studio</title>
+  <meta name="description" content="Téléchargez la dernière version officielle de Krono Browser pour Android (ARM64 / ARMv7) et PC (Windows / Linux). APK signé avec mises à jour automatiques intégrées." />
+  <link rel="icon" type="image/png" href="/assets/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <a href="/" class="brand">
+        <img src="/assets/krono-logo.png" alt="Logo Krono Browser" />
+        <span>Krono</span>
+        <span class="brand-sub">par Nelsius Studio</span>
+      </a>
+      <nav class="nav-links">
+        <a href="/">Accueil</a>
+        <a href="/telecharger" class="active">Télécharger</a>
+        <a href="/studio">Nelsius Studio</a>
+      </nav>
+      <div class="nav-cta">
+        <span class="version-tag" data-release-version>v0.6.0</span>
+        <a href="/download/android-arm64" class="btn btn-amber btn-sm">APK Android</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="hero">
+    <div class="container">
+      <div class="eyebrow">Centre de téléchargement officiel</div>
+      <h1 class="hero-title" style="font-size:clamp(34px,5vw,58px);">
+        Télécharger Krono <em data-release-version>v0.6.0</em>
+      </h1>
+      <p class="hero-lead" id="releaseNotes">
+        Tous les liens pointent directement vers la dernière release compilée et signée automatiquement par GitHub Actions.
+      </p>
+
+      <table class="dl-table">
+        <tbody>
+          <tr>
+            <td>
+              <div class="dl-plat">Android ARM64 (Recommandé)</div>
+              <div class="dl-desc">Pour 95 % des smartphones Android récents (Android 8.0+). Mises à jour intégrées dans l'app.</div>
+            </td>
+            <td class="dl-size" data-arm64-size>~100 Mo</td>
+            <td class="dl-action">
+              <a href="/download/android-arm64" class="btn btn-amber btn-sm">Télécharger .apk</a>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <div class="dl-plat">Android 32-bit (ARMv7)</div>
+              <div class="dl-desc">Pour téléphones Android plus anciens ou entrée de gamme 32 bits.</div>
+            </td>
+            <td class="dl-size" data-armv7-size>~96 Mo</td>
+            <td class="dl-action">
+              <a href="/download/android-armv7" class="btn btn-ghost btn-sm">Télécharger .apk</a>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <div class="dl-plat">Krono Desktop — Windows</div>
+              <div class="dl-desc">Moteur Rust + menus natifs, mesure de vitesse réseau, DevTools Console/Network &amp; simulateur mobile.</div>
+            </td>
+            <td class="dl-size">Tauri v2</td>
+            <td class="dl-action">
+              <a href="/download/windows" class="btn btn-ghost btn-sm">Builds Windows</a>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <div class="dl-plat">Krono Desktop — Linux</div>
+              <div class="dl-desc">AppImage / .deb léger avec moteur IDM 8 segments et DevTools complets.</div>
+            </td>
+            <td class="dl-size">Tauri v2</td>
+            <td class="dl-action">
+              <a href="/download/linux" class="btn btn-ghost btn-sm">Builds Linux</a>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div style="margin-top:40px;padding-top:24px;border-top:1px solid var(--border);color:var(--ink-muted);font-size:14px;">
+        <strong>Mises à jour automatiques sans conflit :</strong> une fois Krono installé, chaque nouvelle version est détectée automatiquement dans l'application et s'installe par-dessus l'ancienne sans perdre vos onglets, favoris ou téléchargements.
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>© 2026 <strong>Krono Browser</strong> — Développé par <strong>Nelsius Studio</strong>.</div>
+      <div class="footer-links">
+        <a href="/">Accueil</a>
+        <a href="/studio">Nelsius Studio</a>
+        <a href="https://github.com/nelson-siebi/krono-browser/releases" target="_blank" rel="noopener">Historique des versions</a>
+      </div>
+    </div>
+  </footer>
+  <script src="/app.js"></script>
+</body>
+</html>
