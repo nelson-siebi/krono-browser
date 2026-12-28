@@ -385,12 +385,14 @@ fun AiAssistantSheetContent(
                                 )
                                 .padding(12.dp),
                         ) {
-                            Text(
-                                text = msg.text,
-                                fontSize = 13.5.sp,
-                                color = KronoColors.InkPrimary,
-                                lineHeight = 19.sp,
-                            )
+                            androidx.compose.foundation.text.selection.SelectionContainer {
+                                Text(
+                                    text = msg.text,
+                                    fontSize = 13.5.sp,
+                                    color = KronoColors.InkPrimary,
+                                    lineHeight = 19.sp,
+                                )
+                            }
                             if (!msg.isUser) {
                                 Spacer(Modifier.height(6.dp))
                                 Row(

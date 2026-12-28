@@ -224,6 +224,7 @@ class MainActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val app = application as KronoApplication
         engineManager = app.engineManager
+        engineManager.attachActivity(this)
         settingsRepository = app.settingsRepository
         wakeLockDesired = settingsRepository.settings.value.wakeLockByDefault
         refreshLocalRuntimeState()
@@ -332,6 +333,11 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         engineManager.onHostForegroundChanged(false)
+    }
+
+    override fun onDestroy() {
+        engineManager.detachActivity()
+        super.onDestroy()
     }
 
     private fun refreshLocalRuntimeState() {

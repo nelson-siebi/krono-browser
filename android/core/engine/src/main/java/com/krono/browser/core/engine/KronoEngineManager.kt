@@ -1,5 +1,6 @@
 package com.krono.browser.core.engine
 
+import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
 import com.krono.browser.core.storage.KronoSettingsRepository
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import org.mozilla.geckoview.AllowOrDeny
+import org.mozilla.geckoview.BasicSelectionActionDelegate
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoRuntimeSettings
@@ -43,6 +45,22 @@ class KronoEngineManager(
     private val deadSessionTabIds = HashSet<String>()
     private val tabScrollY = HashMap<String, Int>()
     private var hostInForeground: Boolean = true
+    private var selectionActionDelegate: BasicSelectionActionDelegate? = null
+
+    fun attachActivity(activity: Activity) {
+        val delegate = BasicSelectionActionDelegate(activity, true)
+        selectionActionDelegate = delegate
+        sessions.values.forEach { s ->
+            s.selectionActionDelegate = delegate
+        }
+    }
+
+    fun detachActivity() {
+        selectionActionDelegate = null
+        sessions.values.forEach { s ->
+            s.selectionActionDelegate = null
+        }
+    }
 
     fun isTabAtTop(tabId: String): Boolean = (tabScrollY[tabId] ?: 0) <= 4
 
@@ -608,7 +626,7 @@ class KronoEngineManager(
         val tab = _state.value.tabs.firstOrNull { it.id == tabId }
         val session = if (tab == null || tab.isStartPage || tab.isFrozen) {
             null
-        } else if (tabId in deadSessionTabIds || sessions[tabId]?.isOpen == false) {
+        } else if (tabId in deadSessionTabIds) {
             recoverDeadSession(tabId)
         } else {
             sessions[tabId] ?: ensureSessionOpen(tab.id, tab.isDesktopMode, tab.userAgentProfile)
@@ -704,9 +722,12 @@ class KronoEngineManager(
         } else {
             DeviceUserAgentProfile.ANDROID_MOBILE
         },
+        openImmediately: Boolean = true,
     ): GeckoSession {
         sessions[tabId]?.let { existing ->
-            if (existing.isOpen && tabId !in deadSessionTabIds) return existing
+            if (tabId !in deadSessionTabIds) {
+                if (existing.isOpen || !openImmediately) return existing
+            }
             sessions.remove(tabId)
             runCatching { existing.close() }
         }
@@ -726,6 +747,7 @@ class KronoEngineManager(
         val settings = settingsBuilder.build()
 
         val session = GeckoSession(settings).apply {
+            selectionActionDelegate = this@KronoEngineManager.selectionActionDelegate
             navigationDelegate = object : GeckoSession.NavigationDelegate {
                 override fun onLoadRequest(
                     session: GeckoSession,
@@ -748,7 +770,14 @@ class KronoEngineManager(
                             progress = 15,
                         )
                     }
-                    val newSession = ensureSessionOpen(newTabId, desktopMode)
+                    // CRITICAL GeckoView contract: onNewSession MUST return an UNOPENED GeckoSession!
+                    // GeckoView opens it internally; returning an opened session crashes the app.
+                    val newSession = ensureSessionOpen(
+                        tabId = newTabId,
+                        desktopMode = desktopMode,
+                        userAgentProfile = userAgentProfile,
+                        openImmediately = false,
+                    )
                     return GeckoResult.fromValue(newSession)
                 }
 
@@ -865,6 +894,10 @@ class KronoEngineManager(
                         url = uri,
                         suggestedFileName = extractedName,
                     )
+                }
+
+                override fun onCloseRequest(session: GeckoSession) {
+                    closeTab(tabId)
                 }
             }
 
@@ -1077,7 +1110,9 @@ class KronoEngineManager(
             }
         }
 
-        session.open(geckoRuntime)
+        if (openImmediately && !session.isOpen) {
+            session.open(geckoRuntime)
+        }
         sessions[tabId] = session
         return session
     }
