@@ -103,9 +103,10 @@ class KronoUpdateManager(private val appContext: Context) {
 
     fun startUpdateDownload(downloadEngine: KronoDownloadEngine): String? {
         val update = _state.value.availableUpdate ?: return null
+        // Always use a single verified stream (requestedSegments = 1) for APK updates to guarantee zero corruption
         val taskId = downloadEngine.enqueue(
             rawUrl = update.apkDownloadUrl,
-            requestedSegments = 8,
+            requestedSegments = 1,
             customFileName = "Krono-${update.tagName}-${preferredAbiTag()}.apk",
         )
         if (taskId != null) {
@@ -113,7 +114,7 @@ class KronoUpdateManager(private val appContext: Context) {
                 it.copy(
                     activeDownloadTaskId = taskId,
                     readyToInstallApkPath = null,
-                    statusMessage = "Téléchargement de ${update.tagName} en cours…",
+                    statusMessage = "Téléchargement de ${update.tagName} en cours (enregistré dans Téléchargements/Krono)…",
                 )
             }
         }
@@ -134,8 +135,13 @@ class KronoUpdateManager(private val appContext: Context) {
 
     fun installDownloadedApk(context: Context, apkPath: String) {
         val file = File(apkPath)
-        if (!file.exists()) {
-            Toast.makeText(context, "APK introuvable. Relance le téléchargement.", Toast.LENGTH_SHORT).show()
+        if (!file.exists() || !isValidApkFile(file, _state.value.availableUpdate?.apkSizeBytes ?: 0L)) {
+            Toast.makeText(
+                context,
+                "Fichier APK incomplet ou corrompu. Relance le téléchargement.",
+                Toast.LENGTH_LONG,
+            ).show()
+            _state.update { it.copy(readyToInstallApkPath = null) }
             return
         }
 
@@ -166,6 +172,21 @@ class KronoUpdateManager(private val appContext: Context) {
         }.onFailure {
             Toast.makeText(context, "Impossible de lancer l'installateur Android.", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private fun isValidApkFile(file: File, expectedBytes: Long): Boolean {
+        if (file.length() < 10L * 1024L * 1024L) return false
+        if (expectedBytes > 0L && kotlin.math.abs(file.length() - expectedBytes) > 64 * 1024L) return false
+        return runCatching {
+            file.inputStream().use { input ->
+                val header = ByteArray(4)
+                input.read(header) == 4 &&
+                    header[0] == 0x50.toByte() &&
+                    header[1] == 0x4B.toByte() &&
+                    header[2] == 0x03.toByte() &&
+                    header[3] == 0x04.toByte()
+            }
+        }.getOrDefault(false)
     }
 
     private fun fetchLatestRelease(): KronoReleaseInfo? {

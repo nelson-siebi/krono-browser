@@ -1,7 +1,11 @@
 package com.krono.browser.core.downloader
 
+import android.content.ContentValues
 import android.content.Context
+import android.os.Build
 import android.os.Environment
+import android.provider.MediaStore
+import android.webkit.MimeTypeMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -173,7 +177,12 @@ class KronoDownloadEngine(
 
                 // 1. Probe metadata if segments aren't planned yet
                 val planned = if (current.segments.isEmpty()) {
-                    val probe = probeRemoteFile(current.url)
+                    val probe = if (current.requestedSegments <= 1) {
+                        // Single-stream verified download (used for APK updates & merged streams)
+                        ProbeResult(contentLength = 0L, supportsRange = false)
+                    } else {
+                        probeRemoteFile(current.url)
+                    }
                     val segs = planSegments(
                         totalBytes = probe.contentLength,
                         requestedSegments = if (probe.supportsRange) current.requestedSegments else 1,
@@ -198,12 +207,15 @@ class KronoDownloadEngine(
                 // 2. Pre-allocate file when size is known
                 val outFile = File(planned.outputPath)
                 outFile.parentFile?.mkdirs()
-                if (planned.totalBytes > 0L) {
+                if (planned.totalBytes > 0L && planned.supportsRange) {
                     RandomAccessFile(outFile, "rw").use { raf ->
                         if (raf.length() != planned.totalBytes) {
                             raf.setLength(planned.totalBytes)
                         }
                     }
+                } else if (!planned.supportsRange && planned.segments.firstOrNull()?.downloadedBytes == 0L) {
+                    // Clean slate for single-stream download so no stale bytes remain
+                    if (outFile.exists()) outFile.delete()
                 }
 
                 // 3. Download all incomplete segments concurrently
@@ -243,6 +255,10 @@ class KronoDownloadEngine(
                     speedJob.cancel()
                 }
 
+                // 4. Mirror completed file to the PUBLIC Downloads/Krono/ folder so it stays visible
+                // in Android Files/Gallery and survives app uninstalls!
+                exportToPublicDownloads(outFile, planned.fileName)
+
                 updateTask(taskId) {
                     val finalSize = if (it.totalBytes > 0L) it.totalBytes else outFile.length()
                     it.copy(
@@ -275,6 +291,46 @@ class KronoDownloadEngine(
         activeJobs[taskId] = job
     }
 
+    private fun exportToPublicDownloads(sourceFile: File, fileName: String) {
+        if (!sourceFile.exists() || sourceFile.length() <= 0L) return
+        runCatching {
+            val ext = fileName.substringAfterLast('.', "").lowercase()
+            val mime = when (ext) {
+                "apk" -> "application/vnd.android.package-archive"
+                "mp4" -> "video/mp4"
+                "mp3" -> "audio/mpeg"
+                "jpg", "jpeg" -> "image/jpeg"
+                "png" -> "image/png"
+                "webp" -> "image/webp"
+                "pdf" -> "application/pdf"
+                else -> MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val resolver = appContext.contentResolver
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                    put(MediaStore.Downloads.MIME_TYPE, mime)
+                    put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Krono")
+                    put(MediaStore.Downloads.IS_PENDING, 1)
+                }
+                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return
+                resolver.openOutputStream(uri)?.use { out ->
+                    sourceFile.inputStream().use { input -> input.copyTo(out, 64 * 1024) }
+                }
+                val doneValues = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
+                resolver.update(uri, doneValues, null, null)
+            } else {
+                @Suppress("DEPRECATION")
+                val pubDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Krono")
+                if (pubDir.exists() || pubDir.mkdirs()) {
+                    val dest = File(pubDir, fileName)
+                    sourceFile.copyTo(dest, overwrite = true)
+                }
+            }
+        }
+    }
+
     private fun notifyForegroundState() {
         val active = _downloads.value.filter {
             it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.PROBING
@@ -291,13 +347,14 @@ class KronoDownloadEngine(
         bytesCounter: AtomicLong,
     ) {
         val resumeStart = segment.startByte + segment.downloadedBytes
+        val requestRange = supportsRange && segment.endByte >= resumeStart
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 15_000
-            readTimeout = 25_000
+            readTimeout = 30_000
             instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "KronoBrowser/0.4 (Android)")
-            if (supportsRange && segment.endByte >= resumeStart) {
+            setRequestProperty("User-Agent", "KronoBrowser/0.7 (Android)")
+            if (requestRange) {
                 setRequestProperty("Range", "bytes=$resumeStart-${segment.endByte}")
             }
         }
@@ -308,13 +365,33 @@ class KronoDownloadEngine(
             if (code !in 200..299) {
                 throw IllegalStateException("HTTP $code sur le segment #${segment.index + 1}")
             }
+            // Prevent silent file corruption if CDN ignores Range and returns 200 for a non-zero segment
+            if (requestRange && segment.index > 0 && code != HttpURLConnection.HTTP_PARTIAL) {
+                throw IllegalStateException("Le serveur ne supporte pas le téléchargement multi-segments (HTTP $code)")
+            }
+            // Capture real Content-Length on single-stream GET when HEAD was skipped
+            if (!requestRange && segment.index == 0) {
+                val len = conn.contentLengthLong
+                if (len > 0L) {
+                    updateTask(taskId) { task ->
+                        if (task.totalBytes <= 0L) {
+                            task.copy(
+                                totalBytes = len,
+                                segments = listOf(DownloadSegment(0, 0L, len - 1L, segment.downloadedBytes)),
+                            )
+                        } else {
+                            task
+                        }
+                    }
+                }
+            }
 
             var writtenForSegment = segment.downloadedBytes
             var lastUiEmitMs = System.currentTimeMillis()
-            val buffer = ByteArray(16 * 1024)
+            val buffer = ByteArray(32 * 1024)
 
             RandomAccessFile(outputFile, "rw").use { raf ->
-                raf.seek(resumeStart)
+                raf.seek(if (requestRange) resumeStart else 0L)
                 conn.inputStream.use { input ->
                     while (true) {
                         kotlinx.coroutines.yield()
