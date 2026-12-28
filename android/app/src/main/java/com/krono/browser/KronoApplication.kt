@@ -4,9 +4,13 @@ import android.app.Application
 import com.krono.browser.core.downloader.KronoDownloadEngine
 import com.krono.browser.core.engine.KronoEngineManager
 import com.krono.browser.core.extensions.KronoExtensionManager
+import com.krono.browser.core.storage.KronoStorageRepository
 import com.krono.browser.feature.ai.KronoAiManager
 
 class KronoApplication : Application() {
+
+    lateinit var storageRepository: KronoStorageRepository
+        private set
 
     lateinit var engineManager: KronoEngineManager
         private set
@@ -26,6 +30,7 @@ class KronoApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        engineManager = KronoEngineManager(applicationContext)
+        storageRepository = KronoStorageRepository(applicationContext)
+        engineManager = KronoEngineManager(applicationContext, storageRepository)
     }
 }

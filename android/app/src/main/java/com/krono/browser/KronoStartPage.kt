@@ -18,18 +18,28 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,44 +48,27 @@ import androidx.compose.ui.unit.sp
 import com.krono.browser.core.designsystem.KronoColors
 import com.krono.browser.core.designsystem.KronoPillBadge
 import com.krono.browser.core.designsystem.KronoRadii
+import com.krono.browser.core.designsystem.KronoSectionHeader
 import com.krono.browser.core.designsystem.KronoType
 import com.krono.browser.core.downloader.DownloadStatus
 import com.krono.browser.core.downloader.DownloadTaskItem
 import com.krono.browser.core.engine.KronoBrowserState
-import com.krono.browser.core.engine.KronoEngineManager
 import com.krono.browser.core.runtime.RuntimeMetrics
-
-private data class SpeedDialEntry(
-    val label: String,
-    val badge: String,
-    val url: String?,
-    val startColor: Color,
-    val endColor: Color,
-    val textColor: Color = Color.White,
-    val desktopMode: Boolean = false,
-)
-
-private val DefaultSpeedDials = listOf(
-    SpeedDialEntry("Colab PC", "CO", "https://colab.research.google.com", Color(0xFFF9AB00), Color(0xFFE37400), desktopMode = true),
-    SpeedDialEntry("GitHub", "GH", "https://github.com", Color(0xFF2B3137), Color(0xFF1F2328)),
-    SpeedDialEntry("YouTube", "▶", "https://m.youtube.com", Color(0xFFFF0033), Color(0xFFCC0022)),
-    SpeedDialEntry("Chat / IA", "AI", "https://gemini.google.com", Color(0xFF10A37F), Color(0xFF0B7D60)),
-    SpeedDialEntry("DuckDuckGo", "DD", "https://duckduckgo.com", Color(0xFFDE5833), Color(0xFFC4411E)),
-    SpeedDialEntry("Wikipedia", "W", "https://fr.wikipedia.org", Color(0xFF3B82F6), Color(0xFF1D4ED8)),
-    SpeedDialEntry("Test PoC", "⚡", KronoEngineManager.DEFAULT_TEST_SERVER_URL, Color(0xFF2B2010), Color(0xFF1E170B), textColor = Color(0xFFFF9F2E)),
-    SpeedDialEntry("Ajouter", "+", null, Color(0xFF252932), Color(0xFF1C1F26), textColor = Color(0xFF9AA3B2)),
-)
+import com.krono.browser.core.storage.HistoryEntry
+import com.krono.browser.core.storage.SpeedDialBookmark
 
 /**
- * Flagship v2 Zero-RAM Start Page:
- * Subtle ambient top glow, Krono squircle brand mark, Live Now Bar widget for active long tasks,
- * 4-column colored Speed Dial squircles, and live IDM download progress widget.
+ * Flagship v2 Zero-RAM Start Page with persisted custom Speed Dial bookmarks,
+ * Live Now Bar widget, live IDM download widget, and recent browsing history.
  */
 @Composable
 fun KronoStartPage(
     browserState: KronoBrowserState,
     metrics: RuntimeMetrics,
     activeDownload: DownloadTaskItem?,
+    bookmarks: List<SpeedDialBookmark>,
+    recentHistory: List<HistoryEntry>,
+    onAddBookmark: (label: String, url: String) -> Unit,
     onOpenWorkspace: (url: String, desktopMode: Boolean) -> Unit,
     onSelectPinnedTab: (String) -> Unit,
     onOpenDownloads: () -> Unit,
@@ -85,6 +78,7 @@ fun KronoStartPage(
     val pinnedTab = browserState.pinnedTabs.firstOrNull()
     val ambientAccent = KronoColors.ChronoAmber.copy(alpha = 0.18f)
     val canvasColor = KronoColors.Canvas
+    var showAddDialog by remember { mutableStateOf(false) }
 
     Box(
         modifier = modifier
@@ -148,7 +142,7 @@ fun KronoStartPage(
 
             Spacer(Modifier.height(20.dp))
 
-            // 2. Live Now Bar Widget (Samsung One UI 9 / Live Activity spirit)
+            // 2. Live Now Bar Widget
             if (pinnedTab != null) {
                 val mins = metrics.uptimeSeconds / 60
                 val secs = metrics.uptimeSeconds % 60
@@ -206,34 +200,34 @@ fun KronoStartPage(
                 Spacer(Modifier.height(20.dp))
             }
 
-            // 3. Speed Dial 4-Column Squircle Grid
-            val rows = DefaultSpeedDials.chunked(4)
+            // 3. Customizable 4-Column Speed Dial Squircle Grid
+            val dialItems: List<SpeedDialBookmark?> = bookmarks + null // null = "+ Ajouter"
+            val rows = dialItems.chunked(4)
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 rows.forEach { rowItems ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         rowItems.forEach { entry ->
                             Column(
                                 modifier = Modifier
-                                    .width(74.dp)
+                                    .weight(1f)
                                     .clickable {
-                                        if (entry.url != null) {
+                                        if (entry != null) {
                                             onOpenWorkspace(entry.url, entry.desktopMode)
                                         } else {
-                                            onFocusOmnibar()
+                                            showAddDialog = true
                                         }
                                     },
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
+                                val tileColor = if (entry != null) Color(entry.colorHex) else KronoColors.SurfaceElevated
                                 Box(
                                     modifier = Modifier
                                         .size(60.dp)
                                         .clip(RoundedCornerShape(KronoRadii.Squircle))
-                                        .background(
-                                            Brush.linearGradient(listOf(entry.startColor, entry.endColor)),
-                                        )
+                                        .background(tileColor)
                                         .border(
                                             BorderStroke(1.dp, KronoColors.Hairline),
                                             RoundedCornerShape(KronoRadii.Squircle),
@@ -241,15 +235,15 @@ fun KronoStartPage(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
-                                        text = entry.badge,
+                                        text = entry?.badge ?: "+",
                                         fontSize = 19.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = entry.textColor,
+                                        color = if (entry != null) Color.White else KronoColors.InkSecondary,
                                     )
                                 }
                                 Spacer(Modifier.height(6.dp))
                                 Text(
-                                    text = entry.label,
+                                    text = entry?.label ?: "Ajouter",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = KronoColors.InkSecondary,
@@ -259,11 +253,14 @@ fun KronoStartPage(
                                 )
                             }
                         }
+                        repeat(4 - rowItems.size) {
+                            Spacer(Modifier.weight(1f))
+                        }
                     }
                 }
             }
 
-            // 4. Live IDM Download Widget (shown when a download is active or paused)
+            // 4. Live IDM Download Widget
             if (activeDownload != null) {
                 Spacer(Modifier.height(22.dp))
                 val pct = (activeDownload.progressFraction * 100f).toInt()
@@ -331,6 +328,121 @@ fun KronoStartPage(
                     }
                 }
             }
+
+            // 5. Recent Browsing History (Persisted on disk)
+            if (recentHistory.isNotEmpty()) {
+                Spacer(Modifier.height(22.dp))
+                KronoSectionHeader(
+                    title = "Récents",
+                    trailing = "${recentHistory.size}",
+                )
+                Spacer(Modifier.height(6.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    recentHistory.take(5).forEach { entry ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(KronoRadii.Control))
+                                .background(KronoColors.Surface)
+                                .border(1.dp, KronoColors.Hairline, RoundedCornerShape(KronoRadii.Control))
+                                .clickable { onOpenWorkspace(entry.url, false) }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.History,
+                                contentDescription = null,
+                                tint = KronoColors.InkMuted,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = entry.title,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = KronoColors.InkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = entry.url.removePrefix("https://").removePrefix("http://"),
+                                    fontSize = 11.sp,
+                                    color = KronoColors.InkMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
+    }
+
+    if (showAddDialog) {
+        var titleDraft by remember { mutableStateOf("") }
+        var urlDraft by remember { mutableStateOf("") }
+
+        AlertDialog(
+            onDismissRequest = { showAddDialog = false },
+            containerColor = KronoColors.Surface,
+            titleContentColor = KronoColors.InkPrimary,
+            title = { Text("Ajouter un raccourci", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DialogInput(value = titleDraft, onValueChange = { titleDraft = it }, placeholder = "Nom (ex: Mon Serveur)")
+                    DialogInput(value = urlDraft, onValueChange = { urlDraft = it }, placeholder = "URL (ex: https://…)")
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (titleDraft.isNotBlank() && urlDraft.isNotBlank()) {
+                            onAddBookmark(titleDraft.trim(), urlDraft.trim())
+                            showAddDialog = false
+                        }
+                    },
+                ) {
+                    Text("Ajouter", color = KronoColors.ChronoAmber, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddDialog = false }) {
+                    Text("Annuler", color = KronoColors.InkSecondary)
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun DialogInput(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(KronoRadii.Control))
+            .background(KronoColors.SurfaceElevated)
+            .border(1.dp, KronoColors.HairlineStrong, RoundedCornerShape(KronoRadii.Control))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = TextStyle(color = KronoColors.InkPrimary, fontSize = 13.5.sp),
+            cursorBrush = SolidColor(KronoColors.ChronoAmber),
+            modifier = Modifier.fillMaxWidth(),
+            decorationBox = { inner ->
+                if (value.isEmpty()) {
+                    Text(text = placeholder, fontSize = 13.sp, color = KronoColors.InkMuted)
+                }
+                inner()
+            },
+        )
     }
 }

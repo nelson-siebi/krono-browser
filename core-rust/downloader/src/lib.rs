@@ -4,6 +4,8 @@
 //! partitioning, persistent resume manifests, and parallel chunk assembly.
 //! Designed to be exposed to Android via UniFFI/JNI and to Krono Desktop natively.
 
+pub mod ffi;
+
 use std::fs::{self, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::net::TcpStream;

@@ -23,6 +23,7 @@ android {
 
 dependencies {
     api(libs.mozilla.geckoview)
+    implementation(project(":core:storage"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.android)
 }

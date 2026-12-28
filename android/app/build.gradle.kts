@@ -65,6 +65,7 @@ dependencies {
     implementation(project(":core:runtime"))
     implementation(project(":core:extensions"))
     implementation(project(":core:downloader"))
+    implementation(project(":core:storage"))
     implementation(project(":feature:tabs"))
     implementation(project(":feature:tasks"))
     implementation(project(":feature:extensions"))

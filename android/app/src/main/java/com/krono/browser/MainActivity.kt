@@ -92,6 +92,9 @@ import com.krono.browser.core.runtime.BatteryOptimizationHelper
 import com.krono.browser.core.runtime.KronoForegroundService
 import com.krono.browser.core.runtime.RuntimeMetrics
 import com.krono.browser.core.runtime.RuntimeTelemetry
+import com.krono.browser.core.storage.HistoryEntry
+import com.krono.browser.core.storage.KronoStorageRepository
+import com.krono.browser.core.storage.SpeedDialBookmark
 import com.krono.browser.feature.ai.AiAssistantSheetContent
 import com.krono.browser.feature.ai.KronoAiManager
 import com.krono.browser.feature.downloads.DownloadsSheetContent
@@ -148,6 +151,7 @@ class MainActivity : ComponentActivity() {
 
                 KronoBrowserShell(
                     engineManager = engineManager,
+                    storageRepository = app.storageRepository,
                     extensionManagerProvider = { app.extensionManager },
                     downloadEngineProvider = { app.downloadEngine },
                     aiManagerProvider = { app.aiManager },
@@ -246,6 +250,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun KronoBrowserShell(
     engineManager: KronoEngineManager,
+    storageRepository: KronoStorageRepository,
     extensionManagerProvider: () -> KronoExtensionManager,
     downloadEngineProvider: () -> KronoDownloadEngine,
     aiManagerProvider: () -> KronoAiManager,
@@ -266,6 +271,22 @@ private fun KronoBrowserShell(
     val downloads by dlEngine.downloads.collectAsStateWithLifecycle()
     val activeDownload = downloads.firstOrNull {
         it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.PAUSED
+    }
+
+    var bookmarks by remember { mutableStateOf(storageRepository.loadBookmarks()) }
+    var recentHistory by remember(browserState.tabs) { mutableStateOf(storageRepository.loadHistory()) }
+
+    val onAddCustomBookmark: (String, String) -> Unit = { label, rawUrl ->
+        val normalized = KronoEngineManager.normalizeInputToUrl(rawUrl)
+        val badge = label.trim().take(2).uppercase().ifBlank { "W" }
+        val updated = bookmarks + SpeedDialBookmark(
+            label = label,
+            badge = badge,
+            url = normalized,
+            colorHex = 0xFF3B82F6L,
+        )
+        bookmarks = updated
+        storageRepository.saveBookmarks(updated)
     }
 
     var activeSheet by remember { mutableStateOf(ActiveSheet.NONE) }
@@ -310,6 +331,9 @@ private fun KronoBrowserShell(
                     browserState = browserState,
                     runtimeMetrics = runtimeMetrics,
                     activeDownload = activeDownload,
+                    bookmarks = bookmarks,
+                    recentHistory = recentHistory,
+                    onAddBookmark = onAddCustomBookmark,
                     onFocusPane = { pane -> engineManager.setActivePane(pane) },
                     onSwapPanes = { engineManager.swapSplitPanes() },
                     onExitSplit = { engineManager.exitSplitScreen() },
@@ -331,6 +355,9 @@ private fun KronoBrowserShell(
                         browserState = browserState,
                         metrics = runtimeMetrics,
                         activeDownload = activeDownload,
+                        bookmarks = bookmarks,
+                        recentHistory = recentHistory,
+                        onAddBookmark = onAddCustomBookmark,
                         onOpenWorkspace = { url, desktopMode ->
                             if (desktopMode && primary != null && !primary.isDesktopMode) {
                                 engineManager.toggleDesktopMode(primary.id)
@@ -509,6 +536,9 @@ private fun SplitScreenViewport(
     browserState: KronoBrowserState,
     runtimeMetrics: RuntimeMetrics,
     activeDownload: DownloadTaskItem?,
+    bookmarks: List<SpeedDialBookmark>,
+    recentHistory: List<HistoryEntry>,
+    onAddBookmark: (String, String) -> Unit,
     onFocusPane: (SplitPane) -> Unit,
     onSwapPanes: () -> Unit,
     onExitSplit: () -> Unit,
@@ -534,6 +564,9 @@ private fun SplitScreenViewport(
                 browserState = browserState,
                 runtimeMetrics = runtimeMetrics,
                 activeDownload = activeDownload,
+                bookmarks = bookmarks,
+                recentHistory = recentHistory,
+                onAddBookmark = onAddBookmark,
                 onFocus = { onFocusPane(SplitPane.PRIMARY) },
                 onOpenDownloads = onOpenDownloads,
                 onFocusOmnibar = { onFocusOmnibarForPane(SplitPane.PRIMARY) },
@@ -595,6 +628,9 @@ private fun SplitScreenViewport(
                 browserState = browserState,
                 runtimeMetrics = runtimeMetrics,
                 activeDownload = activeDownload,
+                bookmarks = bookmarks,
+                recentHistory = recentHistory,
+                onAddBookmark = onAddBookmark,
                 onFocus = { onFocusPane(SplitPane.SECONDARY) },
                 onOpenDownloads = onOpenDownloads,
                 onFocusOmnibar = { onFocusOmnibarForPane(SplitPane.SECONDARY) },
@@ -615,6 +651,9 @@ private fun SplitPaneContainer(
     browserState: KronoBrowserState,
     runtimeMetrics: RuntimeMetrics,
     activeDownload: DownloadTaskItem?,
+    bookmarks: List<SpeedDialBookmark>,
+    recentHistory: List<HistoryEntry>,
+    onAddBookmark: (String, String) -> Unit,
     onFocus: () -> Unit,
     onOpenDownloads: () -> Unit,
     onFocusOmnibar: () -> Unit,
@@ -672,6 +711,9 @@ private fun SplitPaneContainer(
                     browserState = browserState,
                     metrics = runtimeMetrics,
                     activeDownload = activeDownload,
+                    bookmarks = bookmarks,
+                    recentHistory = recentHistory,
+                    onAddBookmark = onAddBookmark,
                     onOpenWorkspace = { url, desktopMode ->
                         onFocus()
                         if (desktopMode && tab != null && !tab.isDesktopMode) {

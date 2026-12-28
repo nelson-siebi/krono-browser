@@ -1,0 +1,13 @@
+[package]
+name = "krono-desktop-tauri"
+version = "0.1.0"
+edition = "2021"
+description = "Krono Browser Desktop Tauri v2 native shell"
+license = "MPL-2.0"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+krono-downloader = { path = "../../core-rust/downloader" }

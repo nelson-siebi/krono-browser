@@ -2,6 +2,8 @@ package com.krono.browser.core.engine
 
 import android.content.Context
 import android.net.Uri
+import com.krono.browser.core.storage.KronoStorageRepository
+import com.krono.browser.core.storage.PersistedTabRecord
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,18 +15,13 @@ import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.GeckoView
 
 /**
- * Process-scoped multi-tab GeckoView engine with real RAM management & internal Split-Screen.
- *
- * Key architectural guarantees:
- * 1. Start-page tabs allocate zero GeckoSession memory until navigation occurs.
- * 2. Pinned Long-Task tabs stay `setActive(true)` even when another tab is focused
- *    or when the Activity moves to the background / display turns off.
- * 3. In Split-Screen mode, BOTH primary and secondary GeckoSessions remain active
- *    simultaneously on their own GeckoView surfaces.
- * 4. Frozen tabs close their GeckoSession while retaining URL & Gecko SessionState,
- *    reclaiming content-process RAM immediately and restoring seamlessly on tap.
+ * Process-scoped multi-tab GeckoView engine with real RAM management, disk persistence,
+ * and internal Split-Screen.
  */
-class KronoEngineManager(appContext: Context) {
+class KronoEngineManager(
+    appContext: Context,
+    private val storage: KronoStorageRepository? = null,
+) {
 
     val geckoRuntime: GeckoRuntime
     private val sessions = LinkedHashMap<String, GeckoSession>()
@@ -41,8 +38,30 @@ class KronoEngineManager(appContext: Context) {
             .build()
         geckoRuntime = GeckoRuntime.create(appContext, runtimeSettings)
 
-        // Start with a zero-RAM Start Page tab
-        createTab(url = null, select = true)
+        val (restoredRecords, savedSelectedId) = storage?.loadTabs() ?: (emptyList<PersistedTabRecord>() to null)
+        if (restoredRecords.isNotEmpty()) {
+            val selectedId = savedSelectedId?.takeIf { sid -> restoredRecords.any { it.id == sid } }
+                ?: restoredRecords.first().id
+            val restoredTabs = restoredRecords.map { rec ->
+                KronoTab(
+                    id = rec.id,
+                    url = rec.url,
+                    title = rec.title,
+                    isDesktopMode = rec.isDesktopMode,
+                    // Restored non-start-page tabs start FROZEN (0 MB RAM) until tapped!
+                    lifecycleState = if (rec.isStartPage) TabLifecycleState.ACTIVE else TabLifecycleState.FROZEN,
+                    isStartPage = rec.isStartPage,
+                )
+            }
+            _state.value = KronoBrowserState(tabs = restoredTabs, selectedTabId = selectedId)
+            val active = restoredTabs.firstOrNull { it.id == selectedId }
+            if (active != null && !active.isStartPage) {
+                wakeFrozenTab(active)
+            }
+        } else {
+            // Start with a zero-RAM Start Page tab
+            createTab(url = null, select = true)
+        }
     }
 
     fun createTab(
@@ -433,6 +452,13 @@ class KronoEngineManager(appContext: Context) {
 
                 override fun onPageStop(session: GeckoSession, success: Boolean) {
                     updateTab(tabId) { it.copy(isLoading = false, progress = 100) }
+                    if (success) {
+                        val finished = _state.value.tabs.firstOrNull { it.id == tabId }
+                        if (finished != null && !finished.isStartPage && finished.url.isNotBlank()) {
+                            storage?.recordHistoryVisit(finished.url, finished.title)
+                        }
+                        persistTabsSnapshot()
+                    }
                 }
 
                 override fun onSessionStateChange(
@@ -457,6 +483,25 @@ class KronoEngineManager(appContext: Context) {
             val keepActive = tab.isPinned || (hostInForeground && isVisiblePane)
             session.setActive(keepActive)
         }
+        persistTabsSnapshot()
+    }
+
+    private fun persistTabsSnapshot() {
+        val current = _state.value
+        if (current.tabs.isEmpty()) return
+        storage?.saveTabs(
+            tabs = current.tabs.map { tab ->
+                PersistedTabRecord(
+                    id = tab.id,
+                    url = tab.url,
+                    title = tab.title,
+                    isDesktopMode = tab.isDesktopMode,
+                    isPinned = tab.isPinned,
+                    isStartPage = tab.isStartPage,
+                )
+            },
+            selectedTabId = current.selectedTabId,
+        )
     }
 
     private fun updateTab(tabId: String, transform: (KronoTab) -> KronoTab) {
