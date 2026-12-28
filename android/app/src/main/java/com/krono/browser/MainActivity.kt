@@ -175,6 +175,19 @@ class MainActivity : ComponentActivity() {
                 val browserState by engineManager.state.collectAsStateWithLifecycle()
                 val runtimeMetrics by RuntimeTelemetry.metrics.collectAsStateWithLifecycle()
 
+                val updateState by app.updateManager.state.collectAsStateWithLifecycle()
+
+                LaunchedEffect(Unit) {
+                    app.updateManager.checkForUpdates(userInitiated = false)
+                }
+
+                LaunchedEffect(updateState.readyToInstallApkPath) {
+                    val apkPath = updateState.readyToInstallApkPath
+                    if (!apkPath.isNullOrBlank()) {
+                        app.updateManager.installDownloadedApk(this@MainActivity, apkPath)
+                    }
+                }
+
                 LaunchedEffect(runtimeMetrics.isServiceRunning) {
                     if (!runtimeMetrics.isServiceRunning && browserState.pinnedCount > 0) {
                         engineManager.unpinAllLongTasks()
@@ -186,6 +199,9 @@ class MainActivity : ComponentActivity() {
                     storageRepository = app.storageRepository,
                     settingsRepository = settingsRepository,
                     settings = settings,
+                    updateManager = app.updateManager,
+                    updateState = updateState,
+                    onEnsureNotificationPermission = { ensureNotificationPermissionIfNeeded() },
                     extensionManagerProvider = { app.extensionManager },
                     downloadEngineProvider = { app.downloadEngine },
                     aiManagerProvider = { app.aiManager },
@@ -285,6 +301,17 @@ class MainActivity : ComponentActivity() {
             startActivity(BatteryOptimizationHelper.createBatterySettingsFallbackIntent())
         }
     }
+    private fun ensureNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -294,6 +321,9 @@ private fun KronoBrowserShell(
     storageRepository: KronoStorageRepository,
     settingsRepository: KronoSettingsRepository,
     settings: KronoSettings,
+    updateManager: KronoUpdateManager,
+    updateState: KronoUpdateState,
+    onEnsureNotificationPermission: () -> Unit,
     extensionManagerProvider: () -> KronoExtensionManager,
     downloadEngineProvider: () -> KronoDownloadEngine,
     aiManagerProvider: () -> KronoAiManager,
@@ -385,6 +415,15 @@ private fun KronoBrowserShell(
             KronoPageRoute.SETTINGS -> AdvancedSettingsPage(
                 settings = settings,
                 isBatteryExempt = isBatteryExempt,
+                updateState = updateState,
+                onCheckUpdates = { updateManager.checkForUpdates(userInitiated = true) },
+                onStartUpdate = {
+                    onEnsureNotificationPermission()
+                    updateManager.startUpdateDownload(dlEngine)
+                    Toast.makeText(context, "Téléchargement de la mise à jour lancé…", Toast.LENGTH_SHORT).show()
+                    currentPage = KronoPageRoute.DOWNLOADS
+                },
+                onInstallUpdate = { apkPath -> updateManager.installDownloadedApk(context, apkPath) },
                 onUpdateSettings = { transform -> settingsRepository.update(transform) },
                 onRequestBatteryExemption = onRequestBatteryExemption,
                 onClearBrowsingData = {
@@ -409,14 +448,20 @@ private fun KronoBrowserShell(
 
             KronoPageRoute.DOWNLOADS -> KronoFullPageScaffold(
                 title = "Téléchargements IDM",
-                subtitle = "Multi-segments • Lecture, aperçu et partage intégrés",
+                subtitle = "Multi-segments • Notification temps réel & reprise après fermeture",
                 onBack = { currentPage = KronoPageRoute.BROWSER },
             ) {
                 DownloadsSheetContent(
                     downloads = downloads,
-                    onStartDownload = { url, segs -> dlEngine.enqueue(url, segs) },
+                    onStartDownload = { url, segs ->
+                        onEnsureNotificationPermission()
+                        dlEngine.enqueue(url, segs)
+                    },
                     onPause = { id -> dlEngine.pause(id) },
-                    onResume = { id -> dlEngine.resume(id) },
+                    onResume = { id ->
+                        onEnsureNotificationPermission()
+                        dlEngine.resume(id)
+                    },
                     onRemove = { id -> dlEngine.remove(id) },
                     onOpenFile = { item -> openDownloadedFile(context, item) },
                     onShareFile = { item -> shareDownloadedFile(context, item) },
@@ -438,6 +483,7 @@ private fun KronoBrowserShell(
                         onInputChange = { izyManager.setInputUrl(it) },
                         onAnalyze = { url -> izyManager.analyzeUrl(url) },
                         onDownloadFormat = { media, format ->
+                            onEnsureNotificationPermission()
                             val downloadUrl = izyManager.buildDownloadUrl(media, format)
                             val fileName = izyManager.buildSuggestedFileName(media, format)
                             // Direct CDN files can use 8 segments; server-merged streams use 1 clean stream
@@ -556,6 +602,15 @@ private fun KronoBrowserShell(
                             onOpenIzyDownloaderPage = { currentPage = KronoPageRoute.IZY_DOWNLOADER },
                             onOpenExtensionsPage = { currentPage = KronoPageRoute.EXTENSIONS },
                             onOpenSettingsPage = { currentPage = KronoPageRoute.SETTINGS },
+                            updateState = updateState,
+                            onStartUpdate = {
+                                onEnsureNotificationPermission()
+                                updateManager.startUpdateDownload(dlEngine)
+                                Toast.makeText(context, "Téléchargement de la mise à jour lancé…", Toast.LENGTH_SHORT).show()
+                                currentPage = KronoPageRoute.DOWNLOADS
+                            },
+                            onInstallUpdate = { apkPath -> updateManager.installDownloadedApk(context, apkPath) },
+                            onDismissUpdate = { updateManager.dismissBanner() },
                         )
                     } else {
                         GeckoViewHost(

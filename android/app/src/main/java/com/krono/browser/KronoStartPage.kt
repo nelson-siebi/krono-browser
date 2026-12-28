@@ -97,6 +97,10 @@ fun KronoStartPage(
     onOpenIzyDownloaderPage: () -> Unit = {},
     onOpenExtensionsPage: () -> Unit,
     onOpenSettingsPage: () -> Unit,
+    updateState: KronoUpdateState? = null,
+    onStartUpdate: () -> Unit = {},
+    onInstallUpdate: (String) -> Unit = {},
+    onDismissUpdate: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val pinnedTab = browserState.pinnedTabs.firstOrNull()
@@ -282,6 +286,65 @@ fun KronoStartPage(
                         contentDescription = "Lancer la recherche",
                         tint = if (searchQuery.isNotBlank()) Color(0xFF111111) else KronoColors.InkMuted,
                         modifier = Modifier.size(19.dp),
+                    )
+                }
+            }
+
+            // 2.5 In-App Update Available Banner
+            val availableUpdate = updateState?.availableUpdate
+            val readyApk = updateState?.readyToInstallApkPath
+            if (availableUpdate != null && updateState.bannerDismissed.not()) {
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(KronoRadii.Card))
+                        .background(KronoColors.SignalEmeraldDim)
+                        .border(1.dp, KronoColors.SignalEmerald.copy(alpha = 0.45f), RoundedCornerShape(KronoRadii.Card))
+                        .clickable {
+                            if (readyApk != null) onInstallUpdate(readyApk)
+                            else if (updateState.activeDownloadTaskId == null) onStartUpdate()
+                        }
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Download,
+                        contentDescription = null,
+                        tint = KronoColors.SignalEmerald,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (readyApk != null) {
+                                "Krono ${availableUpdate.tagName} prêt à installer"
+                            } else if (updateState.activeDownloadTaskId != null) {
+                                "Téléchargement de Krono ${availableUpdate.tagName}…"
+                            } else {
+                                "Mise à jour Krono ${availableUpdate.tagName} disponible"
+                            },
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = KronoColors.SignalEmerald,
+                        )
+                        Text(
+                            text = if (readyApk != null) {
+                                "Appuie ici pour installer maintenant"
+                            } else {
+                                "Mise à jour directe dans l'app (ABI ${KronoUpdateManager.preferredAbiTag()})"
+                            },
+                            fontSize = 11.5.sp,
+                            color = KronoColors.InkSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Text(
+                        text = if (readyApk != null) "Installer" else "Mettre à jour",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = KronoColors.SignalEmerald,
                     )
                 }
             }

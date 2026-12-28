@@ -24,9 +24,13 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * ForegroundService that elevates Krono's process priority while one or more tabs
- * are pinned in Long-Task Mode, optionally holds a CPU partial WakeLock, and publishes
- * live task count, RAM (PSS), and battery telemetry to the notification and UI.
+ * ForegroundService that elevates Krono's process priority while:
+ * 1. One or more tabs are pinned in Long-Task Mode, AND/OR
+ * 2. One or more IDM / IzyDownloader / Update downloads are actively running.
+ *
+ * Publishes real-time download progress (native progress bar, speed, and ETA)
+ * directly in the Android notification bar so downloads continue reliably
+ * even when the user switches apps or turns off the screen.
  */
 class KronoForegroundService : Service() {
 
@@ -37,20 +41,34 @@ class KronoForegroundService : Service() {
     private var startedAtElapsedMs: Long = 0L
     private var initialBatteryPercent: Int? = null
     private var wakeLockRequested: Boolean = false
-    private var pinnedTaskCount: Int = 1
+    private var pinnedTaskCount: Int = 0
+
+    // Live download telemetry for the notification bar
+    private var activeDownloadCount: Int = 0
+    private var downloadFileName: String = ""
+    private var downloadProgressPct: Int = 0
+    private var downloadDownloadedBytes: Long = 0L
+    private var downloadTotalBytes: Long = 0L
+    private var downloadSpeedBps: Long = 0L
+    private var downloadEtaSeconds: Long = -1L
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
-        createNotificationChannel()
+        createNotificationChannels()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
-                stopSelf()
-                return START_NOT_STICKY
+                pinnedTaskCount = 0
+                if (activeDownloadCount <= 0) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                refreshMetricsAndNotification()
+                return START_STICKY
             }
             ACTION_SET_WAKELOCK -> {
                 wakeLockRequested = intent.getBooleanExtra(EXTRA_WAKELOCK, false)
@@ -59,38 +77,60 @@ class KronoForegroundService : Service() {
                 return START_STICKY
             }
             ACTION_UPDATE_TASKS -> {
-                pinnedTaskCount = intent.getIntExtra(EXTRA_TASK_COUNT, pinnedTaskCount)
-                if (pinnedTaskCount <= 0) {
+                pinnedTaskCount = intent.getIntExtra(EXTRA_TASK_COUNT, pinnedTaskCount).coerceAtLeast(0)
+                if (pinnedTaskCount <= 0 && activeDownloadCount <= 0) {
                     stopSelf()
                     return START_NOT_STICKY
                 }
                 refreshMetricsAndNotification()
                 return START_STICKY
             }
+            ACTION_SYNC_DOWNLOADS -> {
+                activeDownloadCount = intent.getIntExtra(EXTRA_DL_COUNT, 0).coerceAtLeast(0)
+                downloadFileName = intent.getStringExtra(EXTRA_DL_NAME) ?: ""
+                downloadProgressPct = intent.getIntExtra(EXTRA_DL_PCT, 0).coerceIn(0, 100)
+                downloadDownloadedBytes = intent.getLongExtra(EXTRA_DL_DONE_BYTES, 0L)
+                downloadTotalBytes = intent.getLongExtra(EXTRA_DL_TOTAL_BYTES, 0L)
+                downloadSpeedBps = intent.getLongExtra(EXTRA_DL_SPEED_BPS, 0L)
+                downloadEtaSeconds = intent.getLongExtra(EXTRA_DL_ETA_SEC, -1L)
+
+                if (activeDownloadCount <= 0 && pinnedTaskCount <= 0) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                ensureStartedForeground()
+                refreshMetricsAndNotification()
+                return START_STICKY
+            }
             ACTION_START, null -> {
                 wakeLockRequested = intent?.getBooleanExtra(EXTRA_WAKELOCK, wakeLockRequested)
                     ?: wakeLockRequested
-                pinnedTaskCount = intent?.getIntExtra(EXTRA_TASK_COUNT, 1)?.coerceAtLeast(1) ?: 1
-                if (startedAtElapsedMs == 0L) {
-                    startedAtElapsedMs = SystemClock.elapsedRealtime()
-                }
+                pinnedTaskCount = intent?.getIntExtra(EXTRA_TASK_COUNT, 1)?.coerceAtLeast(0) ?: 1
+                ensureStartedForeground()
                 applyWakeLockState()
-                val initialMetrics = RuntimeTelemetry.sampleSystemMetrics(
-                    context = this,
-                    isServiceRunning = true,
-                    isWakeLockHeld = wakeLock?.isHeld == true,
-                    pinnedTaskCount = pinnedTaskCount,
-                    uptimeSeconds = currentUptimeSeconds(),
-                    initialBatteryPercent = initialBatteryPercent,
-                )
-                if (initialBatteryPercent == null && initialMetrics.batteryPercent >= 0) {
-                    initialBatteryPercent = initialMetrics.batteryPercent
-                }
-                startForegroundCompat(buildNotification(initialMetrics))
-                startMonitoringLoop()
+                refreshMetricsAndNotification()
             }
         }
         return START_STICKY
+    }
+
+    private fun ensureStartedForeground() {
+        if (startedAtElapsedMs == 0L) {
+            startedAtElapsedMs = SystemClock.elapsedRealtime()
+        }
+        val initialMetrics = RuntimeTelemetry.sampleSystemMetrics(
+            context = this,
+            isServiceRunning = true,
+            isWakeLockHeld = wakeLock?.isHeld == true,
+            pinnedTaskCount = pinnedTaskCount,
+            uptimeSeconds = currentUptimeSeconds(),
+            initialBatteryPercent = initialBatteryPercent,
+        )
+        if (initialBatteryPercent == null && initialMetrics.batteryPercent >= 0) {
+            initialBatteryPercent = initialMetrics.batteryPercent
+        }
+        startForegroundCompat(buildPrimaryNotification(initialMetrics))
+        startMonitoringLoop()
     }
 
     override fun onDestroy() {
@@ -140,7 +180,7 @@ class KronoForegroundService : Service() {
             initialBatteryPercent = initialBatteryPercent,
         )
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(NOTIFICATION_ID, buildNotification(metrics))
+        nm.notify(NOTIFICATION_ID, buildPrimaryNotification(metrics))
     }
 
     private fun currentUptimeSeconds(): Long {
@@ -177,30 +217,28 @@ class KronoForegroundService : Service() {
         }
     }
 
-    private fun createNotificationChannel() {
-        val channel = NotificationChannel(
+    private fun createNotificationChannels() {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val longTaskChannel = NotificationChannel(
             CHANNEL_ID,
-            "Krono • Tâches longues",
+            "Krono • Tâches longues & Téléchargements",
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
-            description = "Maintient les onglets Krono épinglés actifs en arrière-plan"
+            description = "Maintient les tâches longues et téléchargements actifs en arrière-plan"
             setShowBadge(false)
         }
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(channel)
+        val doneChannel = NotificationChannel(
+            CHANNEL_DONE_ID,
+            "Krono • Téléchargements terminés",
+            NotificationManager.IMPORTANCE_DEFAULT,
+        ).apply {
+            description = "Notifications de fin de téléchargement Krono"
+        }
+        nm.createNotificationChannel(longTaskChannel)
+        nm.createNotificationChannel(doneChannel)
     }
 
-    private fun buildNotification(metrics: RuntimeMetrics): Notification {
-        val stopIntent = Intent(this, KronoForegroundService::class.java).apply {
-            action = ACTION_STOP
-        }
-        val stopPendingIntent = PendingIntent.getService(
-            this,
-            1001,
-            stopIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-
+    private fun buildPrimaryNotification(metrics: RuntimeMetrics): Notification {
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
         val contentPendingIntent = launchIntent?.let {
             PendingIntent.getActivity(
@@ -210,6 +248,47 @@ class KronoForegroundService : Service() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
         }
+
+        // Priority display: live download progress bar + speed + ETA when downloading!
+        if (activeDownloadCount > 0) {
+            val title = if (activeDownloadCount == 1) {
+                "Téléchargement ($downloadProgressPct%) • $downloadFileName"
+            } else {
+                "$activeDownloadCount téléchargements ($downloadProgressPct%) • $downloadFileName"
+            }
+
+            val sizePart = if (downloadTotalBytes > 0L) {
+                "${formatBytes(downloadDownloadedBytes)} / ${formatBytes(downloadTotalBytes)}"
+            } else {
+                formatBytes(downloadDownloadedBytes)
+            }
+            val speedPart = if (downloadSpeedBps > 0L) "${formatBytes(downloadSpeedBps)}/s" else "Connexion…"
+            val etaPart = formatEta(downloadEtaSeconds)
+            val extraTasks = if (pinnedTaskCount > 0) " • $pinnedTaskCount tâche(s) ⚡" else ""
+            val contentText = "$sizePart • $speedPart • $etaPart$extraTasks"
+
+            return NotificationCompat.Builder(this, CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.stat_sys_download)
+                .setContentTitle(title)
+                .setContentText(contentText)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(contentText))
+                .setProgress(100, downloadProgressPct, downloadTotalBytes <= 0L)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setContentIntent(contentPendingIntent)
+                .build()
+        }
+
+        // Standard Long-Task mode notification
+        val stopIntent = Intent(this, KronoForegroundService::class.java).apply {
+            action = ACTION_STOP
+        }
+        val stopPendingIntent = PendingIntent.getService(
+            this,
+            1001,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
 
         val mins = metrics.uptimeSeconds / 60
         val secs = metrics.uptimeSeconds % 60
@@ -243,20 +322,27 @@ class KronoForegroundService : Service() {
 
     companion object {
         private const val CHANNEL_ID = "krono_long_task_channel"
+        private const val CHANNEL_DONE_ID = "krono_download_done_channel"
         private const val NOTIFICATION_ID = 4201
+        private const val DONE_NOTIFICATION_BASE_ID = 4300
 
         const val ACTION_START = "com.krono.browser.action.START"
         const val ACTION_STOP = "com.krono.browser.action.STOP"
         const val ACTION_SET_WAKELOCK = "com.krono.browser.action.SET_WAKELOCK"
         const val ACTION_UPDATE_TASKS = "com.krono.browser.action.UPDATE_TASKS"
+        const val ACTION_SYNC_DOWNLOADS = "com.krono.browser.action.SYNC_DOWNLOADS"
+
         const val EXTRA_WAKELOCK = "extra_wakelock"
         const val EXTRA_TASK_COUNT = "extra_task_count"
+        const val EXTRA_DL_COUNT = "extra_dl_count"
+        const val EXTRA_DL_NAME = "extra_dl_name"
+        const val EXTRA_DL_PCT = "extra_dl_pct"
+        const val EXTRA_DL_DONE_BYTES = "extra_dl_done_bytes"
+        const val EXTRA_DL_TOTAL_BYTES = "extra_dl_total_bytes"
+        const val EXTRA_DL_SPEED_BPS = "extra_dl_speed_bps"
+        const val EXTRA_DL_ETA_SEC = "extra_dl_eta_sec"
 
         fun sync(context: Context, pinnedTaskCount: Int, enableWakeLock: Boolean) {
-            if (pinnedTaskCount <= 0) {
-                stop(context)
-                return
-            }
             val intent = Intent(context, KronoForegroundService::class.java).apply {
                 action = if (RuntimeTelemetry.metrics.value.isServiceRunning) {
                     ACTION_UPDATE_TASKS
@@ -266,10 +352,80 @@ class KronoForegroundService : Service() {
                 putExtra(EXTRA_TASK_COUNT, pinnedTaskCount)
                 putExtra(EXTRA_WAKELOCK, enableWakeLock)
             }
-            if (RuntimeTelemetry.metrics.value.isServiceRunning) {
-                context.startService(intent)
-            } else {
-                ContextCompat.startForegroundService(context, intent)
+            if (pinnedTaskCount <= 0 && !RuntimeTelemetry.metrics.value.isServiceRunning) {
+                return
+            }
+            runCatching {
+                if (RuntimeTelemetry.metrics.value.isServiceRunning) {
+                    context.startService(intent)
+                } else {
+                    ContextCompat.startForegroundService(context, intent)
+                }
+            }
+        }
+
+        fun syncDownloads(
+            context: Context,
+            activeCount: Int,
+            primaryFileName: String,
+            progressPct: Int,
+            downloadedBytes: Long,
+            totalBytes: Long,
+            speedBps: Long,
+            etaSeconds: Long,
+        ) {
+            if (activeCount <= 0 && !RuntimeTelemetry.metrics.value.isServiceRunning) {
+                return
+            }
+            val intent = Intent(context, KronoForegroundService::class.java).apply {
+                action = ACTION_SYNC_DOWNLOADS
+                putExtra(EXTRA_DL_COUNT, activeCount)
+                putExtra(EXTRA_DL_NAME, primaryFileName)
+                putExtra(EXTRA_DL_PCT, progressPct)
+                putExtra(EXTRA_DL_DONE_BYTES, downloadedBytes)
+                putExtra(EXTRA_DL_TOTAL_BYTES, totalBytes)
+                putExtra(EXTRA_DL_SPEED_BPS, speedBps)
+                putExtra(EXTRA_DL_ETA_SEC, etaSeconds)
+            }
+            runCatching {
+                if (RuntimeTelemetry.metrics.value.isServiceRunning) {
+                    context.startService(intent)
+                } else if (activeCount > 0) {
+                    ContextCompat.startForegroundService(context, intent)
+                }
+            }
+        }
+
+        fun notifyDownloadCompleted(context: Context, fileName: String, sizeBytes: Long) {
+            runCatching {
+                val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                val doneChannel = NotificationChannel(
+                    CHANNEL_DONE_ID,
+                    "Krono • Téléchargements terminés",
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                )
+                nm.createNotificationChannel(doneChannel)
+
+                val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
+                val pi = launchIntent?.let {
+                    PendingIntent.getActivity(
+                        context,
+                        1003,
+                        it,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                    )
+                }
+
+                val notification = NotificationCompat.Builder(context, CHANNEL_DONE_ID)
+                    .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                    .setContentTitle("Téléchargement terminé")
+                    .setContentText("$fileName (${formatBytes(sizeBytes)}) • Toucher pour ouvrir")
+                    .setAutoCancel(true)
+                    .setContentIntent(pi)
+                    .build()
+
+                val notifId = DONE_NOTIFICATION_BASE_ID + (fileName.hashCode() and 0xFF)
+                nm.notify(notifId, notification)
             }
         }
 
@@ -278,7 +434,7 @@ class KronoForegroundService : Service() {
                 action = ACTION_SET_WAKELOCK
                 putExtra(EXTRA_WAKELOCK, enableWakeLock)
             }
-            context.startService(intent)
+            runCatching { context.startService(intent) }
         }
 
         fun stop(context: Context) {
@@ -286,7 +442,30 @@ class KronoForegroundService : Service() {
             val intent = Intent(context, KronoForegroundService::class.java).apply {
                 action = ACTION_STOP
             }
-            context.startService(intent)
+            runCatching { context.startService(intent) }
+        }
+
+        private fun formatBytes(bytes: Long): String {
+            return when {
+                bytes >= 1024L * 1024L * 1024L -> "%.2f Go".format(bytes / (1024.0 * 1024.0 * 1024.0))
+                bytes >= 1024L * 1024L -> "%.1f Mo".format(bytes / (1024.0 * 1024.0))
+                bytes >= 1024L -> "%d Ko".format(bytes / 1024L)
+                else -> "$bytes o"
+            }
+        }
+
+        private fun formatEta(seconds: Long): String {
+            if (seconds < 0L) return "Calcul du temps…"
+            if (seconds < 60L) return "~${seconds}s restantes"
+            val mins = seconds / 60L
+            val secs = seconds % 60L
+            return if (mins < 60L) {
+                "~${mins}m ${secs}s restantes"
+            } else {
+                val hours = mins / 60L
+                val remMins = mins % 60L
+                "~${hours}h ${remMins}m restantes"
+            }
         }
     }
 }

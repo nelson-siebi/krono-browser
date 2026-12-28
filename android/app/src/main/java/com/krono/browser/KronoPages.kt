@@ -130,6 +130,10 @@ fun KronoFullPageScaffold(
 fun AdvancedSettingsPage(
     settings: KronoSettings,
     isBatteryExempt: Boolean,
+    updateState: KronoUpdateState = KronoUpdateState(),
+    onCheckUpdates: () -> Unit = {},
+    onStartUpdate: () -> Unit = {},
+    onInstallUpdate: (String) -> Unit = {},
     onUpdateSettings: ((KronoSettings) -> KronoSettings) -> Unit,
     onRequestBatteryExemption: () -> Unit,
     onClearBrowsingData: () -> Unit,
@@ -271,37 +275,102 @@ fun AdvancedSettingsPage(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            // 5. About Krono with real logo
-            Spacer(Modifier.height(6.dp))
-            Row(
+            // 5. About Krono & In-App Auto-Updater
+            KronoSectionHeader(title = "Mises à jour & Version")
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(KronoRadii.Card))
                     .background(KronoColors.Surface)
-                    .border(1.dp, KronoColors.Hairline, RoundedCornerShape(KronoRadii.Card))
+                    .border(
+                        1.dp,
+                        if (updateState.availableUpdate != null) KronoColors.SignalEmerald.copy(alpha = 0.5f) else KronoColors.Hairline,
+                        RoundedCornerShape(KronoRadii.Card),
+                    )
                     .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Image(
-                    painter = painterResource(id = R.mipmap.ic_launcher),
-                    contentDescription = "Krono",
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(10.dp)),
-                )
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(
-                        text = "Krono Browser v0.2.0",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = KronoColors.InkPrimary,
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        painter = painterResource(id = R.mipmap.ic_launcher),
+                        contentDescription = "Krono",
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(10.dp)),
                     )
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Krono Browser v${updateState.currentVersion}",
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = KronoColors.InkPrimary,
+                        )
+                        Text(
+                            text = "ABI : ${KronoUpdateManager.preferredAbiTag()} • Mises à jour directes GitHub",
+                            fontSize = 11.5.sp,
+                            color = KronoColors.InkSecondary,
+                        )
+                    }
+                }
+
+                if (!updateState.statusMessage.isNullOrBlank()) {
                     Text(
-                        text = "Navigateur tâches longues, gel RAM & extensions (.xpi)",
+                        text = updateState.statusMessage,
                         fontSize = 12.sp,
-                        color = KronoColors.InkSecondary,
+                        color = if (updateState.availableUpdate != null) KronoColors.SignalEmerald else KronoColors.InkSecondary,
                     )
+                }
+
+                val readyApk = updateState.readyToInstallApkPath
+                val available = updateState.availableUpdate
+                when {
+                    readyApk != null -> {
+                        KronoActionChip(
+                            label = "Installer la mise à jour maintenant",
+                            icon = Icons.Filled.Download,
+                            active = true,
+                            activeAccent = KronoColors.SignalEmerald,
+                            activeBg = KronoColors.SignalEmeraldDim,
+                            onClick = { onInstallUpdate(readyApk) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    available != null -> {
+                        if (available.releaseNotes.isNotBlank()) {
+                            Text(
+                                text = available.releaseNotes,
+                                fontSize = 11.5.sp,
+                                color = KronoColors.InkSecondary,
+                                maxLines = 4,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        KronoActionChip(
+                            label = if (updateState.activeDownloadTaskId != null) {
+                                "Téléchargement de ${available.tagName} en cours…"
+                            } else {
+                                "Mettre à jour vers ${available.tagName}"
+                            },
+                            icon = Icons.Filled.Download,
+                            active = true,
+                            activeAccent = KronoColors.SignalEmerald,
+                            activeBg = KronoColors.SignalEmeraldDim,
+                            onClick = {
+                                if (updateState.activeDownloadTaskId == null) onStartUpdate()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    else -> {
+                        KronoActionChip(
+                            label = if (updateState.isChecking) "Vérification en cours…" else "Vérifier les mises à jour",
+                            icon = Icons.Filled.Download,
+                            active = false,
+                            onClick = onCheckUpdates,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }

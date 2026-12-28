@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.io.RandomAccessFile
 import java.net.HttpURLConnection
@@ -65,28 +67,49 @@ data class DownloadTaskItem(
 
     val progressFraction: Float
         get() = if (totalBytes <= 0L) 0f else (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+
+    /** Estimated remaining time in seconds, or -1 if unknown. */
+    val etaSeconds: Long
+        get() {
+            if (status != DownloadStatus.RUNNING || totalBytes <= 0L || speedBytesPerSec <= 0L) return -1L
+            val remaining = (totalBytes - downloadedBytes).coerceAtLeast(0L)
+            return remaining / speedBytesPerSec
+        }
 }
 
 /**
- * IDM-style multi-segment HTTP Range download engine for Android.
- * Mirrors the exact segment-planning & resume contract of `core-rust/downloader`
- * so the native Rust UniFFI backend can be swapped in transparently without UI changes.
+ * IDM-style multi-segment HTTP Range download engine for Android with:
+ * - Atomic JSON disk persistence (`krono_downloads.json`) for exact byte-level resume after restart
+ * - Real-time speed & ETA calculation
+ * - Automatic ForegroundService notification hook so downloads survive app switching & screen-off
  */
-class KronoDownloadEngine(private val appContext: Context) {
+class KronoDownloadEngine(
+    private val appContext: Context,
+    private val onActiveDownloadsChanged: (List<DownloadTaskItem>) -> Unit = {},
+    private val onDownloadCompleted: (DownloadTaskItem) -> Unit = {},
+) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val activeJobs = ConcurrentHashMap<String, Job>()
+    private val manifestFile = File(appContext.filesDir, "krono_downloads.json")
 
     private val _downloads = MutableStateFlow<List<DownloadTaskItem>>(emptyList())
     val downloads: StateFlow<List<DownloadTaskItem>> = _downloads.asStateFlow()
+
+    init {
+        val restored = loadManifest()
+        if (restored.isNotEmpty()) {
+            _downloads.value = restored
+        }
+    }
 
     fun enqueue(
         rawUrl: String,
         requestedSegments: Int = 8,
         customFileName: String? = null,
-    ) {
+    ): String? {
         val url = rawUrl.trim()
-        if (url.isEmpty()) return
+        if (url.isEmpty()) return null
 
         val fileName = sanitizeFileName(customFileName) ?: deriveFileName(url)
         val dir = appContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: appContext.filesDir
@@ -100,7 +123,10 @@ class KronoDownloadEngine(private val appContext: Context) {
             status = DownloadStatus.PROBING,
         )
         _downloads.update { listOf(task) + it }
+        saveManifestAsync()
+        notifyForegroundState()
         launchTask(task.id)
+        return task.id
     }
 
     private fun sanitizeFileName(name: String?): String? {
@@ -117,6 +143,8 @@ class KronoDownloadEngine(private val appContext: Context) {
                 it
             }
         }
+        saveManifestAsync()
+        notifyForegroundState()
     }
 
     fun resume(taskId: String) {
@@ -129,6 +157,8 @@ class KronoDownloadEngine(private val appContext: Context) {
     fun remove(taskId: String) {
         activeJobs.remove(taskId)?.cancel()
         _downloads.update { list -> list.filterNot { it.id == taskId } }
+        saveManifestAsync()
+        notifyForegroundState()
     }
 
     private fun launchTask(taskId: String) {
@@ -151,10 +181,13 @@ class KronoDownloadEngine(private val appContext: Context) {
                         status = DownloadStatus.RUNNING,
                     )
                     updateTask(taskId) { updated }
+                    saveManifestAsync()
+                    notifyForegroundState()
                     updated
                 } else {
                     val updated = current.copy(status = DownloadStatus.RUNNING)
                     updateTask(taskId) { updated }
+                    notifyForegroundState()
                     updated
                 }
 
@@ -172,10 +205,16 @@ class KronoDownloadEngine(private val appContext: Context) {
                 // 3. Download all incomplete segments concurrently
                 val bytesWindow = AtomicLong(0L)
                 val speedJob = launch {
+                    var persistTick = 0
                     while (isActive) {
                         kotlinx.coroutines.delay(1000L)
                         val bps = bytesWindow.getAndSet(0L)
                         updateTask(taskId) { it.copy(speedBytesPerSec = bps) }
+                        notifyForegroundState()
+                        persistTick += 1
+                        if (persistTick % 4 == 0) {
+                            saveManifestAsync()
+                        }
                     }
                 }
 
@@ -201,7 +240,17 @@ class KronoDownloadEngine(private val appContext: Context) {
                 }
 
                 updateTask(taskId) {
-                    it.copy(status = DownloadStatus.COMPLETED, speedBytesPerSec = 0L)
+                    val finalSize = if (it.totalBytes > 0L) it.totalBytes else outFile.length()
+                    it.copy(
+                        totalBytes = finalSize,
+                        status = DownloadStatus.COMPLETED,
+                        speedBytesPerSec = 0L,
+                    )
+                }
+                saveManifestAsync()
+                val doneTask = _downloads.value.firstOrNull { it.id == taskId }
+                if (doneTask != null) {
+                    onDownloadCompleted(doneTask)
                 }
             } catch (ce: kotlinx.coroutines.CancellationException) {
                 throw ce
@@ -213,11 +262,20 @@ class KronoDownloadEngine(private val appContext: Context) {
                         errorMessage = t.message ?: "Erreur réseau",
                     )
                 }
+                saveManifestAsync()
             } finally {
                 activeJobs.remove(taskId)
+                notifyForegroundState()
             }
         }
         activeJobs[taskId] = job
+    }
+
+    private fun notifyForegroundState() {
+        val active = _downloads.value.filter {
+            it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.PROBING
+        }
+        runCatching { onActiveDownloadsChanged(active) }
     }
 
     private suspend fun downloadSegment(
@@ -232,8 +290,9 @@ class KronoDownloadEngine(private val appContext: Context) {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 15_000
-            readTimeout = 20_000
+            readTimeout = 25_000
             instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "KronoBrowser/0.4 (Android)")
             if (supportsRange && segment.endByte >= resumeStart) {
                 setRequestProperty("Range", "bytes=$resumeStart-${segment.endByte}")
             }
@@ -262,7 +321,7 @@ class KronoDownloadEngine(private val appContext: Context) {
                         bytesCounter.addAndGet(read.toLong())
 
                         val now = System.currentTimeMillis()
-                        if (now - lastUiEmitMs >= 300L) {
+                        if (now - lastUiEmitMs >= 350L) {
                             lastUiEmitMs = now
                             updateSegmentProgress(taskId, segment.index, writtenForSegment)
                         }
@@ -291,6 +350,89 @@ class KronoDownloadEngine(private val appContext: Context) {
         }
     }
 
+    private fun saveManifestAsync() {
+        val snapshot = _downloads.value.take(60)
+        scope.launch {
+            runCatching {
+                val arr = JSONArray()
+                snapshot.forEach { item ->
+                    val segsArr = JSONArray()
+                    item.segments.forEach { s ->
+                        segsArr.put(
+                            JSONObject()
+                                .put("index", s.index)
+                                .put("startByte", s.startByte)
+                                .put("endByte", s.endByte)
+                                .put("downloadedBytes", s.downloadedBytes),
+                        )
+                    }
+                    arr.put(
+                        JSONObject()
+                            .put("id", item.id)
+                            .put("url", item.url)
+                            .put("fileName", item.fileName)
+                            .put("outputPath", item.outputPath)
+                            .put("totalBytes", item.totalBytes)
+                            .put("supportsRange", item.supportsRange)
+                            .put("requestedSegments", item.requestedSegments)
+                            .put("status", item.status.name)
+                            .put("segments", segsArr),
+                    )
+                }
+                val tmp = File(manifestFile.parentFile, "${manifestFile.name}.tmp")
+                tmp.writeText(arr.toString(), Charsets.UTF_8)
+                tmp.renameTo(manifestFile)
+            }
+        }
+    }
+
+    private fun loadManifest(): List<DownloadTaskItem> {
+        if (!manifestFile.exists()) return emptyList()
+        return runCatching {
+            val arr = JSONArray(manifestFile.readText(Charsets.UTF_8))
+            val out = ArrayList<DownloadTaskItem>(arr.length())
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val statusRaw = runCatching { DownloadStatus.valueOf(obj.optString("status")) }
+                    .getOrDefault(DownloadStatus.PAUSED)
+                // Any previously running download becomes PAUSED on cold restart so the user can resume cleanly
+                val restoredStatus = when (statusRaw) {
+                    DownloadStatus.RUNNING, DownloadStatus.PROBING -> DownloadStatus.PAUSED
+                    else -> statusRaw
+                }
+                val segsJson = obj.optJSONArray("segments")
+                val segs = ArrayList<DownloadSegment>()
+                if (segsJson != null) {
+                    for (j in 0 until segsJson.length()) {
+                        val s = segsJson.optJSONObject(j) ?: continue
+                        segs.add(
+                            DownloadSegment(
+                                index = s.optInt("index", j),
+                                startByte = s.optLong("startByte", 0L),
+                                endByte = s.optLong("endByte", -1L),
+                                downloadedBytes = s.optLong("downloadedBytes", 0L),
+                            ),
+                        )
+                    }
+                }
+                out.add(
+                    DownloadTaskItem(
+                        id = obj.optString("id", UUID.randomUUID().toString()),
+                        url = obj.optString("url"),
+                        fileName = obj.optString("fileName", "fichier"),
+                        outputPath = obj.optString("outputPath"),
+                        totalBytes = obj.optLong("totalBytes", 0L),
+                        supportsRange = obj.optBoolean("supportsRange", false),
+                        requestedSegments = obj.optInt("requestedSegments", 8),
+                        segments = segs,
+                        status = restoredStatus,
+                    ),
+                )
+            }
+            out
+        }.getOrDefault(emptyList())
+    }
+
     private data class ProbeResult(val contentLength: Long, val supportsRange: Boolean)
 
     private fun probeRemoteFile(url: String): ProbeResult {
@@ -299,6 +441,7 @@ class KronoDownloadEngine(private val appContext: Context) {
             connectTimeout = 12_000
             readTimeout = 12_000
             instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "KronoBrowser/0.4 (Android)")
         }
         return try {
             conn.connect()
@@ -306,6 +449,9 @@ class KronoDownloadEngine(private val appContext: Context) {
             val acceptRanges = conn.getHeaderField("Accept-Ranges") ?: ""
             val supportsRange = length > 0L && acceptRanges.contains("bytes", ignoreCase = true)
             ProbeResult(contentLength = length.coerceAtLeast(0L), supportsRange = supportsRange)
+        } catch (_: Throwable) {
+            // Fallback gracefully for endpoints that reject HEAD
+            ProbeResult(contentLength = 0L, supportsRange = false)
         } finally {
             conn.disconnect()
         }
@@ -335,8 +481,12 @@ class KronoDownloadEngine(private val appContext: Context) {
         }
 
         private fun deriveFileName(url: String): String {
-            val path = url.substringBefore("?").substringAfterLast("/")
-            return if (path.isNotBlank() && path.contains(".")) path else "krono-download-${System.currentTimeMillis()}.bin"
+            val clean = url.substringBefore("?").substringAfterLast("/", "")
+            return if (clean.isNotBlank() && clean.length <= 64) {
+                clean
+            } else {
+                "krono-download-${System.currentTimeMillis() / 1000}.bin"
+            }
         }
     }
 }

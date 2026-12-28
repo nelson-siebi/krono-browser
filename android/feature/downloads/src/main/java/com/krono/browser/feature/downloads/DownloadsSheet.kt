@@ -328,7 +328,12 @@ private fun DownloadItemRow(
                     text = if (isCompleted) {
                         "${formatBytes(item.totalBytes.coerceAtLeast(item.downloadedBytes))} • Terminé • Toucher pour ouvrir"
                     } else {
-                        "${formatBytes(item.downloadedBytes)} / ${if (item.totalBytes > 0) formatBytes(item.totalBytes) else "?"} • ${item.segments.size.coerceAtLeast(1)} seg • ${if (item.status == DownloadStatus.RUNNING) speedStr else item.status.name}"
+                        val etaText = if (item.status == DownloadStatus.RUNNING && item.etaSeconds >= 0L) {
+                            " • ${formatEtaShort(item.etaSeconds)}"
+                        } else {
+                            ""
+                        }
+                        "${formatBytes(item.downloadedBytes)} / ${if (item.totalBytes > 0) formatBytes(item.totalBytes) else "?"} • ${if (item.status == DownloadStatus.RUNNING) speedStr else item.status.name}$etaText"
                     },
                     style = KronoType.MonoData.copy(fontSize = 11.sp),
                     color = statusColor,
@@ -454,4 +459,11 @@ private fun formatBytes(bytes: Long): String {
         bytes >= 1024L -> "%d Ko".format(bytes / 1024L)
         else -> "$bytes o"
     }
+}
+
+private fun formatEtaShort(seconds: Long): String {
+    if (seconds < 60L) return "~${seconds}s"
+    val mins = seconds / 60L
+    val secs = seconds % 60L
+    return if (mins < 60L) "~${mins}m ${secs}s" else "~${mins / 60L}h ${mins % 60L}m"
 }
