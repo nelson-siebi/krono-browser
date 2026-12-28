@@ -32,7 +32,7 @@ krono-browser/
   - Barre de commande ergonomique en bas (*thumb-first*), omnibar intelligente (URL / recherche), page d’accueil Compose `0 Mo RAM`.
   - Multi-onglets avec 3 états réels : **Tâche Longue (épinglé)**, **Standard (actif)**, **Gelé (session fermée + état restauré au clic)**.
   - Bouton 1-clic **« Geler les autres onglets »** et **Mode PC (Desktop User-Agent)** par onglet (Colab, GitHub).
-- [ ] **Phase 2 (Extensions & Téléchargeur Rust)** : Support des extensions Firefox (`WebExtensionController` / `.xpi`) + moteur de téléchargement segmenté façon IDM dans `core-rust/` (UniFFI).
+- [x] **Phase 2 (Extensions & Téléchargeur Rust)** : Support natif des extensions Firefox (`:core:extensions` / `WebExtensionController` + catalogue AMO 1-clic) + moteur de téléchargement segmenté HTTP Range façon IDM (`core-rust/downloader` testé en Rust + `:core:downloader` & `:feature:downloads` sur Android).
 - [ ] **Phase 3 (Multitâche & PC & IA)** : Écran partagé interne / fenêtres flottantes, version `desktop/`, et module Assistant IA optionnel chargé à la demande.
 
 ## Compilation rapide (Android)

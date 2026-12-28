@@ -1,0 +1,10 @@
+[package]
+name = "krono-downloader"
+version = "0.1.0"
+edition = "2021"
+description = "Krono Browser shared segmented HTTP Range download engine (Android + PC)"
+license = "MPL-2.0"
+
+[lib]
+name = "krono_downloader"
+crate-type = ["rlib", "cdylib"]

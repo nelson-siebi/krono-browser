@@ -1,18 +1,23 @@
-name: Android CI (Krono Browser)
+name: Krono CI (Android + Rust Core)
 
 on:
   push:
     branches: [main]
-    paths:
-      - "android/**"
-      - ".github/workflows/android-ci.yml"
   pull_request:
     branches: [main]
-    paths:
-      - "android/**"
   workflow_dispatch:
 
 jobs:
+  test-rust-core:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Rust Core unit & E2E tests
+        working-directory: core-rust
+        run: cargo test -- --nocapture
+
   build-android:
     runs-on: ubuntu-latest
     steps:

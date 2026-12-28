@@ -48,6 +48,8 @@ fun TaskControlSheetContent(
     onToggleWakeLock: (Boolean) -> Unit,
     onRequestBatteryExemption: () -> Unit,
     onToggleDesktopModeCurrentTab: () -> Unit,
+    onOpenExtensions: () -> Unit,
+    onOpenDownloads: () -> Unit,
     onSelectPinnedTab: (String) -> Unit,
     onReleaseAllTasks: () -> Unit,
     modifier: Modifier = Modifier,
@@ -111,6 +113,30 @@ fun TaskControlSheetContent(
                 label = "Chrono",
                 value = if (metrics.isServiceRunning) uptimeStr else "00:00",
                 valueColor = if (metrics.isServiceRunning) KronoColors.ChronoAmber else KronoColors.InkMuted,
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        Spacer(Modifier.height(14.dp))
+        KronoSectionHeader(title = "Modules Krono")
+        Spacer(Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            KronoActionChip(
+                label = "Extensions (.xpi)",
+                icon = Icons.Filled.Bolt,
+                active = false,
+                onClick = onOpenExtensions,
+                modifier = Modifier.weight(1f),
+            )
+            KronoActionChip(
+                label = "Téléchargeur IDM",
+                icon = Icons.Filled.Memory,
+                active = false,
+                onClick = onOpenDownloads,
                 modifier = Modifier.weight(1f),
             )
         }

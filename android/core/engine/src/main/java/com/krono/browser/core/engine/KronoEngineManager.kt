@@ -24,7 +24,7 @@ import org.mozilla.geckoview.GeckoView
  */
 class KronoEngineManager(appContext: Context) {
 
-    private val runtime: GeckoRuntime
+    val geckoRuntime: GeckoRuntime
     private val sessions = LinkedHashMap<String, GeckoSession>()
     private val savedStates = HashMap<String, GeckoSession.SessionState>()
     private var hostInForeground: Boolean = true
@@ -37,7 +37,7 @@ class KronoEngineManager(appContext: Context) {
             .remoteDebuggingEnabled(true)
             .consoleOutput(true)
             .build()
-        runtime = GeckoRuntime.create(appContext, runtimeSettings)
+        geckoRuntime = GeckoRuntime.create(appContext, runtimeSettings)
 
         // Start with a zero-RAM Start Page tab
         createTab(url = null, select = true)
@@ -360,7 +360,7 @@ class KronoEngineManager(appContext: Context) {
             }
         }
 
-        session.open(runtime)
+        session.open(geckoRuntime)
         sessions[tabId] = session
         return session
     }

@@ -74,13 +74,17 @@ import com.krono.browser.core.designsystem.KronoColors
 import com.krono.browser.core.designsystem.KronoRadii
 import com.krono.browser.core.designsystem.KronoTheme
 import com.krono.browser.core.designsystem.KronoType
+import com.krono.browser.core.downloader.KronoDownloadEngine
 import com.krono.browser.core.engine.KronoBrowserState
 import com.krono.browser.core.engine.KronoEngineManager
 import com.krono.browser.core.engine.KronoTab
+import com.krono.browser.core.extensions.KronoExtensionManager
 import com.krono.browser.core.runtime.BatteryOptimizationHelper
 import com.krono.browser.core.runtime.KronoForegroundService
 import com.krono.browser.core.runtime.RuntimeMetrics
 import com.krono.browser.core.runtime.RuntimeTelemetry
+import com.krono.browser.feature.downloads.DownloadsSheetContent
+import com.krono.browser.feature.extensions.ExtensionsSheetContent
 import com.krono.browser.feature.tabs.TabManagerSheetContent
 import com.krono.browser.feature.tasks.TaskControlSheetContent
 import org.mozilla.geckoview.GeckoView
@@ -89,6 +93,8 @@ private enum class ActiveSheet {
     NONE,
     TABS,
     TASKS,
+    EXTENSIONS,
+    DOWNLOADS,
 }
 
 class MainActivity : ComponentActivity() {
@@ -114,6 +120,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             KronoTheme {
+                val app = application as KronoApplication
                 val browserState by engineManager.state.collectAsStateWithLifecycle()
                 val runtimeMetrics by RuntimeTelemetry.metrics.collectAsStateWithLifecycle()
 
@@ -126,6 +133,8 @@ class MainActivity : ComponentActivity() {
 
                 KronoBrowserShell(
                     engineManager = engineManager,
+                    extensionManagerProvider = { app.extensionManager },
+                    downloadEngineProvider = { app.downloadEngine },
                     browserState = browserState,
                     runtimeMetrics = runtimeMetrics,
                     isBatteryExempt = isBatteryExempt,
@@ -223,6 +232,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun KronoBrowserShell(
     engineManager: KronoEngineManager,
+    extensionManagerProvider: () -> KronoExtensionManager,
+    downloadEngineProvider: () -> KronoDownloadEngine,
     browserState: KronoBrowserState,
     runtimeMetrics: RuntimeMetrics,
     isBatteryExempt: Boolean,
@@ -383,12 +394,35 @@ private fun KronoBrowserShell(
                     onToggleDesktopModeCurrentTab = {
                         selectedTab?.let { engineManager.toggleDesktopMode(it.id) }
                     },
+                    onOpenExtensions = { activeSheet = ActiveSheet.EXTENSIONS },
+                    onOpenDownloads = { activeSheet = ActiveSheet.DOWNLOADS },
                     onSelectPinnedTab = { tabId ->
                         engineManager.selectTab(tabId)
                         activeSheet = ActiveSheet.NONE
                     },
                     onReleaseAllTasks = onReleaseAllTasks,
                 )
+                ActiveSheet.EXTENSIONS -> {
+                    val extManager = remember { extensionManagerProvider() }
+                    val extState by extManager.state.collectAsStateWithLifecycle()
+                    ExtensionsSheetContent(
+                        uiState = extState,
+                        onInstallUrl = { url -> extManager.installFromUrl(url) },
+                        onToggleEnabled = { id, enabled -> extManager.setEnabled(id, enabled) },
+                        onUninstall = { id -> extManager.uninstall(id) },
+                    )
+                }
+                ActiveSheet.DOWNLOADS -> {
+                    val dlEngine = remember { downloadEngineProvider() }
+                    val downloads by dlEngine.downloads.collectAsStateWithLifecycle()
+                    DownloadsSheetContent(
+                        downloads = downloads,
+                        onStartDownload = { url, segs -> dlEngine.enqueue(url, segs) },
+                        onPause = { id -> dlEngine.pause(id) },
+                        onResume = { id -> dlEngine.resume(id) },
+                        onRemove = { id -> dlEngine.remove(id) },
+                    )
+                }
                 ActiveSheet.NONE -> Unit
             }
         }

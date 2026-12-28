@@ -63,8 +63,12 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:engine"))
     implementation(project(":core:runtime"))
+    implementation(project(":core:extensions"))
+    implementation(project(":core:downloader"))
     implementation(project(":feature:tabs"))
     implementation(project(":feature:tasks"))
+    implementation(project(":feature:extensions"))
+    implementation(project(":feature:downloads"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
