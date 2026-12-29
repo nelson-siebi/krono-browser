@@ -97,6 +97,19 @@ class KronoApplication : Application() {
                 )
                 updateManager.onDownloadCompleted(completedTask.id, completedTask.outputPath)
             },
+            onRefreshStreamUrl = { task ->
+                val src = task.sourceUrl ?: return@KronoDownloadEngine null
+                val autoBypass = settingsRepository.settings.value.izyAutoBypassEnabled
+                val refreshed = izyDownloaderManager.refreshDirectStreamUrl(
+                    sourceUrl = src,
+                    formatId = task.sourceFormatId,
+                    autoBypassEnabled = autoBypass,
+                ) ?: return@KronoDownloadEngine null
+                com.krono.browser.core.downloader.RefreshedStream(
+                    url = refreshed.first,
+                    userAgent = refreshed.second,
+                )
+            },
         )
     }
 

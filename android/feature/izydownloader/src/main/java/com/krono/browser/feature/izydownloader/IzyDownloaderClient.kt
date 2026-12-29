@@ -236,6 +236,29 @@ class IzyDownloaderManager {
         return null
     }
 
+    /**
+     * Fetches a fresh signed CDN URL for an expired YouTube download (HTTP 403 mid-download or after Pause).
+     * Returns Pair(freshDirectUrl, matchingUserAgent), or null if unavailable.
+     */
+    suspend fun refreshDirectStreamUrl(
+        sourceUrl: String,
+        formatId: String?,
+        autoBypassEnabled: Boolean = true,
+    ): Pair<String, String?>? {
+        if (!autoBypassEnabled) return null
+        val ytId = extractYouTubeVideoId(sourceUrl) ?: return null
+        val normalizedUrl = "https://www.youtube.com/watch?v=$ytId"
+        val freshMeta = runCatching { fetchYouTubeDirectMetadata(ytId, normalizedUrl) }.getOrNull() ?: return null
+        val allFormats = freshMeta.videoFormats + freshMeta.audioFormats
+        val matched = if (!formatId.isNullOrBlank()) {
+            allFormats.firstOrNull { it.formatId == formatId }
+        } else {
+            null
+        } ?: freshMeta.videoFormats.firstOrNull() ?: freshMeta.audioFormats.firstOrNull()
+        val freshUrl = matched?.directUrl?.takeIf { it.isNotBlank() } ?: return null
+        return Pair(freshUrl, matched.userAgent)
+    }
+
     fun buildSuggestedFileName(media: IzyMediaMetadata, format: IzyFormatItem): String {
         val safeTitle = media.title
             .replace(Regex("[^a-zA-Z0-9._\\- ]"), "")

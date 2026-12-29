@@ -53,6 +53,11 @@ data class DownloadSegment(
         get() = if (totalBytes <= 0) 0f else (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
 }
 
+data class RefreshedStream(
+    val url: String,
+    val userAgent: String? = null,
+)
+
 data class DownloadTaskItem(
     val id: String = UUID.randomUUID().toString(),
     val url: String,
@@ -68,6 +73,8 @@ data class DownloadTaskItem(
     val customUserAgent: String? = null,
     val fallbackUrl: String? = null,
     val fallbackUserAgent: String? = null,
+    val sourceUrl: String? = null,
+    val sourceFormatId: String? = null,
 ) {
     val downloadedBytes: Long
         get() = segments.sumOf { it.downloadedBytes }
@@ -91,12 +98,13 @@ private class PermanentHttpException(val statusCode: Int, message: String) : Run
  * - Atomic JSON disk persistence (`krono_downloads.json`) for exact byte-level resume after restart
  * - Real-time speed & ETA calculation
  * - Automatic ForegroundService notification hook so downloads survive app switching & screen-off
- * - Fail-fast handling on permanent HTTP errors (403/404/410/500) + automatic fallback URL switching
+ * - Fail-fast handling on permanent HTTP errors (403/404/410/500) + automatic YouTube URL refresh & ?range= fallback
  */
 class KronoDownloadEngine(
     private val appContext: Context,
     private val onActiveDownloadsChanged: (List<DownloadTaskItem>) -> Unit = {},
     private val onDownloadCompleted: (DownloadTaskItem) -> Unit = {},
+    private val onRefreshStreamUrl: (suspend (DownloadTaskItem) -> RefreshedStream?)? = null,
 ) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -120,6 +128,8 @@ class KronoDownloadEngine(
         customUserAgent: String? = null,
         fallbackUrl: String? = null,
         fallbackUserAgent: String? = null,
+        sourceUrl: String? = null,
+        sourceFormatId: String? = null,
     ): String? {
         val trimmed = rawUrl.trim()
         if (trimmed.isEmpty()) return null
@@ -145,6 +155,8 @@ class KronoDownloadEngine(
             customUserAgent = customUserAgent?.takeIf { it.isNotBlank() },
             fallbackUrl = fallbackUrl?.takeIf { it.isNotBlank() && it != url },
             fallbackUserAgent = fallbackUserAgent?.takeIf { it.isNotBlank() },
+            sourceUrl = sourceUrl?.takeIf { it.isNotBlank() },
+            sourceFormatId = sourceFormatId?.takeIf { it.isNotBlank() },
         )
         _downloads.update { listOf(task) + it }
         saveManifestAsync()
@@ -491,13 +503,17 @@ class KronoDownloadEngine(
         fileNameHint: String,
     ) {
         val retryDelaysMs = longArrayOf(2_000L, 4_000L, 6_000L, 8_000L, 10_000L, 12_000L, 15_000L, 20_000L)
-        val isYouTubeCdn = url.contains("googlevideo.com", ignoreCase = true)
-        val isMergeUrl = url.contains("/api/v1/download", ignoreCase = true)
-        val effectiveUa = customUserAgent?.takeIf { it.isNotBlank() } ?: BROWSER_USER_AGENT
+        val youtubeChunkBytes = 4L * 1024L * 1024L // 4 MB chunks: fewer requests & bypasses YouTube adaptive throttling
         val isImageTarget = fileNameHint.substringAfterLast('.', "").lowercase() in setOf(
             "jpg", "jpeg", "png", "webp", "gif", "bmp", "svg", "avif",
         )
-        val youtubeChunkBytes = 2L * 1024L * 1024L // 2 MB chunks bypass YouTube adaptive throttling!
+
+        var activeUrl = url
+        var activeUa = customUserAgent?.takeIf { it.isNotBlank() } ?: BROWSER_USER_AGENT
+        var useQueryRangeParam = false
+        var triedQueryRangeFallback = false
+        var urlRefreshCount = 0
+        val maxUrlRefreshes = 3
 
         var writtenForSegment = segment.downloadedBytes
         var knownTotalBytes = if (segment.endByte >= segment.startByte) segment.endByte - segment.startByte + 1L else -1L
@@ -505,9 +521,11 @@ class KronoDownloadEngine(
 
         while (true) {
             kotlinx.coroutines.yield()
+            val isYouTubeCdn = activeUrl.contains("googlevideo.com", ignoreCase = true)
+            val isMergeUrl = activeUrl.contains("/api/v1/download", ignoreCase = true)
             val resumeStart = segment.startByte + writtenForSegment
 
-            // If we're downloading YouTube CDN in 2MB chunks and already reached total length, we're done!
+            // If we're downloading YouTube CDN in chunks and already reached total length, we're done!
             if (isYouTubeCdn && knownTotalBytes > 0L && writtenForSegment >= knownTotalBytes) {
                 updateSegmentProgress(taskId, segment.index, writtenForSegment)
                 return
@@ -524,13 +542,20 @@ class KronoDownloadEngine(
                 else -> -1L
             }
             val requestRange = useChunkedYouTube || ((supportsRange || writtenForSegment > 0L) && (hasKnownEnd || writtenForSegment > 0L))
+            val sendQueryRange = useChunkedYouTube && useQueryRangeParam && rangeEnd >= resumeStart
+            val requestUrl = if (sendQueryRange) {
+                val sep = if (activeUrl.contains('?')) "&" else "?"
+                "$activeUrl${sep}range=$resumeStart-$rangeEnd"
+            } else {
+                activeUrl
+            }
 
-            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            val conn = (URL(requestUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 20_000
                 readTimeout = if (isMergeUrl) 120_000 else 30_000
                 instanceFollowRedirects = true
-                setRequestProperty("User-Agent", effectiveUa)
+                setRequestProperty("User-Agent", activeUa)
                 setRequestProperty(
                     "Accept",
                     if (isImageTarget) "image/avif,image/webp,image/apng,image/*,*/*;q=0.8" else "*/*",
@@ -538,7 +563,7 @@ class KronoDownloadEngine(
                 if (isYouTubeCdn) {
                     setRequestProperty("Accept-Encoding", "identity")
                 }
-                if (requestRange) {
+                if (requestRange && !sendQueryRange) {
                     val rangeHeader = if (rangeEnd >= resumeStart) "bytes=$resumeStart-$rangeEnd" else "bytes=$resumeStart-"
                     setRequestProperty("Range", rangeHeader)
                 }
@@ -551,6 +576,56 @@ class KronoDownloadEngine(
                     // Already complete on server
                     updateSegmentProgress(taskId, segment.index, writtenForSegment)
                     return
+                }
+                // Mid-download YouTube HTTP 403 recovery:
+                // 1) Try native YouTube ?range=start-end query param
+                // 2) Automatically refresh the signed YouTube URL and resume from exact byte offset!
+                if (code == 403 && isYouTubeCdn) {
+                    updateSegmentProgress(taskId, segment.index, writtenForSegment)
+                    saveManifestAsync()
+                    if (!triedQueryRangeFallback && rangeEnd >= resumeStart) {
+                        triedQueryRangeFallback = true
+                        useQueryRangeParam = true
+                        updateTask(taskId) {
+                            it.copy(
+                                speedBytesPerSec = 0L,
+                                errorMessage = "Adaptation YouTube (?range)…",
+                            )
+                        }
+                        kotlinx.coroutines.delay(400L)
+                        updateTask(taskId) { it.copy(errorMessage = null) }
+                        continue
+                    }
+                    val currentTask = _downloads.value.firstOrNull { it.id == taskId }
+                    val refresher = onRefreshStreamUrl
+                    if (urlRefreshCount < maxUrlRefreshes && refresher != null && currentTask != null && !currentTask.sourceUrl.isNullOrBlank()) {
+                        urlRefreshCount += 1
+                        updateTask(taskId) {
+                            it.copy(
+                                speedBytesPerSec = 0L,
+                                errorMessage = "Lien YouTube expiré — renouvellement auto ($urlRefreshCount/$maxUrlRefreshes)…",
+                            )
+                        }
+                        val refreshed = runCatching { refresher.invoke(currentTask) }.getOrNull()
+                        if (refreshed != null && refreshed.url.isNotBlank()) {
+                            activeUrl = refreshed.url
+                            if (!refreshed.userAgent.isNullOrBlank()) {
+                                activeUa = refreshed.userAgent
+                            }
+                            useQueryRangeParam = false
+                            triedQueryRangeFallback = false
+                            updateTask(taskId) {
+                                it.copy(
+                                    url = activeUrl,
+                                    customUserAgent = activeUa,
+                                    errorMessage = null,
+                                )
+                            }
+                            saveManifestAsync()
+                            kotlinx.coroutines.delay(500L)
+                            continue
+                        }
+                    }
                 }
                 // Permanent HTTP errors: NEVER retry 8 times! Fail fast (or trigger fallbackUrl switch)
                 if (code in setOf(400, 401, 403, 404, 410, 422, 451, 500, 501)) {
@@ -574,7 +649,7 @@ class KronoDownloadEngine(
                     throw java.io.IOException("HTTP $code sur le segment #${segment.index + 1}")
                 }
                 // Prevent silent file corruption if CDN ignores Range on multi-segment > 0
-                if (requestRange && segment.index > 0 && code != HttpURLConnection.HTTP_PARTIAL) {
+                if (requestRange && !sendQueryRange && segment.index > 0 && code != HttpURLConnection.HTTP_PARTIAL) {
                     throw IllegalStateException("Le serveur ne supporte pas le téléchargement multi-segments (HTTP $code)")
                 }
 
@@ -587,7 +662,7 @@ class KronoDownloadEngine(
                 val detectedTotal = when {
                     contentRangeTotal != null && contentRangeTotal > 0L -> contentRangeTotal
                     code == HttpURLConnection.HTTP_PARTIAL && !useChunkedYouTube && headerLen > 0L && segment.index == 0 -> resumeStart + headerLen
-                    code == HttpURLConnection.HTTP_OK && headerLen > 0L && segment.index == 0 -> headerLen
+                    code == HttpURLConnection.HTTP_OK && !sendQueryRange && headerLen > 0L && segment.index == 0 -> headerLen
                     else -> 0L
                 }
                 if (detectedTotal > 0L && segment.index == 0) {
@@ -604,8 +679,9 @@ class KronoDownloadEngine(
                     }
                 }
 
-                // If server ignored Range and sent HTTP 200 OK on segment 0, cleanly restart from byte 0
-                val restartFromZero = code != HttpURLConnection.HTTP_PARTIAL
+                // With ?range=start-end YouTube returns HTTP 200 containing ONLY that slice!
+                // Never truncate/reset writtenForSegment when sendQueryRange is true.
+                val restartFromZero = !sendQueryRange && code != HttpURLConnection.HTTP_PARTIAL
                 val seekOffset = if (!restartFromZero) {
                     resumeStart
                 } else {
@@ -643,8 +719,9 @@ class KronoDownloadEngine(
                 updateSegmentProgress(taskId, segment.index, writtenForSegment)
                 attempt = 0 // Reset retry counter after every healthy chunk!
 
-                // Continue looping for the next 2MB chunk on YouTube CDN until all bytes are downloaded
-                if (useChunkedYouTube && code == HttpURLConnection.HTTP_PARTIAL && bytesThisRequest > 0L) {
+                // Continue looping for the next 4MB chunk on YouTube CDN until all bytes are downloaded
+                val isChunkResponse = code == HttpURLConnection.HTTP_PARTIAL || sendQueryRange
+                if (useChunkedYouTube && isChunkResponse && bytesThisRequest > 0L) {
                     if (knownTotalBytes > 0L && writtenForSegment >= knownTotalBytes) {
                         return
                     }
@@ -731,6 +808,8 @@ class KronoDownloadEngine(
                             .put("customUserAgent", item.customUserAgent ?: "")
                             .put("fallbackUrl", item.fallbackUrl ?: "")
                             .put("fallbackUserAgent", item.fallbackUserAgent ?: "")
+                            .put("sourceUrl", item.sourceUrl ?: "")
+                            .put("sourceFormatId", item.sourceFormatId ?: "")
                             .put("segments", segsArr),
                     )
                 }
@@ -784,6 +863,8 @@ class KronoDownloadEngine(
                         customUserAgent = obj.optString("customUserAgent").takeIf { it.isNotBlank() },
                         fallbackUrl = obj.optString("fallbackUrl").takeIf { it.isNotBlank() },
                         fallbackUserAgent = obj.optString("fallbackUserAgent").takeIf { it.isNotBlank() },
+                        sourceUrl = obj.optString("sourceUrl").takeIf { it.isNotBlank() },
+                        sourceFormatId = obj.optString("sourceFormatId").takeIf { it.isNotBlank() },
                     ),
                 )
             }

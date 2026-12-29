@@ -706,6 +706,8 @@ private fun KronoBrowserShell(
                                 customFileName = fileName,
                                 customUserAgent = format.userAgent,
                                 fallbackUrl = fallbackUrl,
+                                sourceUrl = media.url,
+                                sourceFormatId = format.formatId,
                             )
                             Toast.makeText(
                                 context,
