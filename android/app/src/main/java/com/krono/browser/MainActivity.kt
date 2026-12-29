@@ -695,13 +695,17 @@ private fun KronoBrowserShell(
                         onDownloadFormat = { media, format ->
                             onEnsureNotificationPermission()
                             val downloadUrl = izyManager.buildDownloadUrl(media, format)
+                            val fallbackUrl = izyManager.buildFallbackDownloadUrl(media, format)
                             val fileName = izyManager.buildSuggestedFileName(media, format)
-                            // Direct CDN files can use 8 segments; server-merged streams use 1 clean stream
-                            val segs = if (format.needsMerge) 1 else 8
+                            val isYouTubeCdn = downloadUrl.contains("googlevideo.com", ignoreCase = true)
+                            // Direct non-YouTube CDN files can use 8 segments; YouTube CDN & server-merged streams use 1 clean resumable stream
+                            val segs = if (format.needsMerge || isYouTubeCdn) 1 else 8
                             dlEngine.enqueue(
                                 rawUrl = downloadUrl,
                                 requestedSegments = segs,
                                 customFileName = fileName,
+                                customUserAgent = format.userAgent,
+                                fallbackUrl = fallbackUrl,
                             )
                             Toast.makeText(
                                 context,
