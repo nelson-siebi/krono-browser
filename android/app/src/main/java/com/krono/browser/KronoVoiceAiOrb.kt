@@ -415,12 +415,13 @@ fun KronoVoiceAiOrbOverlay(
             "fill" -> {
                 statusCaption = "Saisie dans « ${step.target} »…"
                 engineManager.pageFillInput(step.target, step.value)
-                delay(950L)
+                val typingMs = (step.value.length * 45L).coerceIn(300L, 2200L)
+                delay(900L + typingMs)
             }
             "click" -> {
                 statusCaption = "Clic sur « ${step.target} »…"
                 engineManager.pageClickElement(step.target)
-                delay(1100L)
+                delay(1350L)
             }
             "scroll" -> {
                 val px = step.value.toIntOrNull() ?: 540

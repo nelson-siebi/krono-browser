@@ -249,31 +249,23 @@ class KronoForegroundService : Service() {
             )
         }
 
-        // Priority display: live download progress bar + speed + ETA when downloading!
+        // Priority display: clean, uncluttered live download progress + speed + ETA
         if (activeDownloadCount > 0) {
             val title = if (activeDownloadCount == 1) {
-                "Téléchargement ($downloadProgressPct%) • $downloadFileName"
+                downloadFileName
             } else {
-                "$activeDownloadCount téléchargements ($downloadProgressPct%) • $downloadFileName"
+                "$downloadFileName (+${activeDownloadCount - 1})"
             }
 
-            val sizePart = if (downloadTotalBytes > 0L) {
-                "${formatBytes(downloadDownloadedBytes)} / ${formatBytes(downloadTotalBytes)}"
-            } else {
-                formatBytes(downloadDownloadedBytes)
-            }
             val speedPart = if (downloadSpeedBps > 0L) "${formatBytes(downloadSpeedBps)}/s" else "Connexion…"
-            val etaPart = formatEta(downloadEtaSeconds)
-            val extraTasks = if (pinnedTaskCount > 0) " • $pinnedTaskCount tâche(s) ⚡" else ""
-            val fileTypeLabel = detectFileCategoryLabel(downloadFileName)
-            val contentText = "$fileTypeLabel • $sizePart • $speedPart • $etaPart$extraTasks"
+            val etaPart = if (downloadEtaSeconds >= 0L) " · ${formatEta(downloadEtaSeconds)}" else ""
+            val contentText = "$downloadProgressPct% · $speedPart$etaPart"
 
             return NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.stat_sys_download)
                 .setLargeIcon(buildFileTypeBadgeBitmap(this, downloadFileName))
                 .setContentTitle(title)
                 .setContentText(contentText)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(contentText))
                 .setProgress(100, downloadProgressPct, downloadTotalBytes <= 0L)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)

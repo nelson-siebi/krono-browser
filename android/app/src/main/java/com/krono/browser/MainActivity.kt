@@ -234,7 +234,10 @@ open class MainActivity : ComponentActivity() {
         wakeLockDesired = settingsRepository.settings.value.wakeLockByDefault
         refreshLocalRuntimeState()
 
-        if (defaultSessionProfile == com.krono.browser.core.engine.KronoSessionProfile.SESSION_2) {
+        val pwaLaunchUrl = intent?.getStringExtra("krono_pwa_url")?.takeIf { it.isNotBlank() }
+        if (pwaLaunchUrl != null) {
+            engineManager.createTab(url = pwaLaunchUrl, select = true)
+        } else if (defaultSessionProfile == com.krono.browser.core.engine.KronoSessionProfile.SESSION_2) {
             val existingS2 = engineManager.state.value.tabs.firstOrNull {
                 it.sessionProfile == com.krono.browser.core.engine.KronoSessionProfile.SESSION_2
             }
@@ -1099,6 +1102,81 @@ private fun KronoBrowserShell(
                             context.startActivity(intent)
                         }.onFailure {
                             Toast.makeText(context, "Impossible d'ouvrir la 2e fenêtre", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onSavePageAsPdf = {
+                        activeSheet = ActiveSheet.NONE
+                        val tab = focusedTab
+                        if (tab == null || tab.isStartPage) {
+                            Toast.makeText(context, "Ouvrez d'abord une page web.", Toast.LENGTH_SHORT).show()
+                        } else {
+                            val safeTitle = tab.title
+                                .replace(Regex("[^a-zA-Z0-9._\\- ]"), "")
+                                .trim()
+                                .replace(Regex("\\s+"), "_")
+                                .take(48)
+                                .ifBlank { "page_krono" }
+                            val pdfName = "${safeTitle}.pdf"
+                            val dir = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
+                            val outFile = File(dir, pdfName)
+                            Toast.makeText(context, "Génération du PDF en cours…", Toast.LENGTH_SHORT).show()
+                            engineManager.saveFocusedPageAsPdf(outFile) { ok, err ->
+                                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                    if (ok) {
+                                        Toast.makeText(context, "PDF enregistré : $pdfName", Toast.LENGTH_LONG).show()
+                                        runCatching {
+                                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outFile)
+                                            val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                                                setDataAndType(uri, "application/pdf")
+                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            }
+                                            context.startActivity(Intent.createChooser(viewIntent, "Ouvrir / Imprimer le PDF"))
+                                        }
+                                    } else {
+                                        Toast.makeText(context, err ?: "Échec de l'export PDF", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    onInstallPwa = {
+                        activeSheet = ActiveSheet.NONE
+                        val tab = focusedTab
+                        if (tab == null || tab.isStartPage || tab.url.isBlank()) {
+                            Toast.makeText(context, "Ouvrez d'abord une application web (PWA).", Toast.LENGTH_SHORT).show()
+                        } else {
+                            val label = tab.title.ifBlank { tab.displayHost }.take(28)
+                            val launchIntent = Intent(context, MainActivity::class.java).apply {
+                                action = Intent.ACTION_VIEW
+                                putExtra("krono_pwa_url", tab.url)
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            val shortcut = androidx.core.content.pm.ShortcutInfoCompat.Builder(context, "krono_pwa_${tab.url.hashCode()}")
+                                .setShortLabel(label)
+                                .setLongLabel(label)
+                                .setIcon(androidx.core.graphics.drawable.IconCompat.createWithResource(context, R.mipmap.ic_launcher))
+                                .setIntent(launchIntent)
+                                .build()
+                            if (androidx.core.content.pm.ShortcutManagerCompat.isRequestPinShortcutSupported(context)) {
+                                androidx.core.content.pm.ShortcutManagerCompat.requestPinShortcut(context, shortcut, null)
+                                Toast.makeText(context, "Installation PWA de « $label » sur l'écran d'accueil…", Toast.LENGTH_SHORT).show()
+                            } else {
+                                Toast.makeText(context, "Votre lanceur Android ne supporte pas les raccourcis PWA.", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                    onSharePage = {
+                        activeSheet = ActiveSheet.NONE
+                        val tab = focusedTab
+                        if (tab != null && !tab.isStartPage && tab.url.isNotBlank()) {
+                            runCatching {
+                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, tab.title)
+                                    putExtra(Intent.EXTRA_TEXT, tab.url)
+                                }
+                                context.startActivity(Intent.createChooser(sendIntent, "Partager la page"))
+                            }
                         }
                     },
                     onReleaseAllTasks = onReleaseAllTasks,

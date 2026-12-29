@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.DesktopWindows
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.LaptopMac
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Memory
@@ -32,9 +33,11 @@ import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PhoneIphone
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SwitchAccount
 import androidx.compose.material.icons.rounded.TabletMac
@@ -91,6 +94,9 @@ fun TaskControlSheetContent(
     onNewPrivateTab: () -> Unit = {},
     onNewIsolatedSessionTab: () -> Unit = {},
     onOpenSecondWindow: () -> Unit = {},
+    onSavePageAsPdf: () -> Unit = {},
+    onInstallPwa: () -> Unit = {},
+    onSharePage: () -> Unit = {},
     onReleaseAllTasks: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -291,9 +297,40 @@ fun TaskControlSheetContent(
             )
         }
 
-        // 3. Visual Multi-Device User-Agent Selector Strip
+        // 3. Page Actions (Save as PDF / Print, Install PWA, Share Page) & Multi-Device User-Agent Strip
         if (focusedTab != null && !focusedTab.isStartPage) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                MenuMedallionTile(
+                    label = "Page PDF",
+                    icon = Icons.Rounded.PictureAsPdf,
+                    accent = Color(0xFFEF4444),
+                    active = false,
+                    onClick = onSavePageAsPdf,
+                    modifier = Modifier.weight(1f),
+                )
+                MenuMedallionTile(
+                    label = "Installer PWA",
+                    icon = Icons.Rounded.InstallMobile,
+                    accent = Color(0xFF10B981),
+                    active = false,
+                    onClick = onInstallPwa,
+                    modifier = Modifier.weight(1f),
+                )
+                MenuMedallionTile(
+                    label = "Partager",
+                    icon = Icons.Rounded.Share,
+                    accent = Color(0xFF38BDF8),
+                    active = false,
+                    onClick = onSharePage,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            Spacer(Modifier.height(14.dp))
             Text(
                 text = "IDENTITÉ APPAREIL (USER-AGENT)",
                 fontSize = 10.5.sp,

@@ -657,14 +657,21 @@ private fun DownloadItemRow(
                     text = if (isCompleted) {
                         val sizeStr = formatBytes(item.totalBytes.coerceAtLeast(item.downloadedBytes))
                         val typeLabel = ext.uppercase().ifBlank { "FICHIER" }
-                        "$sizeStr • $typeLabel"
+                        "$sizeStr · $typeLabel"
                     } else {
                         val etaText = if (item.status == DownloadStatus.RUNNING && item.etaSeconds >= 0L) {
-                            " • ${formatEtaShort(item.etaSeconds)}"
+                            " · ${formatEtaShort(item.etaSeconds)}"
                         } else {
                             ""
                         }
-                        "$pct% • ${formatBytes(item.downloadedBytes)} / ${if (item.totalBytes > 0) formatBytes(item.totalBytes) else "?"} • ${if (item.status == DownloadStatus.RUNNING) speedStr else item.status.name}$etaText"
+                        val statePart = when (item.status) {
+                            DownloadStatus.RUNNING -> speedStr
+                            DownloadStatus.PAUSED -> "En pause"
+                            DownloadStatus.PROBING -> "Connexion…"
+                            DownloadStatus.FAILED -> "Interrompu"
+                            DownloadStatus.COMPLETED -> "Terminé"
+                        }
+                        "$pct% · $statePart$etaText"
                     },
                     style = KronoType.MonoData.copy(fontSize = 11.sp),
                     color = statusColor,

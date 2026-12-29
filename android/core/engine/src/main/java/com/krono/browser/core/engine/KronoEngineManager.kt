@@ -473,15 +473,85 @@ class KronoEngineManager(
         runPageJavaScript("if(window.__kronoScroll){clearInterval(window.__kronoScroll);window.__kronoScroll=null;}")
     }
 
+    /**
+     * Native GeckoView PDF export ("Imprimer / Enregistrer en PDF") for the focused tab.
+     */
+    fun saveFocusedPageAsPdf(
+        outputFile: java.io.File,
+        onResult: (success: Boolean, error: String?) -> Unit,
+    ) {
+        val tab = _state.value.focusedTab
+        val session = tab?.let { sessions[it.id] }
+        if (tab == null || tab.isStartPage || session == null) {
+            onResult(false, "Ouvrez d'abord une page web à enregistrer en PDF.")
+            return
+        }
+        runCatching {
+            session.saveAsPdf().accept(
+                { inputStream ->
+                    if (inputStream == null) {
+                        onResult(false, "Flux PDF vide.")
+                        return@accept
+                    }
+                    Thread {
+                        try {
+                            outputFile.parentFile?.mkdirs()
+                            inputStream.use { inp ->
+                                outputFile.outputStream().use { out ->
+                                    inp.copyTo(out, 64 * 1024)
+                                }
+                            }
+                            onResult(true, null)
+                        } catch (t: Throwable) {
+                            onResult(false, t.message ?: "Erreur d'écriture PDF")
+                        }
+                    }.start()
+                },
+                { err ->
+                    onResult(false, err?.message ?: "Impossible de générer le PDF")
+                },
+            )
+        }.onFailure {
+            onResult(false, it.message ?: "Export PDF indisponible")
+        }
+    }
+
+    private fun aiCursorHelperJs(): String =
+        "(function(){if(window.__kronoAiMove)return;" +
+            "var st=document.createElement('style');st.textContent=" +
+            "'@keyframes kronoRipple{0%{transform:translate(-50%,-50%) scale(0.3);opacity:0.95;}100%{transform:translate(-50%,-50%) scale(2.4);opacity:0;}}';" +
+            "document.head.appendChild(st);" +
+            "window.__kronoAiMove=function(el,label){" +
+            "var cur=document.getElementById('krono-ai-cursor');" +
+            "if(!cur){cur=document.createElement('div');cur.id='krono-ai-cursor';" +
+            "cur.style.cssText='position:fixed;z-index:2147483647;pointer-events:none;left:50%;top:80%;transform:translate(-10px,-10px);transition:left 0.45s cubic-bezier(.22,1,.36,1),top 0.45s cubic-bezier(.22,1,.36,1),opacity 0.3s ease;display:flex;align-items:center;gap:6px;';" +
+            "cur.innerHTML='<div style=\"width:20px;height:20px;border-radius:50%;background:linear-gradient(135deg,#06B6D4,#7C3AED);border:2.5px solid #fff;box-shadow:0 0 18px rgba(6,182,212,0.9);\"></div><div id=\"krono-ai-tag\" style=\"padding:3px 9px;border-radius:999px;background:rgba(10,16,32,0.88);color:#67E8F9;font:700 11px system-ui,sans-serif;border:1px solid rgba(56,189,248,0.6);white-space:nowrap;\">Krono IA</div>';" +
+            "document.body.appendChild(cur);}" +
+            "var r=el.getBoundingClientRect();" +
+            "var x=Math.max(16,Math.min(window.innerWidth-40,r.left+r.width*0.5));" +
+            "var y=Math.max(16,Math.min(window.innerHeight-40,r.top+r.height*0.5));" +
+            "cur.style.opacity='1';cur.style.left=x+'px';cur.style.top=y+'px';" +
+            "var tag=document.getElementById('krono-ai-tag');if(tag&&label){tag.textContent=label;}" +
+            "clearTimeout(window.__kronoAiHide);window.__kronoAiHide=setTimeout(function(){if(cur)cur.style.opacity='0';},2600);" +
+            "return {x:x,y:y};};" +
+            "window.__kronoAiRipple=function(x,y){" +
+            "var rp=document.createElement('div');" +
+            "rp.style.cssText='position:fixed;z-index:2147483646;pointer-events:none;left:'+x+'px;top:'+y+'px;width:28px;height:28px;border-radius:50%;border:3px solid #22D3EE;box-shadow:0 0 18px #8B5CF6;animation:kronoRipple 0.55s ease-out forwards;';" +
+            "document.body.appendChild(rp);setTimeout(function(){rp.remove();},600);};})();"
+
     fun pageClickElement(query: String) {
         val safe = escapeJs(query.trim().lowercase())
         runPageJavaScript(
-            "var q='$safe';var els=Array.from(document.querySelectorAll('button,input[type=submit],input[type=button],a,[role=button]'));" +
+            aiCursorHelperJs() +
+                "var q='$safe';var els=Array.from(document.querySelectorAll('button,input[type=submit],input[type=button],a,[role=button]'));" +
                 "var target=els.find(function(e){var t=((e.innerText||e.value||e.getAttribute('aria-label')||'')+'').toLowerCase();return t.indexOf(q)!==-1;});" +
                 "if(!target&&(q==='valider'||q==='valide'||q==='envoyer'||q==='ok'||q==='submit'||q==='creer'||q==='créer'||q==='inscription')){target=document.querySelector('button[type=submit],input[type=submit]');}" +
                 "if(target){target.scrollIntoView({behavior:'smooth',block:'center'});" +
-                "var prev=target.style.boxShadow;target.style.transition='box-shadow 0.25s ease';target.style.boxShadow='0 0 0 3px #06B6D4, 0 0 22px rgba(79,70,229,0.85)';" +
-                "setTimeout(function(){target.click();setTimeout(function(){target.style.boxShadow=prev;},900);},260);}",
+                "setTimeout(function(){" +
+                "var pos=window.__kronoAiMove(target,'Clic • '+q.slice(0,18));" +
+                "var prev=target.style.boxShadow;target.style.transition='box-shadow 0.25s ease';target.style.boxShadow='0 0 0 3px #22D3EE, 0 0 24px rgba(139,92,246,0.9)';" +
+                "setTimeout(function(){window.__kronoAiRipple(pos.x,pos.y);target.click();setTimeout(function(){target.style.boxShadow=prev;},1000);},480);" +
+                "},240);}",
         )
     }
 
@@ -489,17 +559,21 @@ class KronoEngineManager(
         val hint = escapeJs(fieldHint.trim().lowercase())
         val valEsc = escapeJs(value)
         runPageJavaScript(
-            "var h='$hint',v='$valEsc';" +
+            aiCursorHelperJs() +
+                "var h='$hint',v='$valEsc';" +
                 "var inputs=Array.from(document.querySelectorAll('input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=checkbox]):not([type=radio]),textarea,[contenteditable=true]'));" +
                 "var target=inputs.find(function(el){var lbl=el.labels&&el.labels[0]?el.labels[0].innerText:'';var meta=((el.placeholder||'')+' '+(el.name||'')+' '+(el.id||'')+' '+(el.type||'')+' '+(el.getAttribute('aria-label')||'')+' '+lbl).toLowerCase();return h&&meta.indexOf(h)!==-1;})||document.activeElement||inputs[0];" +
-                "if(target){target.scrollIntoView({behavior:'smooth',block:'center'});target.focus();" +
-                "var prev=target.style.boxShadow;target.style.transition='box-shadow 0.25s ease';target.style.boxShadow='0 0 0 3px #06B6D4, 0 0 20px rgba(79,70,229,0.8)';" +
-                "if(target.isContentEditable){target.innerText=v;}else{" +
+                "if(target){target.scrollIntoView({behavior:'smooth',block:'center'});" +
+                "setTimeout(function(){" +
+                "target.focus();var pos=window.__kronoAiMove(target,'Saisie • '+(h||'champ').slice(0,16));" +
+                "window.__kronoAiRipple(pos.x,pos.y);" +
+                "var prev=target.style.boxShadow;target.style.transition='box-shadow 0.25s ease';target.style.boxShadow='0 0 0 3px #22D3EE, 0 0 22px rgba(79,70,229,0.85)';" +
                 "var proto=target.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;" +
                 "var setter=Object.getOwnPropertyDescriptor(proto,'value')?.set;" +
-                "if(setter){setter.call(target,v);}else{target.value=v;}}" +
-                "target.dispatchEvent(new Event('input',{bubbles:true}));target.dispatchEvent(new Event('change',{bubbles:true}));" +
-                "setTimeout(function(){target.style.boxShadow=prev;},1400);}",
+                "function setVal(txt){if(target.isContentEditable){target.innerText=txt;}else if(setter){setter.call(target,txt);}else{target.value=txt;}target.dispatchEvent(new Event('input',{bubbles:true}));}" +
+                "var i=0;var stepMs=v.length>35?22:45;" +
+                "var iv=setInterval(function(){i++;setVal(v.slice(0,i));if(i>=v.length){clearInterval(iv);target.dispatchEvent(new Event('change',{bubbles:true}));setTimeout(function(){target.style.boxShadow=prev;},1100);}},stepMs);" +
+                "},240);}",
         )
     }
 
