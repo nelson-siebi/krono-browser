@@ -175,17 +175,19 @@ class KronoDownloadEngine(
             try {
                 val current = _downloads.value.firstOrNull { it.id == taskId } ?: return@launch
 
-                // 1. Probe metadata if segments aren't planned yet
+                // 1. Always probe real Content-Length & Range support (even for single-stream APK updates!)
                 val planned = if (current.segments.isEmpty()) {
-                    val probe = if (current.requestedSegments <= 1) {
-                        // Single-stream verified download (used for APK updates & merged streams)
-                        ProbeResult(contentLength = 0L, supportsRange = false)
+                    val probe = probeRemoteFile(current.url)
+                    val effectiveSegments = if (current.requestedSegments <= 1) {
+                        1
+                    } else if (probe.supportsRange) {
+                        current.requestedSegments
                     } else {
-                        probeRemoteFile(current.url)
+                        1
                     }
                     val segs = planSegments(
                         totalBytes = probe.contentLength,
-                        requestedSegments = if (probe.supportsRange) current.requestedSegments else 1,
+                        requestedSegments = effectiveSegments,
                     )
                     val updated = current.copy(
                         totalBytes = probe.contentLength,
@@ -198,27 +200,26 @@ class KronoDownloadEngine(
                     notifyForegroundState()
                     updated
                 } else {
-                    val updated = current.copy(status = DownloadStatus.RUNNING)
+                    val updated = current.copy(status = DownloadStatus.RUNNING, errorMessage = null)
                     updateTask(taskId) { updated }
                     notifyForegroundState()
                     updated
                 }
 
-                // 2. Pre-allocate file when size is known
+                // 2. Pre-allocate file when size is known & multi-segment; NEVER wipe partial file if resuming!
                 val outFile = File(planned.outputPath)
                 outFile.parentFile?.mkdirs()
-                if (planned.totalBytes > 0L && planned.supportsRange) {
+                if (planned.totalBytes > 0L && planned.supportsRange && planned.segments.size > 1) {
                     RandomAccessFile(outFile, "rw").use { raf ->
                         if (raf.length() != planned.totalBytes) {
                             raf.setLength(planned.totalBytes)
                         }
                     }
-                } else if (!planned.supportsRange && planned.segments.firstOrNull()?.downloadedBytes == 0L) {
-                    // Clean slate for single-stream download so no stale bytes remain
-                    if (outFile.exists()) outFile.delete()
+                } else if (!planned.supportsRange && planned.downloadedBytes == 0L && outFile.exists()) {
+                    outFile.delete()
                 }
 
-                // 3. Download all incomplete segments concurrently
+                // 3. Download all incomplete segments concurrently with 2s crash-safe manifest checkpointing
                 val bytesWindow = AtomicLong(0L)
                 val speedJob = launch {
                     var persistTick = 0
@@ -228,7 +229,7 @@ class KronoDownloadEngine(
                         updateTask(taskId) { it.copy(speedBytesPerSec = bps) }
                         notifyForegroundState()
                         persistTick += 1
-                        if (persistTick % 4 == 0) {
+                        if (persistTick % 2 == 0) {
                             saveManifestAsync()
                         }
                     }
@@ -346,72 +347,126 @@ class KronoDownloadEngine(
         supportsRange: Boolean,
         bytesCounter: AtomicLong,
     ) {
-        val resumeStart = segment.startByte + segment.downloadedBytes
-        val requestRange = supportsRange && segment.endByte >= resumeStart
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 15_000
-            readTimeout = 30_000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "KronoBrowser/0.7 (Android)")
-            if (requestRange) {
-                setRequestProperty("Range", "bytes=$resumeStart-${segment.endByte}")
-            }
-        }
+        val retryDelaysMs = longArrayOf(2_000L, 4_000L, 6_000L, 8_000L, 10_000L, 12_000L, 15_000L, 20_000L)
+        var writtenForSegment = segment.downloadedBytes
+        var attempt = 0
 
-        try {
-            conn.connect()
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                throw IllegalStateException("HTTP $code sur le segment #${segment.index + 1}")
+        while (true) {
+            kotlinx.coroutines.yield()
+            val resumeStart = segment.startByte + writtenForSegment
+            val hasKnownEnd = segment.endByte >= resumeStart
+            val requestRange = (supportsRange || writtenForSegment > 0L) && (hasKnownEnd || writtenForSegment > 0L)
+
+            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 18_000
+                readTimeout = 30_000
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "KronoBrowser/1.2 (Android)")
+                if (requestRange) {
+                    val rangeHeader = if (hasKnownEnd) "bytes=$resumeStart-${segment.endByte}" else "bytes=$resumeStart-"
+                    setRequestProperty("Range", rangeHeader)
+                }
             }
-            // Prevent silent file corruption if CDN ignores Range and returns 200 for a non-zero segment
-            if (requestRange && segment.index > 0 && code != HttpURLConnection.HTTP_PARTIAL) {
-                throw IllegalStateException("Le serveur ne supporte pas le téléchargement multi-segments (HTTP $code)")
-            }
-            // Capture real Content-Length on single-stream GET when HEAD was skipped
-            if (!requestRange && segment.index == 0) {
-                val len = conn.contentLengthLong
-                if (len > 0L) {
+
+            try {
+                conn.connect()
+                val code = conn.responseCode
+                if (code == 416 && writtenForSegment > 0L) {
+                    // Already complete on server
+                    updateSegmentProgress(taskId, segment.index, writtenForSegment)
+                    return
+                }
+                if (code !in 200..299) {
+                    throw java.io.IOException("HTTP $code sur le segment #${segment.index + 1}")
+                }
+                // Prevent silent file corruption if CDN ignores Range on multi-segment > 0
+                if (requestRange && segment.index > 0 && code != HttpURLConnection.HTTP_PARTIAL) {
+                    throw IllegalStateException("Le serveur ne supporte pas le téléchargement multi-segments (HTTP $code)")
+                }
+
+                // Always sync the EXACT real file size from Content-Range or Content-Length!
+                val contentRangeTotal = conn.getHeaderField("Content-Range")
+                    ?.substringAfter('/', "")
+                    ?.trim()
+                    ?.toLongOrNull()
+                val headerLen = conn.contentLengthLong
+                val detectedTotal = when {
+                    contentRangeTotal != null && contentRangeTotal > 0L -> contentRangeTotal
+                    code == HttpURLConnection.HTTP_PARTIAL && headerLen > 0L && segment.index == 0 -> resumeStart + headerLen
+                    code == HttpURLConnection.HTTP_OK && headerLen > 0L && segment.index == 0 -> headerLen
+                    else -> 0L
+                }
+                if (detectedTotal > 0L && segment.index == 0) {
                     updateTask(taskId) { task ->
-                        if (task.totalBytes <= 0L) {
+                        if (task.totalBytes != detectedTotal && task.segments.size <= 1) {
                             task.copy(
-                                totalBytes = len,
-                                segments = listOf(DownloadSegment(0, 0L, len - 1L, segment.downloadedBytes)),
+                                totalBytes = detectedTotal,
+                                segments = listOf(DownloadSegment(0, 0L, detectedTotal - 1L, writtenForSegment)),
                             )
                         } else {
                             task
                         }
                     }
                 }
-            }
 
-            var writtenForSegment = segment.downloadedBytes
-            var lastUiEmitMs = System.currentTimeMillis()
-            val buffer = ByteArray(32 * 1024)
+                // If server ignored Range and sent HTTP 200 OK on segment 0, cleanly restart from byte 0
+                val seekOffset = if (code == HttpURLConnection.HTTP_PARTIAL) {
+                    resumeStart
+                } else {
+                    writtenForSegment = 0L
+                    0L
+                }
 
-            RandomAccessFile(outputFile, "rw").use { raf ->
-                raf.seek(if (requestRange) resumeStart else 0L)
-                conn.inputStream.use { input ->
-                    while (true) {
-                        kotlinx.coroutines.yield()
-                        val read = input.read(buffer)
-                        if (read <= 0) break
-                        raf.write(buffer, 0, read)
-                        writtenForSegment += read
-                        bytesCounter.addAndGet(read.toLong())
+                var lastUiEmitMs = System.currentTimeMillis()
+                val buffer = ByteArray(32 * 1024)
 
-                        val now = System.currentTimeMillis()
-                        if (now - lastUiEmitMs >= 350L) {
-                            lastUiEmitMs = now
-                            updateSegmentProgress(taskId, segment.index, writtenForSegment)
+                RandomAccessFile(outputFile, "rw").use { raf ->
+                    raf.seek(seekOffset)
+                    conn.inputStream.use { input ->
+                        while (true) {
+                            kotlinx.coroutines.yield()
+                            val read = input.read(buffer)
+                            if (read <= 0) break
+                            raf.write(buffer, 0, read)
+                            writtenForSegment += read
+                            bytesCounter.addAndGet(read.toLong())
+
+                            val now = System.currentTimeMillis()
+                            if (now - lastUiEmitMs >= 300L) {
+                                lastUiEmitMs = now
+                                updateSegmentProgress(taskId, segment.index, writtenForSegment)
+                            }
                         }
                     }
                 }
+                updateSegmentProgress(taskId, segment.index, writtenForSegment)
+                return // Segment completed cleanly!
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                // Save exact byte offset immediately on user Pause!
+                updateSegmentProgress(taskId, segment.index, writtenForSegment)
+                saveManifestAsync()
+                throw ce
+            } catch (io: java.io.IOException) {
+                // Network drop / timeout / cell switch: save progress & auto-retry seamlessly!
+                updateSegmentProgress(taskId, segment.index, writtenForSegment)
+                saveManifestAsync()
+                if (attempt >= retryDelaysMs.size) {
+                    throw io
+                }
+                val waitMs = retryDelaysMs[attempt]
+                attempt += 1
+                updateTask(taskId) {
+                    it.copy(
+                        speedBytesPerSec = 0L,
+                        errorMessage = "Réseau perturbé — reprise auto ($attempt/${retryDelaysMs.size})…",
+                    )
+                }
+                kotlinx.coroutines.delay(waitMs)
+                updateTask(taskId) { it.copy(errorMessage = null) }
+            } finally {
+                conn.disconnect()
             }
-            updateSegmentProgress(taskId, segment.index, writtenForSegment)
-        } finally {
-            conn.disconnect()
         }
     }
 
