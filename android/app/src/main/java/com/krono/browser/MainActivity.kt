@@ -81,6 +81,8 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
@@ -838,7 +840,7 @@ private fun KronoBrowserShell(
                     )
                 }
 
-                // 2.5 Floating Social Video Auto-Detect Banner (YouTube / TikTok / Instagram / Facebook / X)
+                // 2.5 Subtle Compact Glassmorphic Video Download Pill (YouTube / TikTok / Instagram / Facebook / X)
                 val socialPlatform = if (focusedTab != null && !focusedTab.isStartPage && !isEditingUrl) {
                     IzyDownloaderManager.detectPlatformLabel(focusedTab.url)
                 } else {
@@ -847,34 +849,42 @@ private fun KronoBrowserShell(
                 if (socialPlatform != null && focusedTab != null) {
                     Row(
                         modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 76.dp, start = 16.dp, end = 16.dp)
-                            .shadow(12.dp, RoundedCornerShape(KronoRadii.Pill), clip = false)
+                            .align(Alignment.BottomStart)
+                            .padding(bottom = 78.dp, start = 14.dp)
+                            .shadow(8.dp, RoundedCornerShape(KronoRadii.Pill), clip = false)
                             .clip(RoundedCornerShape(KronoRadii.Pill))
-                            .background(KronoColors.ChronoAmber)
+                            .background(Color(0xFF0A1020).copy(alpha = 0.72f))
+                            .border(
+                                1.dp,
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        Color(0xFF38BDF8).copy(alpha = 0.55f),
+                                        Color(0xFF2563EB).copy(alpha = 0.45f),
+                                    ),
+                                ),
+                                RoundedCornerShape(KronoRadii.Pill),
+                            )
                             .clickable {
                                 val izy = izyDownloaderProvider()
                                 izy.setInputUrl(focusedTab.url)
                                 izy.analyzeUrl(focusedTab.url, autoBypassEnabled = settings.izyAutoBypassEnabled)
                                 currentPage = KronoPageRoute.IZY_DOWNLOADER
                             }
-                            .padding(horizontal = 16.dp, vertical = 9.dp),
+                            .padding(horizontal = 11.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Download,
-                            contentDescription = null,
-                            tint = Color(0xFF111111),
-                            modifier = Modifier.size(16.dp),
+                            contentDescription = "Télécharger",
+                            tint = Color(0xFF38BDF8),
+                            modifier = Modifier.size(14.dp),
                         )
                         Text(
-                            text = "Télécharger cette vidéo $socialPlatform (IzyDownloader)",
-                            fontSize = 12.5.sp,
+                            text = "HD",
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF111111),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            color = Color.White.copy(alpha = 0.92f),
                         )
                     }
                 }
@@ -903,11 +913,11 @@ private fun KronoBrowserShell(
                         },
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .padding(bottom = if (socialPlatform != null) 122.dp else 74.dp),
+                            .padding(bottom = 74.dp),
                     )
                 }
 
-                // 3. Flagship v2 Floating Pill Bottom Toolbar (with explicit Go button + Loader)
+                // 3. Flagship v2 Floating Pill Bottom Toolbar (with animated AI gradient glow when Voice AI is active)
                 FloatingPillBottomToolbar(
                     selectedTab = focusedTab,
                     searchEngine = settings.searchEngine,
@@ -916,6 +926,7 @@ private fun KronoBrowserShell(
                     isSplitScreen = browserState.isSplitScreen,
                     activePane = browserState.activePane,
                     isEditingUrl = isEditingUrl,
+                    isAiActive = aiIsWorking,
                     urlDraft = urlDraft,
                     focusRequester = focusRequester,
                     onUrlDraftChange = { urlDraft = it },
@@ -1336,6 +1347,7 @@ private fun FloatingPillBottomToolbar(
     isSplitScreen: Boolean,
     activePane: SplitPane,
     isEditingUrl: Boolean,
+    isAiActive: Boolean = false,
     urlDraft: String,
     focusRequester: FocusRequester,
     onUrlDraftChange: (String) -> Unit,
@@ -1361,6 +1373,31 @@ private fun FloatingPillBottomToolbar(
         else -> KronoColors.HairlineStrong
     }
 
+    val aiInfinite = androidx.compose.animation.core.rememberInfiniteTransition(label = "addrAiGlow")
+    val aiShift by aiInfinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = androidx.compose.animation.core.tween(
+                durationMillis = 1900,
+                easing = androidx.compose.animation.core.LinearEasing,
+            ),
+            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
+        ),
+        label = "addrAiShift",
+    )
+    val aiBorderBrush = Brush.linearGradient(
+        colors = listOf(
+            Color(0xFF06B6D4),
+            Color(0xFF2563EB),
+            Color(0xFF8B5CF6),
+            Color(0xFFEC4899),
+            Color(0xFF22D3EE),
+        ),
+        start = androidx.compose.ui.geometry.Offset(600f * aiShift, 0f),
+        end = androidx.compose.ui.geometry.Offset(600f * (1f - aiShift), 140f),
+    )
+
     // On Start Page: clean minimal Chrome-style action dock with unified rounded glass icon style
     if (isStartPage && !isEditingUrl) {
         Row(
@@ -1370,7 +1407,13 @@ private fun FloatingPillBottomToolbar(
                 .shadow(14.dp, RoundedCornerShape(KronoRadii.Pill), clip = false)
                 .clip(RoundedCornerShape(KronoRadii.Pill))
                 .background(KronoColors.Glass)
-                .border(1.dp, KronoColors.HairlineStrong, RoundedCornerShape(KronoRadii.Pill))
+                .then(
+                    if (isAiActive) {
+                        Modifier.border(2.2.dp, aiBorderBrush, RoundedCornerShape(KronoRadii.Pill))
+                    } else {
+                        Modifier.border(1.dp, KronoColors.HairlineStrong, RoundedCornerShape(KronoRadii.Pill))
+                    },
+                )
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -1471,7 +1514,13 @@ private fun FloatingPillBottomToolbar(
                 .shadow(14.dp, RoundedCornerShape(KronoRadii.Pill), clip = false)
                 .clip(RoundedCornerShape(KronoRadii.Pill))
                 .background(KronoColors.Glass)
-                .border(1.dp, pillBorder, RoundedCornerShape(KronoRadii.Pill))
+                .then(
+                    if (isAiActive) {
+                        Modifier.border(2.2.dp, aiBorderBrush, RoundedCornerShape(KronoRadii.Pill))
+                    } else {
+                        Modifier.border(1.dp, pillBorder, RoundedCornerShape(KronoRadii.Pill))
+                    },
+                )
                 .clickable(enabled = !isEditingUrl, onClick = onStartEditingUrl)
                 .padding(start = 8.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,

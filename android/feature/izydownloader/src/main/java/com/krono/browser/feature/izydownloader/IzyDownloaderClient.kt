@@ -114,16 +114,36 @@ class IzyDownloaderManager {
         scope.launch {
             try {
                 val cfg = _state.value
-                val metadata = try {
-                    fetchMetadata(cleaned, cfg)
-                } catch (primaryErr: Exception) {
-                    val ytId = if (autoBypassEnabled) extractYouTubeVideoId(cleaned) else null
-                    if (ytId != null) {
-                        // Automatic silent bypass via user's own residential IP (Innertube Android/iOS client)
-                        fetchYouTubeDirectMetadata(ytId, cleaned) ?: throw primaryErr
-                    } else {
-                        throw primaryErr
+                val ytId = if (autoBypassEnabled) extractYouTubeVideoId(cleaned) else null
+                val primaryMeta = runCatching { fetchMetadata(cleaned, cfg) }
+                val metadata = when {
+                    primaryMeta.isSuccess -> {
+                        val m = primaryMeta.getOrThrow()
+                        // If YouTube server returned <= 1 video format (e.g. datacenter throttle without proxy),
+                        // silently enrich with all resolutions directly from the phone's own IP!
+                        if (ytId != null && m.videoFormats.size <= 1) {
+                            val direct = fetchYouTubeDirectMetadata(ytId, cleaned)
+                            if (direct != null && direct.videoFormats.size > m.videoFormats.size) {
+                                val mergedVideos = (m.videoFormats + direct.videoFormats)
+                                    .distinctBy { "${it.quality}_${it.ext}" }
+                                val mergedAudios = (m.audioFormats + direct.audioFormats)
+                                    .distinctBy { "${it.quality}_${it.ext}" }
+                                m.copy(
+                                    platform = "YouTube HD (Auto)",
+                                    videoFormats = mergedVideos,
+                                    audioFormats = mergedAudios,
+                                )
+                            } else {
+                                m
+                            }
+                        } else {
+                            m
+                        }
                     }
+                    ytId != null -> {
+                        fetchYouTubeDirectMetadata(ytId, cleaned) ?: throw primaryMeta.exceptionOrNull()!!
+                    }
+                    else -> throw primaryMeta.exceptionOrNull()!!
                 }
                 _state.update { cur ->
                     val nextRecent = (listOf(cleaned) + cur.recentUrls.filterNot { it == cleaned }).take(6)
@@ -175,7 +195,9 @@ class IzyDownloaderManager {
 
     fun buildDownloadUrl(media: IzyMediaMetadata, format: IzyFormatItem): String {
         // Direct device-extracted streams download straight from CDN on the phone's own IP!
-        if (!format.directUrl.isNullOrBlank() && !format.needsMerge && media.platform.contains("Direct", ignoreCase = true)) {
+        if (!format.directUrl.isNullOrBlank() && !format.needsMerge &&
+            (media.platform.contains("Direct", ignoreCase = true) || media.platform.contains("Auto", ignoreCase = true))
+        ) {
             return format.directUrl
         }
         val enc = { s: String -> URLEncoder.encode(s, "UTF-8") }
@@ -326,14 +348,18 @@ class IzyDownloaderManager {
     private suspend fun fetchYouTubeDirectMetadata(videoId: String, originalUrl: String): IzyMediaMetadata? = withContext(Dispatchers.IO) {
         val clients = listOf(
             Triple("ANDROID_VR", "1.60.19", "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"),
+            Triple("ANDROID_TESTSUITE", "1.9", "com.google.android.youtube/1.9 (Linux; U; Android 14) gzip"),
             Triple("IOS", "19.45.4", "com.google.ios.youtube/19.45.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X;)"),
+            Triple("TVHTML5_SIMPLY_EMBEDDED_PLAYER", "2.0", "Mozilla/5.0 (SMART-TV; Linux; Tizen 6.5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 TV Safari/537.36"),
         )
+        var bestMeta: IzyMediaMetadata? = null
+
         for ((clientName, clientVersion, ua) in clients) {
             val result = runCatching {
                 val conn = (URL("https://www.youtube.com/youtubei/v1/player?prettyPrint=false").openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
-                    connectTimeout = 12_000
-                    readTimeout = 20_000
+                    connectTimeout = 10_000
+                    readTimeout = 16_000
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json")
                     setRequestProperty("User-Agent", ua)
@@ -373,26 +399,32 @@ class IzyDownloaderManager {
                     val videos = ArrayList<IzyFormatItem>()
                     val audios = ArrayList<IzyFormatItem>()
 
-                    fun parseStreamArray(arr: JSONArray?) {
+                    fun parseStreamArray(arr: JSONArray?, isMuxed: Boolean) {
                         if (arr == null) return
                         for (i in 0 until arr.length()) {
                             val f = arr.optJSONObject(i) ?: continue
                             val directUrl = f.optString("url").takeIf { it.isNotBlank() } ?: continue
                             val mime = f.optString("mimeType", "")
                             val itag = f.optInt("itag", i).toString()
-                            val sizeBytes = f.optString("contentLength").toLongOrNull()
+                            val rawLen = f.optString("contentLength").toLongOrNull()
+                            val bitrate = f.optLong("averageBitrate", f.optLong("bitrate", 0L))
+                            val sizeBytes = rawLen ?: if (bitrate > 0L && lenSec > 0L) (bitrate * lenSec) / 8L else null
                             val sizeHuman = if (sizeBytes != null && sizeBytes > 0) {
                                 "%.1f Mo".format(sizeBytes / (1024.0 * 1024.0))
                             } else {
                                 "Direct"
                             }
                             if (mime.startsWith("video/")) {
-                                val qLabel = f.optString("qualityLabel").ifBlank { f.optString("quality", "HD") }
+                                val height = f.optInt("height", 0)
+                                val qLabel = f.optString("qualityLabel").ifBlank {
+                                    if (height > 0) "${height}p" else f.optString("quality", "HD")
+                                }
                                 val ext = if (mime.contains("webm")) "webm" else "mp4"
+                                val tag = if (isMuxed) "${ext.uppercase()} Audio+Vidéo" else "${ext.uppercase()} HD"
                                 videos.add(
                                     IzyFormatItem(
                                         formatId = itag,
-                                        label = "$qLabel (${ext.uppercase()})",
+                                        label = "$qLabel ($tag)",
                                         quality = qLabel,
                                         ext = ext,
                                         type = "video",
@@ -422,10 +454,24 @@ class IzyDownloaderManager {
                         }
                     }
 
-                    parseStreamArray(streaming.optJSONArray("formats"))
-                    parseStreamArray(streaming.optJSONArray("adaptiveFormats"))
+                    parseStreamArray(streaming.optJSONArray("formats"), isMuxed = true)
+                    parseStreamArray(streaming.optJSONArray("adaptiveFormats"), isMuxed = false)
 
                     if (videos.isEmpty() && audios.isEmpty()) return@runCatching null
+
+                    val sortedVideos = videos
+                        .distinctBy { "${it.quality}_${it.ext}" }
+                        .sortedByDescending { item ->
+                            Regex("(\\d{3,4})p").find(item.quality)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+                        }
+                        .take(10)
+
+                    val sortedAudios = audios
+                        .distinctBy { "${it.quality}_${it.ext}" }
+                        .sortedByDescending { item ->
+                            Regex("(\\d+)").find(item.quality)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+                        }
+                        .take(5)
 
                     IzyMediaMetadata(
                         id = videoId,
@@ -436,16 +482,24 @@ class IzyDownloaderManager {
                         uploader = author,
                         platform = "YouTube Direct Auto",
                         isPlaylist = false,
-                        videoFormats = videos.distinctBy { it.quality }.take(6),
-                        audioFormats = audios.distinctBy { it.quality }.take(4),
+                        videoFormats = sortedVideos,
+                        audioFormats = sortedAudios,
                     )
                 } finally {
                     conn.disconnect()
                 }
             }.getOrNull()
-            if (result != null) return@withContext result
+
+            if (result != null) {
+                if (bestMeta == null || result.videoFormats.size > bestMeta.videoFormats.size) {
+                    bestMeta = result
+                }
+                if (bestMeta.videoFormats.size >= 4) {
+                    return@withContext bestMeta
+                }
+            }
         }
-        null
+        bestMeta
     }
 
     companion object {

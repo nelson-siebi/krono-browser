@@ -70,6 +70,7 @@ data class AiAgentStep(
 )
 
 data class AiAgentPlan(
+    val understoodIntent: String = "",
     val spokenStart: String = "",
     val steps: List<AiAgentStep> = emptyList(),
     val spokenEnd: String = "",
@@ -258,12 +259,14 @@ class KronoAiManager(appContext: Context) {
 
         val plannerPrompt = buildString {
             append("Tu es l'agent vocal autonome de Krono Browser (Nelsius Studio). ")
-            append("L'utilisateur te parle pendant qu'il regarde son navigateur. ")
+            append("L'utilisateur te parle à voix haute pendant qu'il regarde son navigateur.\n")
+            append("IMPORTANT — Reformulation intelligente (ASR) : la transcription vocale peut contenir des mots mal prononcés, mal découpés, déplacés, des fautes phonétiques ou un mélange français/anglais (ex: 'collab' = Google Colab, 'izy' = IzyDownloader, 'téléch' = télécharger, 'remplie' = remplir, noms de sites/champs déformés). ")
+            append("Déduis TOUJOURS l'intention réelle de l'utilisateur à partir du contexte de la page ouverte et des onglets, reformule mentalement sa phrase proprement, et exécute exactement ce qu'il voulait dire sans bloquer sur une faute de dictée.\n")
             append("Réponds UNIQUEMENT avec un objet JSON valide (sans markdown ```json) au format :\n")
-            append("""{"spokenStart":"phrase courte dite immédiatement en français","steps":[{"type":"navigate|wait|fill|click|scroll|auto_scroll|stop_scroll|find|back","target":"url ou nom du champ ou bouton","value":"valeur à saisir ou pixels","spokenNote":"courte narration en français"}],"spokenEnd":"conclusion parlée en français"}""")
+            append("""{"understoodIntent":"reformulation claire et courte de ce que l'utilisateur a voulu dire","spokenStart":"phrase courte dite immédiatement en français","steps":[{"type":"navigate|wait|fill|click|scroll|auto_scroll|stop_scroll|find|back","target":"url ou nom du champ ou bouton","value":"valeur à saisir ou pixels","spokenNote":"courte narration en français"}],"spokenEnd":"conclusion parlée en français"}""")
             append("\nRègles :\n")
             append("- Si l'utilisateur demande d'aller sur un site et faire des actions (remplir un formulaire, créer un compte, chercher), mets 'navigate' puis 'wait' (value:'2200'), puis les 'fill' et 'click'.\n")
-            append("- Si c'est juste une question générale sans action web, mets steps:[] et réponds dans spokenEnd.\n")
+            append("- Si c'est une question générale ou une discussion sans action web, mets steps:[] et réponds naturellement dans spokenEnd.\n")
             append("- Ne valide jamais un paiement réel sans demander.\n")
             if (!activeTabUrl.isNullOrBlank()) {
                 append("Onglet actuellement visible : ${activeTabTitle ?: ""} ($activeTabUrl)\n")
@@ -271,7 +274,7 @@ class KronoAiManager(appContext: Context) {
             if (openTabs.isNotEmpty()) {
                 append("Onglets ouverts : ${openTabs.take(6).joinToString { "${it.title} (${it.url})" }}\n")
             }
-            append("Demande vocale de l'utilisateur : $userGoal")
+            append("Transcription vocale brute : $userGoal")
         }
 
         return withContext(Dispatchers.IO) {
@@ -304,6 +307,7 @@ class KronoAiManager(appContext: Context) {
                     }
                 }
                 AiAgentPlan(
+                    understoodIntent = obj.optString("understoodIntent", ""),
                     spokenStart = obj.optString("spokenStart", ""),
                     steps = steps,
                     spokenEnd = obj.optString("spokenEnd", ""),

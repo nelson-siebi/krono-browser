@@ -99,41 +99,42 @@ fun IzyDownloaderPageContent(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(KronoRadii.Card))
                 .background(KronoColors.SurfaceElevated)
-                .border(1.dp, KronoColors.ChronoAmber.copy(alpha = 0.35f), RoundedCornerShape(KronoRadii.Card))
+                .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.28f), RoundedCornerShape(KronoRadii.Card))
                 .padding(14.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(KronoColors.ChronoAmberDim),
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF2563EB).copy(alpha = 0.16f))
+                        .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Bolt,
                         contentDescription = null,
-                        tint = KronoColors.ChronoAmber,
-                        modifier = Modifier.size(19.dp),
+                        tint = Color(0xFF38BDF8),
+                        modifier = Modifier.size(21.dp),
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "IzyDownloader • Module Social HD",
+                        text = "IzyDownloader HD",
                         fontSize = 15.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = KronoColors.InkPrimary,
                     )
                     Text(
-                        text = if (uiState.useBrowserSessionHeaders) "Session navigateur & Proxy configurables" else "Mode serveur standard",
+                        text = "Extraction auto multi-formats (sans proxy requis)",
                         fontSize = 11.5.sp,
                         color = KronoColors.InkSecondary,
                     )
                 }
-                Box(
+                Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(KronoRadii.Pill))
                         .background(if (showProxyConfig) KronoColors.ChronoAmberDim else KronoColors.Surface)
@@ -144,9 +145,17 @@ fun IzyDownloaderPageContent(
                         )
                         .clickable { showProxyConfig = !showProxyConfig }
                         .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
+                    Icon(
+                        imageVector = Icons.Filled.Bolt,
+                        contentDescription = null,
+                        tint = if (showProxyConfig) KronoColors.ChronoAmber else Color(0xFF38BDF8),
+                        modifier = Modifier.size(13.dp),
+                    )
                     Text(
-                        text = if (showProxyConfig) "Fermer" else "⚙ Proxy",
+                        text = if (showProxyConfig) "Fermer" else "Réseau",
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = if (showProxyConfig) KronoColors.ChronoAmber else KronoColors.InkPrimary,

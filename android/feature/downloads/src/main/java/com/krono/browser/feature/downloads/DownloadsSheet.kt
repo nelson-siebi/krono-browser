@@ -43,6 +43,14 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VideoFile
+import androidx.compose.material.icons.rounded.Android
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.FolderZip
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -65,6 +73,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -73,6 +82,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.graphics.drawable.toBitmap
 import com.krono.browser.core.designsystem.KronoActionChip
 import com.krono.browser.core.designsystem.KronoColors
 import com.krono.browser.core.designsystem.KronoRadii
@@ -84,11 +94,25 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
+private enum class DownloadSortMode(val label: String) {
+    RECENT("Récent"),
+    ACTIVE_FIRST("En cours"),
+    NAME_ASC("Nom A→Z"),
+    SIZE_DESC("Taille ↓"),
+}
+
+private data class DownloadCategorySpec(
+    val id: String,
+    val label: String,
+    val icon: ImageVector,
+    val accent: Color,
+)
+
 /**
- * Chrome / Files-grade Downloads Screen:
- * - Left: Real video frame thumbnail (via MediaMetadataRetriever) or image thumbnail
- * - Center: Clean file name + size/type/speed/ETA metadata + multi-segment IDM bar while active
- * - Right: Clean 3-dot contextual menu (Open/Play, Share, Copy Link, Pause/Resume, Delete)
+ * Flagship IDM Downloads Screen:
+ * - Real video frame thumbnail, image preview, or real APK app icon on the left
+ * - Built-in Viewer for Images (zoom), Videos/Audio (player), and PDFs (PdfRenderer)
+ * - Category filter chips with real icons + Sort dropdown menu (Récent / En cours / Nom / Taille)
  */
 @Composable
 fun DownloadsSheetContent(
@@ -105,6 +129,65 @@ fun DownloadsSheetContent(
     var segments by remember { mutableStateOf(8) }
     var pendingDelete by remember { mutableStateOf<DownloadTaskItem?>(null) }
     var deleteFromDevice by remember { mutableStateOf(true) }
+    var previewingItem by remember { mutableStateOf<DownloadTaskItem?>(null) }
+    var sortMode by remember { mutableStateOf(DownloadSortMode.RECENT) }
+    var showSortMenu by remember { mutableStateOf(false) }
+
+    val amberAccent = KronoColors.ChronoAmber
+    val categories = remember(amberAccent) {
+        listOf(
+            DownloadCategorySpec("Tous", "Tous", Icons.Rounded.Apps, amberAccent),
+            DownloadCategorySpec("Vidéos", "Vidéos", Icons.Rounded.Movie, Color(0xFF6366F1)),
+            DownloadCategorySpec("Audio", "Audio", Icons.Rounded.MusicNote, Color(0xFF06B6D4)),
+            DownloadCategorySpec("Images", "Images", Icons.Rounded.Image, Color(0xFF10B981)),
+            DownloadCategorySpec("Docs", "Docs & PDF", Icons.Rounded.Description, Color(0xFFEF4444)),
+            DownloadCategorySpec("Apps", "Apps APK", Icons.Rounded.Android, Color(0xFF22C55E)),
+            DownloadCategorySpec("Archives", "Archives", Icons.Rounded.FolderZip, Color(0xFFF59E0B)),
+        )
+    }
+    var selectedCategory by remember { mutableStateOf("Tous") }
+
+    val filteredDownloads = remember(downloads, selectedCategory, sortMode) {
+        val catFiltered = if (selectedCategory == "Tous") {
+            downloads
+        } else {
+            downloads.filter { item ->
+                val ext = item.fileName.substringAfterLast('.', "").lowercase()
+                when (selectedCategory) {
+                    "Vidéos" -> ext in setOf("mp4", "mkv", "webm", "mov", "avi", "m4v")
+                    "Audio" -> ext in setOf("mp3", "m4a", "wav", "ogg", "flac", "aac")
+                    "Images" -> ext in setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "svg")
+                    "Docs" -> ext in setOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv")
+                    "Apps" -> ext in setOf("apk", "xapk", "apkm")
+                    "Archives" -> ext in setOf("zip", "rar", "7z", "tar", "gz")
+                    else -> true
+                }
+            }
+        }
+        when (sortMode) {
+            DownloadSortMode.RECENT -> catFiltered
+            DownloadSortMode.ACTIVE_FIRST -> catFiltered.sortedBy {
+                when (it.status) {
+                    DownloadStatus.RUNNING, DownloadStatus.PROBING -> 0
+                    DownloadStatus.PAUSED -> 1
+                    DownloadStatus.FAILED -> 2
+                    DownloadStatus.COMPLETED -> 3
+                }
+            }
+            DownloadSortMode.NAME_ASC -> catFiltered.sortedBy { it.fileName.lowercase() }
+            DownloadSortMode.SIZE_DESC -> catFiltered.sortedByDescending {
+                it.totalBytes.coerceAtLeast(it.downloadedBytes)
+            }
+        }
+    }
+
+    val openSmart: (DownloadTaskItem) -> Unit = { item ->
+        if (resolveKronoViewerKind(item.fileName) != KronoViewerKind.UNSUPPORTED) {
+            previewingItem = item
+        } else {
+            onOpenFile(item)
+        }
+    }
 
     Column(
         modifier = modifier
@@ -176,61 +259,110 @@ fun DownloadsSheetContent(
 
         Spacer(Modifier.height(12.dp))
 
-        // Smart File-Type Filter Chips
-        val categories = listOf("Tous", "Vidéos", "Audio", "Images", "Docs", "Apps", "Archives")
-        var selectedCategory by remember { mutableStateOf("Tous") }
-        val filteredDownloads = remember(downloads, selectedCategory) {
-            if (selectedCategory == "Tous") {
-                downloads
-            } else {
-                downloads.filter { item ->
-                    val ext = item.fileName.substringAfterLast('.', "").lowercase()
-                    when (selectedCategory) {
-                        "Vidéos" -> ext in setOf("mp4", "mkv", "webm", "mov", "avi", "m4v")
-                        "Audio" -> ext in setOf("mp3", "m4a", "wav", "ogg", "flac", "aac")
-                        "Images" -> ext in setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "svg")
-                        "Docs" -> ext in setOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv")
-                        "Apps" -> ext in setOf("apk", "xapk", "apkm")
-                        "Archives" -> ext in setOf("zip", "rar", "7z", "tar", "gz")
-                        else -> true
-                    }
-                }
-            }
-        }
-
+        // Smart File-Type Filter Chips with Real Icons
         androidx.compose.foundation.lazy.LazyRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
-            items(categories) { cat ->
-                val isSelected = selectedCategory == cat
-                Box(
+            items(categories, key = { it.id }) { cat ->
+                val isSelected = selectedCategory == cat.id
+                Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(KronoRadii.Pill))
-                        .background(if (isSelected) KronoColors.ChronoAmberDim else KronoColors.Surface)
+                        .background(if (isSelected) cat.accent.copy(alpha = 0.16f) else KronoColors.Surface)
                         .border(
                             1.dp,
-                            if (isSelected) KronoColors.ChronoAmber else KronoColors.Hairline,
+                            if (isSelected) cat.accent.copy(alpha = 0.7f) else KronoColors.Hairline,
                             RoundedCornerShape(KronoRadii.Pill),
                         )
-                        .clickable { selectedCategory = cat }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .clickable { selectedCategory = cat.id }
+                        .padding(horizontal = 11.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
+                    Icon(
+                        imageVector = cat.icon,
+                        contentDescription = null,
+                        tint = if (isSelected) cat.accent else KronoColors.InkSecondary,
+                        modifier = Modifier.size(15.dp),
+                    )
                     Text(
-                        text = cat,
+                        text = cat.label,
                         fontSize = 12.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) KronoColors.ChronoAmber else KronoColors.InkSecondary,
+                        color = if (isSelected) KronoColors.InkPrimary else KronoColors.InkSecondary,
                     )
                 }
             }
         }
 
-        Spacer(Modifier.height(12.dp))
-        KronoSectionHeader(
-            title = if (selectedCategory == "Tous") "Fichiers téléchargés" else "Fichiers • $selectedCategory",
-            trailing = "${filteredDownloads.size}",
-        )
+        Spacer(Modifier.height(10.dp))
+
+        // Header + Sort Menu
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            val totalSize = remember(filteredDownloads) {
+                filteredDownloads.sumOf { it.totalBytes.coerceAtLeast(it.downloadedBytes) }
+            }
+            Text(
+                text = "${filteredDownloads.size} fichier(s) · ${formatBytes(totalSize)}",
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = KronoColors.InkSecondary,
+            )
+
+            Box {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(KronoRadii.Pill))
+                        .background(KronoColors.Surface)
+                        .border(1.dp, KronoColors.Hairline, RoundedCornerShape(KronoRadii.Pill))
+                        .clickable { showSortMenu = true }
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Sort,
+                        contentDescription = "Trier",
+                        tint = KronoColors.ChronoAmber,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Text(
+                        text = sortMode.label,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = KronoColors.InkPrimary,
+                    )
+                }
+                DropdownMenu(
+                    expanded = showSortMenu,
+                    onDismissRequest = { showSortMenu = false },
+                    containerColor = KronoColors.SurfaceElevated,
+                ) {
+                    DownloadSortMode.entries.forEach { mode ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = mode.label,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = if (mode == sortMode) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (mode == sortMode) KronoColors.ChronoAmber else KronoColors.InkPrimary,
+                                )
+                            },
+                            onClick = {
+                                sortMode = mode
+                                showSortMenu = false
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
         Spacer(Modifier.height(8.dp))
 
         if (filteredDownloads.isEmpty()) {
@@ -256,7 +388,7 @@ fun DownloadsSheetContent(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "Tes vidéos IzyDownloader, images et fichiers IDM apparaîtront ici avec aperçu.",
+                        text = "Vos vidéos, images, PDF et fichiers IDM apparaîtront ici avec lecteur intégré.",
                         fontSize = 12.5.sp,
                         color = KronoColors.InkSecondary,
                     )
@@ -278,12 +410,25 @@ fun DownloadsSheetContent(
                             deleteFromDevice = true
                             pendingDelete = item
                         },
-                        onOpenFile = { onOpenFile(item) },
+                        onOpenFile = { openSmart(item) },
                         onShareFile = { onShareFile(item) },
                     )
                 }
             }
         }
+    }
+
+    val activePreview = previewingItem
+    if (activePreview != null) {
+        KronoIntegratedMediaViewerDialog(
+            item = activePreview,
+            onDismiss = { previewingItem = null },
+            onShare = { onShareFile(activePreview) },
+            onOpenExternal = {
+                previewingItem = null
+                onOpenFile(activePreview)
+            },
+        )
     }
 
     val targetToDelete = pendingDelete
@@ -394,26 +539,41 @@ private fun DownloadItemRow(
         DownloadStatus.FAILED -> KronoColors.AlertTerracotta
     }
 
-    // Real visual thumbnail on the LEFT: real video frame (MediaMetadataRetriever) or image bitmap
+    // Real visual thumbnail on the LEFT: video frame, image preview, OR real APK application icon!
     var previewBitmap by remember(item.outputPath, isCompleted) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(item.outputPath, isCompleted) {
-        if (isCompleted && (fileCategory == "IMAGE" || fileCategory == "VIDEO")) {
+        if (isCompleted && (fileCategory == "IMAGE" || fileCategory == "VIDEO" || ext == "apk")) {
             previewBitmap = withContext(Dispatchers.IO) {
                 runCatching {
                     val file = File(item.outputPath)
                     if (!file.exists()) return@runCatching null
-                    if (fileCategory == "VIDEO") {
-                        val retriever = MediaMetadataRetriever()
-                        try {
-                            retriever.setDataSource(file.absolutePath)
-                            retriever.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                                ?: retriever.getFrameAtTime(0L)
-                        } finally {
-                            runCatching { retriever.release() }
+                    when {
+                        ext == "apk" -> {
+                            val pm = context.packageManager
+                            val pkgInfo = pm.getPackageArchiveInfo(file.absolutePath, 0)
+                            val appInfo = pkgInfo?.applicationInfo
+                            if (appInfo != null) {
+                                appInfo.sourceDir = file.absolutePath
+                                appInfo.publicSourceDir = file.absolutePath
+                                appInfo.loadIcon(pm)?.toBitmap(128, 128)
+                            } else {
+                                null
+                            }
                         }
-                    } else {
-                        val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
-                        BitmapFactory.decodeFile(file.absolutePath, opts)
+                        fileCategory == "VIDEO" -> {
+                            val retriever = MediaMetadataRetriever()
+                            try {
+                                retriever.setDataSource(file.absolutePath)
+                                retriever.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                                    ?: retriever.getFrameAtTime(0L)
+                            } finally {
+                                runCatching { retriever.release() }
+                            }
+                        }
+                        else -> {
+                            val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
+                            BitmapFactory.decodeFile(file.absolutePath, opts)
+                        }
                     }
                 }.getOrNull()
             }

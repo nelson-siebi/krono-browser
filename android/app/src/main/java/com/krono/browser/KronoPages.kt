@@ -34,6 +34,12 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -239,31 +245,36 @@ fun AdvancedSettingsPage(
 
                     SettingsGroupCard(
                         title = "Apparence & Accueil",
-                        subtitle = "${settings.themePreference.label} • ${settings.startBackground.label} • Bulle IA ${if (settings.voiceOrbEnabled) "ON" else "OFF"}",
+                        subtitle = "${settings.themePreference.label} / ${settings.startBackground.label} / IA Vocale ${if (settings.voiceOrbEnabled) "ON" else "OFF"}",
+                        icon = Icons.Rounded.Palette,
                         accent = KronoColors.ChronoAmber,
                         onClick = { activeGroup = "APPEARANCE" },
                     )
                     SettingsGroupCard(
                         title = "Moteur & Navigation",
-                        subtitle = "${settings.searchEngine.displayName} • ${if (settings.desktopModeByDefault) "Mode PC" else "Mode Mobile"}",
+                        subtitle = "${settings.searchEngine.displayName} / ${if (settings.desktopModeByDefault) "Mode PC" else "Mode Mobile"}",
+                        icon = Icons.Rounded.TravelExplore,
                         accent = Color(0xFF06B6D4),
                         onClick = { activeGroup = "NAVIGATION" },
                     )
                     SettingsGroupCard(
                         title = "Tâches Longues & Batterie",
-                        subtitle = "${if (isBatteryExempt) "Doze OK" else "Doze actif"} • Gel auto ${if (settings.autoFreezeRestoredTabs) "ON" else "OFF"}",
+                        subtitle = "${if (isBatteryExempt) "Doze OK" else "Doze actif"} / Gel auto ${if (settings.autoFreezeRestoredTabs) "ON" else "OFF"}",
+                        icon = Icons.Rounded.Bolt,
                         accent = KronoColors.SignalEmerald,
                         onClick = { activeGroup = "PERFORMANCE" },
                     )
                     SettingsGroupCard(
                         title = "Confidentialité & Données",
-                        subtitle = if (settings.trackingProtectionStrict) "Protection stricte • Nettoyage par site" else "Protection standard • Cookies & cache",
+                        subtitle = if (settings.trackingProtectionStrict) "Protection stricte / Nettoyage par site" else "Protection standard / Cookies & cache",
+                        icon = Icons.Rounded.Shield,
                         accent = Color(0xFF8B5CF6),
                         onClick = { activeGroup = "PRIVACY" },
                     )
                     SettingsGroupCard(
                         title = "Mises à jour & À propos",
-                        subtitle = "v${updateState.currentVersion} • ABI ${KronoUpdateManager.preferredAbiTag()}",
+                        subtitle = "v${updateState.currentVersion} / ABI ${KronoUpdateManager.preferredAbiTag()}",
+                        icon = Icons.Rounded.SystemUpdate,
                         accent = Color(0xFF3B82F6),
                         onClick = { activeGroup = "ABOUT" },
                     )
@@ -699,6 +710,7 @@ fun AdvancedSettingsPage(
 private fun SettingsGroupCard(
     title: String,
     subtitle: String,
+    icon: ImageVector,
     accent: Color,
     onClick: () -> Unit,
 ) {
@@ -709,15 +721,24 @@ private fun SettingsGroupCard(
             .background(KronoColors.Surface)
             .border(1.dp, KronoColors.Hairline, RoundedCornerShape(KronoRadii.Card))
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 14.dp),
+            .padding(horizontal = 13.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .size(10.dp)
-                .clip(CircleShape)
-                .background(accent),
-        )
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(accent.copy(alpha = 0.14f))
+                .border(1.dp, accent.copy(alpha = 0.28f), RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(20.dp),
+            )
+        }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -736,10 +757,11 @@ private fun SettingsGroupCard(
             )
         }
         Spacer(Modifier.width(8.dp))
-        Text(
-            text = "›",
-            fontSize = 22.sp,
-            color = KronoColors.InkMuted,
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = KronoColors.InkMuted,
+            modifier = Modifier.size(20.dp),
         )
     }
 }

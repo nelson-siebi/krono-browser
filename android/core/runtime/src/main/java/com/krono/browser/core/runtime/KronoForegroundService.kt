@@ -270,7 +270,7 @@ class KronoForegroundService : Service() {
 
             return NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.stat_sys_download)
-                .setLargeIcon(buildFileTypeBadgeBitmap(downloadFileName))
+                .setLargeIcon(buildFileTypeBadgeBitmap(this, downloadFileName))
                 .setContentTitle(title)
                 .setContentText(contentText)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(contentText))
@@ -421,7 +421,7 @@ class KronoForegroundService : Service() {
                 val catLabel = detectFileCategoryLabel(fileName)
                 val notification = NotificationCompat.Builder(context, CHANNEL_DONE_ID)
                     .setSmallIcon(android.R.drawable.stat_sys_download_done)
-                    .setLargeIcon(buildFileTypeBadgeBitmap(fileName))
+                    .setLargeIcon(buildFileTypeBadgeBitmap(context, fileName))
                     .setContentTitle("$catLabel téléchargé")
                     .setContentText("$fileName (${formatBytes(sizeBytes)}) • Enregistré dans Téléchargements/Krono")
                     .setAutoCancel(true)
@@ -462,7 +462,7 @@ class KronoForegroundService : Service() {
             }
         }
 
-        private fun buildFileTypeBadgeBitmap(fileName: String): android.graphics.Bitmap {
+        private fun buildFileTypeBadgeBitmap(context: Context, fileName: String): android.graphics.Bitmap {
             val ext = fileName.substringAfterLast('.', "").lowercase()
             val (bgHex, shortTag) = when (ext) {
                 "mp4", "mkv", "webm", "mov", "avi", "m4v" -> 0xFF4F46E5.toInt() to (ext.uppercase().take(4).ifBlank { "VID" })
@@ -483,20 +483,33 @@ class KronoForegroundService : Service() {
             val rect = android.graphics.RectF(4f, 4f, size - 4f, size - 4f)
             canvas.drawRoundRect(rect, 30f, 30f, bgPaint)
 
-            // Crisp corner fold accent
             val accentPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0x33FFFFFF
+                color = 0x26FFFFFF
             }
-            canvas.drawRoundRect(android.graphics.RectF(18f, 18f, size - 18f, 44f), 10f, 10f, accentPaint)
+            canvas.drawRoundRect(android.graphics.RectF(16f, 16f, size - 16f, 42f), 10f, 10f, accentPaint)
 
             val textPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                 color = android.graphics.Color.WHITE
-                textSize = if (shortTag.length <= 3) 38f else 31f
+                textSize = if (shortTag.length <= 3) 36f else 29f
                 typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
                 textAlign = android.graphics.Paint.Align.CENTER
             }
-            val yPos = (size / 2f) - ((textPaint.descent() + textPaint.ascent()) / 2f) + 12f
+            val yPos = (size / 2f) - ((textPaint.descent() + textPaint.ascent()) / 2f) + 6f
             canvas.drawText(shortTag, size / 2f, yPos, textPaint)
+
+            // Draw real Krono app logo medallion in bottom-right corner
+            runCatching {
+                val appIcon = context.packageManager.getApplicationIcon(context.packageName)
+                val badgeSize = 44
+                val left = size - badgeSize - 4
+                val top = size - badgeSize - 4
+                val ringPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xFF0B1120.toInt()
+                }
+                canvas.drawCircle(left + badgeSize / 2f, top + badgeSize / 2f, badgeSize / 2f + 2f, ringPaint)
+                appIcon.setBounds(left + 3, top + 3, left + badgeSize - 3, top + badgeSize - 3)
+                appIcon.draw(canvas)
+            }
             return bmp
         }
 
