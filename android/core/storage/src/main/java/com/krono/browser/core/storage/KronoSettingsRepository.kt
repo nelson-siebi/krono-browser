@@ -60,6 +60,7 @@ data class KronoSettings(
     val wakeLockByDefault: Boolean = false,
     val autoFreezeRestoredTabs: Boolean = true,
     val voiceOrbEnabled: Boolean = true,
+    val izyAutoBypassEnabled: Boolean = true,
 )
 
 class KronoSettingsRepository(appContext: Context) {
@@ -98,6 +99,7 @@ class KronoSettingsRepository(appContext: Context) {
             wakeLockByDefault = prefs.getBoolean(KEY_WAKELOCK_DEFAULT, false),
             autoFreezeRestoredTabs = prefs.getBoolean(KEY_AUTO_FREEZE, true),
             voiceOrbEnabled = prefs.getBoolean(KEY_VOICE_ORB, true),
+            izyAutoBypassEnabled = prefs.getBoolean(KEY_IZY_AUTO_BYPASS, true),
         )
     }
 
@@ -113,6 +115,7 @@ class KronoSettingsRepository(appContext: Context) {
             .putBoolean(KEY_WAKELOCK_DEFAULT, s.wakeLockByDefault)
             .putBoolean(KEY_AUTO_FREEZE, s.autoFreezeRestoredTabs)
             .putBoolean(KEY_VOICE_ORB, s.voiceOrbEnabled)
+            .putBoolean(KEY_IZY_AUTO_BYPASS, s.izyAutoBypassEnabled)
             .apply()
     }
 
@@ -128,5 +131,6 @@ class KronoSettingsRepository(appContext: Context) {
         private const val KEY_WAKELOCK_DEFAULT = "wakelock_default"
         private const val KEY_AUTO_FREEZE = "auto_freeze"
         private const val KEY_VOICE_ORB = "voice_orb_enabled"
+        private const val KEY_IZY_AUTO_BYPASS = "izy_auto_bypass"
     }
 }

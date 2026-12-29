@@ -665,7 +665,7 @@ private fun KronoBrowserShell(
                         uiState = izyState,
                         currentTabUrl = focusedTab?.takeIf { !it.isStartPage }?.url,
                         onInputChange = { izyManager.setInputUrl(it) },
-                        onAnalyze = { url -> izyManager.analyzeUrl(url) },
+                        onAnalyze = { url -> izyManager.analyzeUrl(url, autoBypassEnabled = settings.izyAutoBypassEnabled) },
                         onUpdateNetworkConfig = { apiBase, useSession, proxy, cookies ->
                             izyManager.updateNetworkConfig(apiBase, useSession, proxy, cookies)
                         },
@@ -855,7 +855,7 @@ private fun KronoBrowserShell(
                             .clickable {
                                 val izy = izyDownloaderProvider()
                                 izy.setInputUrl(focusedTab.url)
-                                izy.analyzeUrl(focusedTab.url)
+                                izy.analyzeUrl(focusedTab.url, autoBypassEnabled = settings.izyAutoBypassEnabled)
                                 currentPage = KronoPageRoute.IZY_DOWNLOADER
                             }
                             .padding(horizontal = 16.dp, vertical = 9.dp),

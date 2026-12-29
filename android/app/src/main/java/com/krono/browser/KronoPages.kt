@@ -402,6 +402,12 @@ fun AdvancedSettingsPage(
 
                     Spacer(Modifier.height(4.dp))
                     SettingToggleRow(
+                        title = "Contournement auto IzyDownloader (YouTube)",
+                        subtitle = "Résout automatiquement les blocages YouTube via votre connexion locale sans rien configurer",
+                        checked = settings.izyAutoBypassEnabled,
+                        onCheckedChange = { v -> onUpdateSettings { it.copy(izyAutoBypassEnabled = v) } },
+                    )
+                    SettingToggleRow(
                         title = "Mode PC (Desktop) par défaut",
                         subtitle = "Charge automatiquement les sites en version ordinateur",
                         checked = settings.desktopModeByDefault,

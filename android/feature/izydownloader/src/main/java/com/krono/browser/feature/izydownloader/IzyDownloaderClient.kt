@@ -90,7 +90,7 @@ class IzyDownloaderManager {
         }
     }
 
-    fun analyzeUrl(rawUrl: String) {
+    fun analyzeUrl(rawUrl: String, autoBypassEnabled: Boolean = true) {
         val cleaned = rawUrl.trim()
         if (cleaned.isEmpty()) {
             _state.update { it.copy(errorMessage = "Colle un lien vidéo valide (YouTube, TikTok, Instagram, Facebook, X…).") }
@@ -114,7 +114,17 @@ class IzyDownloaderManager {
         scope.launch {
             try {
                 val cfg = _state.value
-                val metadata = fetchMetadata(cleaned, cfg)
+                val metadata = try {
+                    fetchMetadata(cleaned, cfg)
+                } catch (primaryErr: Exception) {
+                    val ytId = if (autoBypassEnabled) extractYouTubeVideoId(cleaned) else null
+                    if (ytId != null) {
+                        // Automatic silent bypass via user's own residential IP (Innertube Android/iOS client)
+                        fetchYouTubeDirectMetadata(ytId, cleaned) ?: throw primaryErr
+                    } else {
+                        throw primaryErr
+                    }
+                }
                 _state.update { cur ->
                     val nextRecent = (listOf(cleaned) + cur.recentUrls.filterNot { it == cleaned }).take(6)
                     cur.copy(
@@ -148,7 +158,7 @@ class IzyDownloaderManager {
                     rawErr.contains("403", ignoreCase = true) ||
                     rawErr.contains("youtube", ignoreCase = true)
                 ) {
-                    "$rawErr\n\nAstuce : YouTube bloque parfois l'IP du serveur distant. Ouvre l'icône Réglages (⚙) ci-dessus pour renseigner un proxy, un serveur perso/Colab ou tes cookies de session."
+                    "$rawErr\n\nAstuce : vérifiez que « Contournement auto IzyDownloader » est activé dans Paramètres ou configurez un proxy dans ⚙ Proxy."
                 } else {
                     rawErr
                 }
@@ -164,6 +174,10 @@ class IzyDownloaderManager {
     }
 
     fun buildDownloadUrl(media: IzyMediaMetadata, format: IzyFormatItem): String {
+        // Direct device-extracted streams download straight from CDN on the phone's own IP!
+        if (!format.directUrl.isNullOrBlank() && !format.needsMerge && media.platform.contains("Direct", ignoreCase = true)) {
+            return format.directUrl
+        }
         val enc = { s: String -> URLEncoder.encode(s, "UTF-8") }
         val apiBase = _state.value.apiBaseUrl.trimEnd('/').ifBlank { API_BASE }
         val base = StringBuilder("$apiBase/api/v1/download")
@@ -309,8 +323,145 @@ class IzyDownloaderManager {
         }.getOrNull()
     }
 
+    private suspend fun fetchYouTubeDirectMetadata(videoId: String, originalUrl: String): IzyMediaMetadata? = withContext(Dispatchers.IO) {
+        val clients = listOf(
+            Triple("ANDROID_VR", "1.60.19", "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"),
+            Triple("IOS", "19.45.4", "com.google.ios.youtube/19.45.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X;)"),
+        )
+        for ((clientName, clientVersion, ua) in clients) {
+            val result = runCatching {
+                val conn = (URL("https://www.youtube.com/youtubei/v1/player?prettyPrint=false").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 12_000
+                    readTimeout = 20_000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("User-Agent", ua)
+                    setRequestProperty("Origin", "https://www.youtube.com")
+                }
+                try {
+                    val body = JSONObject().apply {
+                        put("videoId", videoId)
+                        put("contentCheckOk", true)
+                        put("racyCheckOk", true)
+                        put(
+                            "context",
+                            JSONObject().put(
+                                "client",
+                                JSONObject()
+                                    .put("clientName", clientName)
+                                    .put("clientVersion", clientVersion)
+                                    .put("hl", "fr")
+                                    .put("gl", "FR"),
+                            ),
+                        )
+                    }
+                    conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                    if (conn.responseCode !in 200..299) return@runCatching null
+                    val raw = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    val root = JSONObject(raw)
+                    val playability = root.optJSONObject("playabilityStatus")?.optString("status") ?: ""
+                    if (playability != "OK") return@runCatching null
+
+                    val details = root.optJSONObject("videoDetails") ?: return@runCatching null
+                    val streaming = root.optJSONObject("streamingData") ?: return@runCatching null
+                    val title = details.optString("title", "Vidéo YouTube")
+                    val author = details.optString("author", "YouTube")
+                    val lenSec = details.optString("lengthSeconds", "0").toLongOrNull() ?: 0L
+                    val durationStr = if (lenSec > 0) "%d:%02d".format(lenSec / 60, lenSec % 60) else "--:--"
+
+                    val videos = ArrayList<IzyFormatItem>()
+                    val audios = ArrayList<IzyFormatItem>()
+
+                    fun parseStreamArray(arr: JSONArray?) {
+                        if (arr == null) return
+                        for (i in 0 until arr.length()) {
+                            val f = arr.optJSONObject(i) ?: continue
+                            val directUrl = f.optString("url").takeIf { it.isNotBlank() } ?: continue
+                            val mime = f.optString("mimeType", "")
+                            val itag = f.optInt("itag", i).toString()
+                            val sizeBytes = f.optString("contentLength").toLongOrNull()
+                            val sizeHuman = if (sizeBytes != null && sizeBytes > 0) {
+                                "%.1f Mo".format(sizeBytes / (1024.0 * 1024.0))
+                            } else {
+                                "Direct"
+                            }
+                            if (mime.startsWith("video/")) {
+                                val qLabel = f.optString("qualityLabel").ifBlank { f.optString("quality", "HD") }
+                                val ext = if (mime.contains("webm")) "webm" else "mp4"
+                                videos.add(
+                                    IzyFormatItem(
+                                        formatId = itag,
+                                        label = "$qLabel (${ext.uppercase()})",
+                                        quality = qLabel,
+                                        ext = ext,
+                                        type = "video",
+                                        filesizeHuman = sizeHuman,
+                                        filesizeBytes = sizeBytes,
+                                        directUrl = directUrl,
+                                        needsMerge = false,
+                                    ),
+                                )
+                            } else if (mime.startsWith("audio/")) {
+                                val ext = if (mime.contains("mp4")) "m4a" else "webm"
+                                val kbps = (f.optInt("averageBitrate", 128000) / 1000).coerceAtLeast(64)
+                                audios.add(
+                                    IzyFormatItem(
+                                        formatId = itag,
+                                        label = "Audio ${kbps} kbps (${ext.uppercase()})",
+                                        quality = "${kbps}kbps",
+                                        ext = ext,
+                                        type = "audio",
+                                        filesizeHuman = sizeHuman,
+                                        filesizeBytes = sizeBytes,
+                                        directUrl = directUrl,
+                                        needsMerge = false,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+
+                    parseStreamArray(streaming.optJSONArray("formats"))
+                    parseStreamArray(streaming.optJSONArray("adaptiveFormats"))
+
+                    if (videos.isEmpty() && audios.isEmpty()) return@runCatching null
+
+                    IzyMediaMetadata(
+                        id = videoId,
+                        url = originalUrl,
+                        title = title,
+                        durationHuman = durationStr,
+                        thumbnailUrl = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg",
+                        uploader = author,
+                        platform = "YouTube Direct Auto",
+                        isPlaylist = false,
+                        videoFormats = videos.distinctBy { it.quality }.take(6),
+                        audioFormats = audios.distinctBy { it.quality }.take(4),
+                    )
+                } finally {
+                    conn.disconnect()
+                }
+            }.getOrNull()
+            if (result != null) return@withContext result
+        }
+        null
+    }
+
     companion object {
         const val API_BASE = "https://izydownloader.yellowbooster.site"
+
+        fun extractYouTubeVideoId(url: String?): String? {
+            if (url.isNullOrBlank()) return null
+            val patterns = listOf(
+                Regex("(?:youtube\\.com/watch\\?.*v=|youtu\\.be/|youtube\\.com/shorts/|youtube\\.com/embed/)([A-Za-z0-9_-]{11})"),
+            )
+            for (p in patterns) {
+                val m = p.find(url)
+                if (m != null) return m.groupValues[1]
+            }
+            return null
+        }
 
         fun detectPlatformLabel(url: String?): String? {
             if (url.isNullOrBlank()) return null
