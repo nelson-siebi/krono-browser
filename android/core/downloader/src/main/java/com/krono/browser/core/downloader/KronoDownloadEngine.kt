@@ -251,9 +251,16 @@ class KronoDownloadEngine(
             try {
                 val current = _downloads.value.firstOrNull { it.id == taskId } ?: return@launch
 
-                // 1. Always probe real Content-Length, Range support, Content-Type & filename!
+                // 1. Probe real Content-Length & Range support (skip HEAD on server-merged /api/v1/download
+                // so we never trigger a duplicate ffmpeg merge on the server!)
+                val isServerMergeStream = current.url.contains("/api/v1/download", ignoreCase = true)
+                val isYouTubeCdn = current.url.contains("googlevideo.com", ignoreCase = true)
                 val planned = if (current.segments.isEmpty()) {
-                    val probe = probeRemoteFile(current.url)
+                    val probe = if (isServerMergeStream) {
+                        ProbeResult(contentLength = 0L, supportsRange = false)
+                    } else {
+                        probeRemoteFile(current.url)
+                    }
                     val resolvedName = refineFileNameWithProbe(
                         currentName = current.fileName,
                         dispositionName = probe.dispositionFileName,
@@ -264,12 +271,11 @@ class KronoDownloadEngine(
                         ?: appContext.filesDir
                     val resolvedPath = File(dir, resolvedName).absolutePath
 
-                    val effectiveSegments = if (current.requestedSegments <= 1) {
-                        1
-                    } else if (probe.supportsRange) {
-                        current.requestedSegments
-                    } else {
-                        1
+                    val effectiveSegments = when {
+                        isServerMergeStream || current.requestedSegments <= 1 -> 1
+                        isYouTubeCdn && probe.supportsRange -> minOf(current.requestedSegments, 2)
+                        probe.supportsRange -> current.requestedSegments
+                        else -> 1
                     }
                     val segs = planSegments(
                         totalBytes = probe.contentLength,
@@ -445,10 +451,11 @@ class KronoDownloadEngine(
             val hasKnownEnd = segment.endByte >= resumeStart
             val requestRange = (supportsRange || writtenForSegment > 0L) && (hasKnownEnd || writtenForSegment > 0L)
 
+            val isMergeUrl = url.contains("/api/v1/download", ignoreCase = true)
             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                connectTimeout = 18_000
-                readTimeout = 30_000
+                connectTimeout = 20_000
+                readTimeout = if (isMergeUrl) 120_000 else 45_000
                 instanceFollowRedirects = true
                 setRequestProperty("User-Agent", BROWSER_USER_AGENT)
                 setRequestProperty("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
