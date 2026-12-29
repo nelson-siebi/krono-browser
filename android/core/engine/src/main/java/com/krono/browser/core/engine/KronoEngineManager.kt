@@ -532,13 +532,23 @@ class KronoEngineManager(
             } else {
                 GeckoSessionSettings.USER_AGENT_MODE_MOBILE
             }
+            session.settings.viewportMode = if (profile.isDesktopViewport) {
+                GeckoSessionSettings.VIEWPORT_MODE_DESKTOP
+            } else {
+                GeckoSessionSettings.VIEWPORT_MODE_MOBILE
+            }
             session.settings.userAgentOverride = profile.customUserAgent
-            if (!tab.isStartPage) {
+            if (!tab.isStartPage && tab.url.isNotBlank()) {
                 updateTab(tabId) { it.copy(isLoading = true, progress = 15) }
                 if (tabId in deadSessionTabIds || !session.isOpen) {
-                    recoverDeadSession(tabId)?.loadUri(tab.url)
+                    recoverDeadSession(tabId)?.load(
+                        GeckoSession.Loader().uri(tab.url).flags(GeckoSession.LOAD_FLAGS_BYPASS_CACHE),
+                    )
                 } else {
-                    session.reload()
+                    // Force fresh HTTP request with new User-Agent header & desktop/mobile viewport
+                    session.load(
+                        GeckoSession.Loader().uri(tab.url).flags(GeckoSession.LOAD_FLAGS_BYPASS_CACHE),
+                    )
                 }
             }
         }
@@ -745,6 +755,10 @@ class KronoEngineManager(
             .userAgentMode(
                 if (effectiveDesktop) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP
                 else GeckoSessionSettings.USER_AGENT_MODE_MOBILE,
+            )
+            .viewportMode(
+                if (effectiveDesktop) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP
+                else GeckoSessionSettings.VIEWPORT_MODE_MOBILE,
             )
         if (!userAgentProfile.customUserAgent.isNullOrBlank()) {
             settingsBuilder.userAgentOverride(userAgentProfile.customUserAgent)

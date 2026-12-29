@@ -666,6 +666,9 @@ private fun KronoBrowserShell(
                         currentTabUrl = focusedTab?.takeIf { !it.isStartPage }?.url,
                         onInputChange = { izyManager.setInputUrl(it) },
                         onAnalyze = { url -> izyManager.analyzeUrl(url) },
+                        onUpdateNetworkConfig = { apiBase, useSession, proxy, cookies ->
+                            izyManager.updateNetworkConfig(apiBase, useSession, proxy, cookies)
+                        },
                         onDownloadFormat = { media, format ->
                             onEnsureNotificationPermission()
                             val downloadUrl = izyManager.buildDownloadUrl(media, format)
@@ -1727,9 +1730,11 @@ private class PullToRefreshGeckoContainer(
     private val onRefresh: () -> Unit,
 ) : FrameLayout(context) {
 
+    private var startX = 0f
     private var startY = 0f
     private var trackingPull = false
-    private val triggerThresholdPx = 175f
+    private val startSlopPx = 95f
+    private val triggerThresholdPx = 285f
 
     init {
         addView(geckoView)
@@ -1738,30 +1743,38 @@ private class PullToRefreshGeckoContainer(
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                if (isAtTop()) {
+                if (ev.pointerCount == 1 && isAtTop()) {
+                    startX = ev.rawX
                     startY = ev.rawY
                     trackingPull = true
                 } else {
                     trackingPull = false
                 }
             }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                trackingPull = false
+                onPullProgress(0f)
+            }
             MotionEvent.ACTION_MOVE -> {
                 if (trackingPull) {
+                    val dx = kotlin.math.abs(ev.rawX - startX)
                     val dy = ev.rawY - startY
-                    if (dy > 24f && isAtTop()) {
-                        val progress = ((dy - 24f) / triggerThresholdPx).coerceIn(0f, 1.15f)
-                        onPullProgress(progress)
-                    } else if (dy < -10f) {
+                    // Immediately cancel pull tracking if user scrolls up (dy < 0), moves horizontally, or page is not at top
+                    if (dy <= 0f || dx > 42f || !isAtTop()) {
                         trackingPull = false
                         onPullProgress(0f)
+                    } else if (dy > startSlopPx && dy > dx * 2.2f) {
+                        val progress = ((dy - startSlopPx) / (triggerThresholdPx - startSlopPx)).coerceIn(0f, 1.15f)
+                        onPullProgress(progress)
                     }
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 if (trackingPull) {
                     val dy = ev.rawY - startY
+                    val dx = kotlin.math.abs(ev.rawX - startX)
                     trackingPull = false
-                    if (ev.actionMasked == MotionEvent.ACTION_UP && dy > (triggerThresholdPx + 24f) && isAtTop()) {
+                    if (ev.actionMasked == MotionEvent.ACTION_UP && dy > triggerThresholdPx && dy > dx * 2.2f && isAtTop()) {
                         onRefresh()
                     } else {
                         onPullProgress(0f)

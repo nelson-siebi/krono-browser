@@ -4,19 +4,19 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import com.krono.browser.core.designsystem.KronoRadii
-import com.krono.browser.core.engine.DeviceUserAgentProfile
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
@@ -25,30 +25,44 @@ import androidx.compose.material.icons.rounded.DesktopWindows
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.LaptopMac
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.PhoneIphone
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.TabletMac
 import androidx.compose.material.icons.rounded.ViewAgenda
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.krono.browser.core.designsystem.KronoActionChip
 import com.krono.browser.core.designsystem.KronoColors
-import com.krono.browser.core.designsystem.KronoQuickTile
+import com.krono.browser.core.designsystem.KronoRadii
 import com.krono.browser.core.designsystem.KronoSheetHandle
+import com.krono.browser.core.engine.DeviceUserAgentProfile
 import com.krono.browser.core.engine.KronoBrowserState
 import com.krono.browser.core.runtime.RuntimeMetrics
 
 /**
- * Polished Chrome/Brave-class Quick Tools Bottom Sheet:
- * Clean 3x3 icon tile grid + concise RAM/Battery status + Doze/CPU Lock controls.
+ * Flagship Arc / iOS Control Center inspired Krono Menu:
+ * - Telemetry Glass Header with live RAM, Battery, Uptime & quick Theme switch
+ * - Medallion Squircle Action Grid with color-coded icon accents
+ * - Visual Multi-Device User-Agent Selector (Android / Windows / macOS / iPhone / iPad)
+ * - System Protection Controls (Doze, CPU Lock, Release All)
  */
 @Composable
 fun TaskControlSheetContent(
@@ -84,70 +98,91 @@ fun TaskControlSheetContent(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(KronoColors.Surface)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .background(KronoColors.Canvas)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
         KronoSheetHandle()
 
+        // 1. Telemetry Glass Header Card
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color(0xFF2563EB).copy(alpha = 0.14f),
+                            Color(0xFF06B6D4).copy(alpha = 0.10f),
+                        ),
+                    ),
+                )
+                .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.25f), RoundedCornerShape(18.dp))
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Menu Krono",
-                    fontSize = 18.sp,
+                    text = "Centre de contrôle Krono",
+                    fontSize = 16.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = KronoColors.InkPrimary,
                 )
-                val batPart = if (metrics.batteryPercent >= 0) {
-                    "Bat ${metrics.batteryPercent}%"
-                } else {
-                    "Bat --%"
-                }
+                Spacer(Modifier.height(3.dp))
+                val batPart = if (metrics.batteryPercent >= 0) "${metrics.batteryPercent}%" else "--%"
                 val timePart = if (metrics.isServiceRunning) " • $uptimeStr" else ""
                 Text(
-                    text = "RAM ${metrics.totalPssMb} Mo • $batPart$timePart",
+                    text = "RAM ${metrics.totalPssMb} Mo • Batterie $batPart$timePart",
                     fontSize = 12.sp,
                     color = KronoColors.InkSecondary,
                 )
             }
 
-            KronoActionChip(
-                label = if (isDarkTheme) "Clair" else "Sombre",
-                icon = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                active = false,
-                onClick = onToggleTheme,
-            )
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(KronoColors.Surface)
+                    .border(1.dp, KronoColors.HairlineStrong, CircleShape)
+                    .clickable(onClick = onToggleTheme),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                    contentDescription = "Changer de thème",
+                    tint = KronoColors.ChronoAmber,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(14.dp))
 
-        // Row 1: Browser Core Power Features
+        // 2. Flagship Medallion Action Grid (3x3)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            KronoQuickTile(
+            MenuMedallionTile(
                 label = "Tâche Longue",
                 icon = Icons.Rounded.Bolt,
+                accent = Color(0xFFF59E0B),
                 active = isCurrentPinned,
                 onClick = onTogglePinCurrentTab,
                 modifier = Modifier.weight(1f),
             )
-            KronoQuickTile(
+            MenuMedallionTile(
                 label = if (browserState.isSplitScreen) "Quitter Split" else "Écran partagé",
                 icon = Icons.Rounded.ViewAgenda,
+                accent = Color(0xFF06B6D4),
                 active = browserState.isSplitScreen,
-                activeColor = KronoColors.FrozenIce,
-                activeBg = KronoColors.FrozenIceDim,
                 onClick = onToggleSplitScreen,
                 modifier = Modifier.weight(1f),
             )
-            KronoQuickTile(
+            MenuMedallionTile(
                 label = "Mode PC",
                 icon = Icons.Rounded.DesktopWindows,
+                accent = Color(0xFF3B82F6),
                 active = isDesktop,
                 onClick = onToggleDesktopModeCurrentTab,
                 modifier = Modifier.weight(1f),
@@ -156,99 +191,114 @@ fun TaskControlSheetContent(
 
         Spacer(Modifier.height(10.dp))
 
-        // Row 2: Media & Extensions
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            KronoQuickTile(
+            MenuMedallionTile(
                 label = "IzyDownloader",
                 icon = Icons.Rounded.Movie,
-                active = true,
-                activeColor = KronoColors.ChronoAmber,
-                activeBg = KronoColors.ChronoAmberDim,
+                accent = Color(0xFF4F46E5),
+                active = false,
                 onClick = onOpenIzyDownloader,
                 modifier = Modifier.weight(1f),
             )
-            KronoQuickTile(
+            MenuMedallionTile(
                 label = if (activeDownloadCount > 0) "IDM ($activeDownloadCount)" else "Télécharg.",
                 icon = Icons.Rounded.Download,
+                accent = Color(0xFF10B981),
                 active = activeDownloadCount > 0,
-                activeColor = KronoColors.SignalEmerald,
-                activeBg = KronoColors.SignalEmeraldDim,
                 onClick = onOpenDownloads,
                 modifier = Modifier.weight(1f),
             )
-            KronoQuickTile(
-                label = "Extensions",
-                icon = Icons.Rounded.Extension,
+            MenuMedallionTile(
+                label = "Assistant IA",
+                icon = Icons.Rounded.AutoAwesome,
+                accent = Color(0xFF8B5CF6),
                 active = false,
-                onClick = onOpenExtensions,
+                onClick = onOpenAi,
                 modifier = Modifier.weight(1f),
             )
         }
 
         Spacer(Modifier.height(10.dp))
 
-        // Row 3: Dedicated Pages (History, AI, Settings)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            KronoQuickTile(
+            MenuMedallionTile(
+                label = "Extensions",
+                icon = Icons.Rounded.Extension,
+                accent = Color(0xFF0EA5E9),
+                active = false,
+                onClick = onOpenExtensions,
+                modifier = Modifier.weight(1f),
+            )
+            MenuMedallionTile(
                 label = "Historique",
                 icon = Icons.Rounded.History,
+                accent = Color(0xFF64748B),
                 active = false,
                 onClick = onOpenHistory,
                 modifier = Modifier.weight(1f),
             )
-            KronoQuickTile(
-                label = "Assistant IA",
-                icon = Icons.Rounded.AutoAwesome,
-                active = false,
-                onClick = onOpenAi,
-                modifier = Modifier.weight(1f),
-            )
-            KronoQuickTile(
+            MenuMedallionTile(
                 label = "Paramètres",
                 icon = Icons.Rounded.Settings,
+                accent = Color(0xFF6366F1),
                 active = false,
                 onClick = onOpenSettings,
                 modifier = Modifier.weight(1f),
             )
         }
 
-        Spacer(Modifier.height(14.dp))
-
-        // Per-Page User-Agent Device Identity Selector (Android / Windows / macOS / iPhone / iPad)
+        // 3. Visual Multi-Device User-Agent Selector Strip
         if (focusedTab != null && !focusedTab.isStartPage) {
+            Spacer(Modifier.height(16.dp))
             Text(
-                text = "Identité appareil (User-Agent) pour cette page",
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = KronoColors.InkSecondary,
+                text = "IDENTITÉ APPAREIL (USER-AGENT)",
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.8.sp,
+                color = KronoColors.InkMuted,
             )
-            Spacer(Modifier.height(7.dp))
+            Spacer(Modifier.height(8.dp))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 DeviceUserAgentProfile.entries.forEach { profile ->
                     val selected = focusedTab.userAgentProfile == profile
-                    Box(
+                    val icon = when (profile) {
+                        DeviceUserAgentProfile.ANDROID_MOBILE -> Icons.Rounded.PhoneAndroid
+                        DeviceUserAgentProfile.WINDOWS_DESKTOP -> Icons.Rounded.DesktopWindows
+                        DeviceUserAgentProfile.MACOS_DESKTOP -> Icons.Rounded.LaptopMac
+                        DeviceUserAgentProfile.IPHONE_IOS -> Icons.Rounded.PhoneIphone
+                        DeviceUserAgentProfile.IPAD_TABLET -> Icons.Rounded.TabletMac
+                    }
+                    Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(KronoRadii.Pill))
-                            .background(if (selected) KronoColors.ChronoAmberDim else KronoColors.SurfaceElevated)
+                            .background(if (selected) KronoColors.ChronoAmberDim else KronoColors.Surface)
                             .border(
                                 1.dp,
                                 if (selected) KronoColors.ChronoAmber else KronoColors.Hairline,
                                 RoundedCornerShape(KronoRadii.Pill),
                             )
                             .clickable { onSelectUserAgentProfile(profile) }
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = if (selected) KronoColors.ChronoAmber else KronoColors.InkSecondary,
+                            modifier = Modifier.size(16.dp),
+                        )
                         Text(
                             text = profile.shortLabel,
                             fontSize = 12.sp,
@@ -258,42 +308,132 @@ fun TaskControlSheetContent(
                     }
                 }
             }
-            Spacer(Modifier.height(14.dp))
         }
 
-        // Bottom System Protection Row (Doze, CPU Lock, Release All)
+        Spacer(Modifier.height(14.dp))
+
+        // 4. System Protection Bar (Doze, CPU Lock, Release All)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            KronoActionChip(
+            SystemGuardPill(
                 label = if (isBatteryExempt) "Doze OK" else "Doze",
                 icon = Icons.Rounded.Shield,
                 active = isBatteryExempt,
-                activeAccent = KronoColors.SignalEmerald,
-                activeBg = KronoColors.SignalEmeraldDim,
+                accent = KronoColors.SignalEmerald,
                 onClick = onRequestBatteryExemption,
                 modifier = Modifier.weight(1f),
             )
-            KronoActionChip(
+            SystemGuardPill(
                 label = if (wakeLockEnabled) "CPU Lock ON" else "CPU Lock",
                 icon = Icons.Rounded.Memory,
                 active = wakeLockEnabled,
+                accent = KronoColors.ChronoAmber,
                 onClick = { onToggleWakeLock(!wakeLockEnabled) },
                 modifier = Modifier.weight(1f),
             )
             if (browserState.pinnedCount > 0) {
-                KronoActionChip(
+                SystemGuardPill(
                     label = "Libérer",
                     icon = Icons.Rounded.PowerSettingsNew,
                     active = true,
-                    activeAccent = KronoColors.AlertTerracotta,
-                    activeBg = KronoColors.AlertTerracottaDim,
+                    accent = KronoColors.AlertTerracotta,
                     onClick = onReleaseAllTasks,
                 )
             }
         }
 
         Spacer(Modifier.height(10.dp))
+    }
+}
+
+@Composable
+private fun MenuMedallionTile(
+    label: String,
+    icon: ImageVector,
+    accent: Color,
+    active: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (active) accent.copy(alpha = 0.16f) else KronoColors.Surface)
+            .border(
+                1.dp,
+                if (active) accent.copy(alpha = 0.65f) else KronoColors.Hairline,
+                RoundedCornerShape(18.dp),
+            )
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp, horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .background(if (active) accent else accent.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = if (active) Color.White else accent,
+                modifier = Modifier.size(21.dp),
+            )
+        }
+        Text(
+            text = label,
+            fontSize = 11.5.sp,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+            color = if (active) accent else KronoColors.InkPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun SystemGuardPill(
+    label: String,
+    icon: ImageVector,
+    active: Boolean,
+    accent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(KronoRadii.Pill))
+            .background(if (active) accent.copy(alpha = 0.15f) else KronoColors.Surface)
+            .border(
+                1.dp,
+                if (active) accent.copy(alpha = 0.55f) else KronoColors.Hairline,
+                RoundedCornerShape(KronoRadii.Pill),
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (active) accent else KronoColors.InkSecondary,
+            modifier = Modifier.size(16.dp),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (active) accent else KronoColors.InkPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

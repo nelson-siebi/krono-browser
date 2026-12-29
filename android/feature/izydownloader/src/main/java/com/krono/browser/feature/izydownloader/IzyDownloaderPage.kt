@@ -73,11 +73,17 @@ fun IzyDownloaderPageContent(
     onInputChange: (String) -> Unit,
     onAnalyze: (String) -> Unit,
     onDownloadFormat: (media: IzyMediaMetadata, format: IzyFormatItem) -> Unit,
+    onUpdateNetworkConfig: (apiBase: String, useSession: Boolean, proxy: String, cookies: String) -> Unit = { _, _, _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     var showAudioTab by remember { mutableStateOf(false) }
+    var showProxyConfig by remember { mutableStateOf(false) }
+    var cfgApiBase by remember(uiState.apiBaseUrl) { mutableStateOf(uiState.apiBaseUrl) }
+    var cfgUseSession by remember(uiState.useBrowserSessionHeaders) { mutableStateOf(uiState.useBrowserSessionHeaders) }
+    var cfgProxy by remember(uiState.customProxyUrl) { mutableStateOf(uiState.customProxyUrl) }
+    var cfgCookies by remember(uiState.customCookieHeader) { mutableStateOf(uiState.customCookieHeader) }
     val detectedFromTab = IzyDownloaderManager.detectPlatformLabel(currentTabUrl)
 
     Column(
@@ -87,7 +93,7 @@ fun IzyDownloaderPageContent(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
-        // Hero Banner
+        // Hero Banner with Proxy / Session Config Toggle
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -122,9 +128,72 @@ fun IzyDownloaderPageContent(
                         color = KronoColors.InkPrimary,
                     )
                     Text(
-                        text = "Sans filigrane • MP4 4K/1080p • MP3 320 kbps • Moteur IDM Krono",
+                        text = if (uiState.useBrowserSessionHeaders) "Session navigateur & Proxy configurables" else "Mode serveur standard",
                         fontSize = 11.5.sp,
                         color = KronoColors.InkSecondary,
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(KronoRadii.Pill))
+                        .background(if (showProxyConfig) KronoColors.ChronoAmberDim else KronoColors.Surface)
+                        .border(
+                            1.dp,
+                            if (showProxyConfig) KronoColors.ChronoAmber else KronoColors.Hairline,
+                            RoundedCornerShape(KronoRadii.Pill),
+                        )
+                        .clickable { showProxyConfig = !showProxyConfig }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                ) {
+                    Text(
+                        text = if (showProxyConfig) "Fermer" else "⚙ Proxy",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (showProxyConfig) KronoColors.ChronoAmber else KronoColors.InkPrimary,
+                    )
+                }
+            }
+
+            if (showProxyConfig) {
+                Spacer(Modifier.height(12.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(KronoColors.Surface)
+                        .border(1.dp, KronoColors.Hairline, RoundedCornerShape(12.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "Utiliser User-Agent & session navigateur",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = KronoColors.InkPrimary,
+                        )
+                        androidx.compose.material3.Switch(
+                            checked = cfgUseSession,
+                            onCheckedChange = { cfgUseSession = it },
+                        )
+                    }
+                    IzyConfigInput("Serveur API (défaut ou Colab/perso)", cfgApiBase, IzyDownloaderManager.API_BASE) { cfgApiBase = it }
+                    IzyConfigInput("Proxy HTTP/SOCKS optionnel", cfgProxy, "ex: http://user:pass@ip:port") { cfgProxy = it }
+                    IzyConfigInput("Cookies de session YouTube (optionnel)", cfgCookies, "Coller l'en-tête Cookie…") { cfgCookies = it }
+                    KronoActionChip(
+                        label = "Enregistrer la configuration réseau",
+                        icon = Icons.Filled.Bolt,
+                        active = true,
+                        onClick = {
+                            onUpdateNetworkConfig(cfgApiBase, cfgUseSession, cfgProxy, cfgCookies)
+                            showProxyConfig = false
+                            Toast.makeText(context, "Configuration IzyDownloader enregistrée ✓", Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
@@ -624,5 +693,34 @@ private fun FormatRowCard(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun IzyConfigInput(
+    label: String,
+    value: String,
+    placeholder: String,
+    onValueChange: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(text = label, fontSize = 11.sp, color = KronoColors.InkSecondary)
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = TextStyle(color = KronoColors.InkPrimary, fontSize = 12.5.sp),
+            cursorBrush = SolidColor(KronoColors.ChronoAmber),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(KronoRadii.Control))
+                .background(KronoColors.SurfaceElevated)
+                .border(1.dp, KronoColors.Hairline, RoundedCornerShape(KronoRadii.Control))
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            decorationBox = { inner ->
+                if (value.isEmpty()) Text(placeholder, fontSize = 11.5.sp, color = KronoColors.InkMuted)
+                inner()
+            },
+        )
     }
 }

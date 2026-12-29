@@ -111,20 +111,20 @@ fun AiWorkingAuraOverlay(
         modifier = modifier.fillMaxSize(),
     ) {
         val infinite = rememberInfiniteTransition(label = "aiAura")
-        val angle by infinite.animateFloat(
+        val shift by infinite.animateFloat(
             initialValue = 0f,
-            targetValue = 360f,
+            targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(2600, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
+                animation = tween(2200, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse,
             ),
-            label = "auraAngle",
+            label = "auraShift",
         )
         val glowAlpha by infinite.animateFloat(
-            initialValue = 0.55f,
-            targetValue = 0.95f,
+            initialValue = 0.52f,
+            targetValue = 0.92f,
             animationSpec = infiniteRepeatable(
-                animation = tween(1100, easing = FastOutSlowInEasing),
+                animation = tween(1050, easing = FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse,
             ),
             label = "auraAlpha",
@@ -138,26 +138,24 @@ fun AiWorkingAuraOverlay(
                     Color(0xFF06B6D4).copy(alpha = glowAlpha),
                     Color(0xFF8B5CF6).copy(alpha = glowAlpha),
                     Color(0xFF22D3EE).copy(alpha = glowAlpha),
-                    Color(0xFF2563EB).copy(alpha = glowAlpha),
                 )
-                rotate(degrees = angle, pivot = center) {
-                    val sweep = Brush.sweepGradient(colors = colors, center = center)
-                    drawRoundRect(
-                        brush = sweep,
-                        cornerRadius = CornerRadius(24.dp.toPx(), 24.dp.toPx()),
-                        style = Stroke(width = 7.dp.toPx()),
-                    )
-                }
-                // Soft inner cyan-cobalt shimmer edge
+                val startOffset = Offset(size.width * shift, 0f)
+                val endOffset = Offset(size.width * (1f - shift), size.height)
+                val perimeterBrush = Brush.linearGradient(
+                    colors = colors,
+                    start = startOffset,
+                    end = endOffset,
+                )
+                // Fixed screen-edge glowing border (NO Canvas rotation!)
                 drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        listOf(
-                            Color(0xFF06B6D4).copy(alpha = 0.14f * glowAlpha),
-                            Color.Transparent,
-                            Color(0xFF4F46E5).copy(alpha = 0.16f * glowAlpha),
-                        ),
-                    ),
-                    cornerRadius = CornerRadius(20.dp.toPx(), 20.dp.toPx()),
+                    brush = perimeterBrush,
+                    cornerRadius = CornerRadius(22.dp.toPx(), 22.dp.toPx()),
+                    style = Stroke(width = 6.dp.toPx()),
+                )
+                drawRoundRect(
+                    brush = perimeterBrush,
+                    alpha = 0.22f,
+                    cornerRadius = CornerRadius(18.dp.toPx(), 18.dp.toPx()),
                     style = Stroke(width = 16.dp.toPx()),
                 )
             }
@@ -221,6 +219,8 @@ fun KronoVoiceAiOrbOverlay(
     val aiState by aiManager.state.collectAsStateWithLifecycle()
 
     var phase by remember { mutableStateOf(VoiceOrbPhase.IDLE) }
+    var continuousSession by remember { mutableStateOf(false) }
+    var rearmMicToken by remember { mutableStateOf(0) }
     var liveTranscript by remember { mutableStateOf("") }
     var statusCaption by remember { mutableStateOf("") }
     var showCard by remember { mutableStateOf(false) }
@@ -231,7 +231,7 @@ fun KronoVoiceAiOrbOverlay(
     LaunchedEffect(phase, statusCaption) {
         val working = phase == VoiceOrbPhase.LISTENING || phase == VoiceOrbPhase.WORKING || phase == VoiceOrbPhase.SPEAKING
         val banner = when (phase) {
-            VoiceOrbPhase.LISTENING -> "Krono IA vous écoute…"
+            VoiceOrbPhase.LISTENING -> "Krono IA vous écoute… (mode continu)"
             VoiceOrbPhase.WORKING -> statusCaption.ifBlank { "Krono IA agit sur la page…" }
             VoiceOrbPhase.SPEAKING -> "Krono IA vous répond…"
             else -> null
@@ -254,14 +254,21 @@ fun KronoVoiceAiOrbOverlay(
                     }
 
                     override fun onDone(utteranceId: String?) {
-                        if (phase == VoiceOrbPhase.SPEAKING) {
-                            phase = VoiceOrbPhase.IDLE
+                        if (phase == VoiceOrbPhase.SPEAKING || phase == VoiceOrbPhase.ACTION_DONE) {
+                            if (continuousSession) {
+                                // Automatically keep listening after AI finishes answering!
+                                rearmMicToken += 1
+                            } else {
+                                phase = VoiceOrbPhase.IDLE
+                            }
                         }
                     }
 
                     @Deprecated("Deprecated in Java")
                     override fun onError(utteranceId: String?) {
-                        if (phase == VoiceOrbPhase.SPEAKING) {
+                        if (continuousSession) {
+                            rearmMicToken += 1
+                        } else if (phase == VoiceOrbPhase.SPEAKING) {
                             phase = VoiceOrbPhase.IDLE
                         }
                     }
@@ -270,6 +277,7 @@ fun KronoVoiceAiOrbOverlay(
         }
         ttsRef.value = engine
         onDispose {
+            continuousSession = false
             agentJob?.cancel()
             onAiWorkingChanged(false, null)
             runCatching { engine?.stop() }
@@ -286,7 +294,8 @@ fun KronoVoiceAiOrbOverlay(
         ttsRef.value?.speak(clean.take(600), mode, params, "krono_voice_${System.currentTimeMillis()}")
     }
 
-    fun stopAllAiWork() {
+    fun stopAllAiWork(endContinuous: Boolean = true) {
+        if (endContinuous) continuousSession = false
         agentJob?.cancel()
         agentJob = null
         runCatching { ttsRef.value?.stop() }
@@ -450,6 +459,7 @@ fun KronoVoiceAiOrbOverlay(
                     speak(plan.spokenEnd, queue = true)
                 } else {
                     phase = VoiceOrbPhase.ACTION_DONE
+                    if (continuousSession) rearmMicToken += 1
                 }
                 return@launch
             }
@@ -466,34 +476,40 @@ fun KronoVoiceAiOrbOverlay(
                     val m = fillRegex1.find(spoken)!!
                     executeStepVisibly(AiAgentStep("fill", m.groupValues[1].trim(), m.groupValues[2].trim(), "Je remplis le champ ${m.groupValues[1].trim()}."))
                     phase = VoiceOrbPhase.ACTION_DONE
+                    if (continuousSession) rearmMicToken += 1
                 }
                 fillRegex2.find(spoken) != null -> {
                     val m = fillRegex2.find(spoken)!!
                     executeStepVisibly(AiAgentStep("fill", m.groupValues[2].trim(), m.groupValues[1].trim(), "C'est saisi dans ${m.groupValues[2].trim()}."))
                     phase = VoiceOrbPhase.ACTION_DONE
+                    if (continuousSession) rearmMicToken += 1
                 }
                 lower == "valide" || lower == "valider" || lower == "envoyer" -> {
                     executeStepVisibly(AiAgentStep("click", "valider", "", "Je clique sur valider."))
                     phase = VoiceOrbPhase.ACTION_DONE
+                    if (continuousSession) rearmMicToken += 1
                 }
                 clickRegex.find(spoken) != null -> {
                     val m = clickRegex.find(spoken)!!
                     executeStepVisibly(AiAgentStep("click", m.groupValues[1].trim(), "", "Je clique sur ${m.groupValues[1].trim()}."))
                     phase = VoiceOrbPhase.ACTION_DONE
+                    if (continuousSession) rearmMicToken += 1
                 }
                 findRegex.find(spoken) != null -> {
                     val m = findRegex.find(spoken)!!
                     executeStepVisibly(AiAgentStep("find", m.groupValues[1].trim(), "", "Je localise ${m.groupValues[1].trim()} sur la page."))
                     phase = VoiceOrbPhase.ACTION_DONE
+                    if (continuousSession) rearmMicToken += 1
                 }
                 navRegex.find(spoken) != null -> {
                     val m = navRegex.find(spoken)!!
                     executeStepVisibly(AiAgentStep("navigate", m.groupValues[1].trim(), "", "J'ouvre ${m.groupValues[1].trim()}."))
                     phase = VoiceOrbPhase.ACTION_DONE
+                    if (continuousSession) rearmMicToken += 1
                 }
                 else -> {
                     statusCaption = "Pour les tâches IA complexes (créer un compte, scénarios multi-étapes), configurez Gemini, OpenAI, Claude ou Colab dans l'Assistant IA."
-                    phase = VoiceOrbPhase.IDLE
+                    phase = VoiceOrbPhase.SPEAKING
                     speak("Configurez votre fournisseur IA dans l'Assistant pour activer l'agent autonome complet.")
                 }
             }
@@ -501,8 +517,10 @@ fun KronoVoiceAiOrbOverlay(
     }
 
     fun startListeningNow() {
-        stopAllAiWork()
+        continuousSession = true
+        stopAllAiWork(endContinuous = false)
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
+            continuousSession = false
             Toast.makeText(context, "Reconnaissance vocale indisponible sur cet appareil", Toast.LENGTH_SHORT).show()
             return
         }
@@ -513,7 +531,7 @@ fun KronoVoiceAiOrbOverlay(
             override fun onReadyForSpeech(params: Bundle?) {
                 phase = VoiceOrbPhase.LISTENING
                 liveTranscript = ""
-                statusCaption = "Parlez… (ex: « Ouvre github.com et cherche krono », « Remplis email… », « Scroll progressivement »)"
+                statusCaption = "Je vous écoute… (dites « stop » ou appuyez sur la boule pour arrêter)"
                 showCard = true
             }
 
@@ -523,12 +541,17 @@ fun KronoVoiceAiOrbOverlay(
             override fun onEndOfSpeech() = Unit
 
             override fun onError(error: Int) {
+                if ((error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) && continuousSession) {
+                    // Stay continuously waiting for the user's next command!
+                    rearmMicToken += 1
+                    return
+                }
+                continuousSession = false
                 phase = VoiceOrbPhase.IDLE
                 statusCaption = when (error) {
-                    SpeechRecognizer.ERROR_NO_MATCH -> "Je n'ai pas compris. Appuyez sur la boule pour réessayer."
                     SpeechRecognizer.ERROR_AUDIO -> "Erreur micro. Vérifiez les autorisations."
                     SpeechRecognizer.ERROR_NETWORK -> "Connexion requise pour la reconnaissance vocale."
-                    else -> "Écoute interrompue."
+                    else -> "Écoute arrêtée."
                 }
             }
 
@@ -537,6 +560,8 @@ fun KronoVoiceAiOrbOverlay(
                 val best = matches?.firstOrNull()?.trim()
                 if (!best.isNullOrBlank()) {
                     handleSpokenCommand(best)
+                } else if (continuousSession) {
+                    rearmMicToken += 1
                 } else {
                     phase = VoiceOrbPhase.IDLE
                 }
@@ -561,13 +586,25 @@ fun KronoVoiceAiOrbOverlay(
         sr.startListening(intent)
     }
 
+    LaunchedEffect(rearmMicToken) {
+        if (rearmMicToken > 0 && continuousSession) {
+            delay(500L)
+            if (continuousSession) {
+                startListeningNow()
+            }
+        }
+    }
+
     fun onOrbTapped() {
         when (phase) {
             VoiceOrbPhase.LISTENING -> {
+                continuousSession = false
                 runCatching { recognizerRef.value?.stopListening() }
+                runCatching { recognizerRef.value?.cancel() }
                 phase = VoiceOrbPhase.IDLE
+                statusCaption = "Micro mis en pause."
             }
-            VoiceOrbPhase.WORKING, VoiceOrbPhase.SPEAKING -> stopAllAiWork()
+            VoiceOrbPhase.WORKING, VoiceOrbPhase.SPEAKING -> stopAllAiWork(endContinuous = true)
             else -> {
                 val granted = ContextCompat.checkSelfPermission(
                     context,

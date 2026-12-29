@@ -44,6 +44,10 @@ data class IzyMediaMetadata(
 
 data class IzyDownloaderUiState(
     val inputUrl: String = "",
+    val apiBaseUrl: String = IzyDownloaderManager.API_BASE,
+    val useBrowserSessionHeaders: Boolean = true,
+    val customProxyUrl: String = "",
+    val customCookieHeader: String = "",
     val isAnalyzing: Boolean = false,
     val isThumbnailLoading: Boolean = false,
     val media: IzyMediaMetadata? = null,
@@ -56,8 +60,8 @@ data class IzyDownloaderUiState(
  * Dedicated client for the live IzyDownloader Universal Media API v2.0.0
  * (`https://izydownloader.yellowbooster.site/api/v1/`).
  *
- * Uses the existing production API non-intrusively (no server changes required)
- * and hands off resolved media streams to Krono's 8-segment IDM engine.
+ * Supports configurable backend/proxy URL and optional browser session cookies/User-Agent
+ * to handle YouTube datacenter IP blocks cleanly.
  */
 class IzyDownloaderManager {
 
@@ -67,6 +71,23 @@ class IzyDownloaderManager {
 
     fun setInputUrl(url: String) {
         _state.update { it.copy(inputUrl = url, errorMessage = null) }
+    }
+
+    fun updateNetworkConfig(
+        apiBaseUrl: String,
+        useBrowserSessionHeaders: Boolean,
+        customProxyUrl: String,
+        customCookieHeader: String,
+    ) {
+        val cleanBase = apiBaseUrl.trim().trimEnd('/').ifBlank { API_BASE }
+        _state.update {
+            it.copy(
+                apiBaseUrl = cleanBase,
+                useBrowserSessionHeaders = useBrowserSessionHeaders,
+                customProxyUrl = customProxyUrl.trim(),
+                customCookieHeader = customCookieHeader.trim(),
+            )
+        }
     }
 
     fun analyzeUrl(rawUrl: String) {
@@ -92,7 +113,8 @@ class IzyDownloaderManager {
 
         scope.launch {
             try {
-                val metadata = fetchMetadata(cleaned)
+                val cfg = _state.value
+                val metadata = fetchMetadata(cleaned, cfg)
                 _state.update { cur ->
                     val nextRecent = (listOf(cleaned) + cur.recentUrls.filterNot { it == cleaned }).take(6)
                     cur.copy(
@@ -120,11 +142,21 @@ class IzyDownloaderManager {
                     }
                 }
             } catch (e: Exception) {
+                val rawErr = e.message ?: "Impossible d'analyser ce média pour le moment."
+                val friendlyErr = if (rawErr.contains("bot", ignoreCase = true) ||
+                    rawErr.contains("sign in", ignoreCase = true) ||
+                    rawErr.contains("403", ignoreCase = true) ||
+                    rawErr.contains("youtube", ignoreCase = true)
+                ) {
+                    "$rawErr\n\nAstuce : YouTube bloque parfois l'IP du serveur distant. Ouvre l'icône Réglages (⚙) ci-dessus pour renseigner un proxy, un serveur perso/Colab ou tes cookies de session."
+                } else {
+                    rawErr
+                }
                 _state.update {
                     it.copy(
                         isAnalyzing = false,
                         isThumbnailLoading = false,
-                        errorMessage = e.message ?: "Impossible d'analyser ce média pour le moment.",
+                        errorMessage = friendlyErr,
                     )
                 }
             }
@@ -133,7 +165,8 @@ class IzyDownloaderManager {
 
     fun buildDownloadUrl(media: IzyMediaMetadata, format: IzyFormatItem): String {
         val enc = { s: String -> URLEncoder.encode(s, "UTF-8") }
-        val base = StringBuilder("$API_BASE/api/v1/download")
+        val apiBase = _state.value.apiBaseUrl.trimEnd('/').ifBlank { API_BASE }
+        val base = StringBuilder("$apiBase/api/v1/download")
             .append("?url=").append(enc(media.url))
             .append("&format_id=").append(enc(format.formatId))
             .append("&title=").append(enc(media.title.take(72)))
@@ -157,19 +190,36 @@ class IzyDownloaderManager {
         return if (safeQuality.isNotBlank()) "${safeTitle}_${safeQuality}.$ext" else "$safeTitle.$ext"
     }
 
-    private suspend fun fetchMetadata(targetUrl: String): IzyMediaMetadata = withContext(Dispatchers.IO) {
-        val conn = (URL("$API_BASE/api/v1/extract").openConnection() as HttpURLConnection).apply {
+    private suspend fun fetchMetadata(targetUrl: String, cfg: IzyDownloaderUiState): IzyMediaMetadata = withContext(Dispatchers.IO) {
+        val apiBase = cfg.apiBaseUrl.trimEnd('/').ifBlank { API_BASE }
+        val conn = (URL("$apiBase/api/v1/extract").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 15_000
             readTimeout = 45_000
             doOutput = true
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
             setRequestProperty("Accept", "application/json")
-            setRequestProperty("User-Agent", "KronoBrowser/0.3 (IzyDownloader)")
+            setRequestProperty(
+                "User-Agent",
+                if (cfg.useBrowserSessionHeaders) {
+                    "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+                } else {
+                    "KronoBrowser/1.2 (IzyDownloader)"
+                },
+            )
+            setRequestProperty("Accept-Language", "fr-FR,fr;q=0.9,en-US;q=0.8")
         }
         try {
-            val payload = JSONObject().put("url", targetUrl).toString()
-            conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+            val payloadObj = JSONObject().put("url", targetUrl)
+            if (cfg.useBrowserSessionHeaders) {
+                if (cfg.customProxyUrl.isNotBlank()) {
+                    payloadObj.put("proxy", cfg.customProxyUrl)
+                }
+                if (cfg.customCookieHeader.isNotBlank()) {
+                    payloadObj.put("cookies", cfg.customCookieHeader)
+                }
+            }
+            conn.outputStream.use { it.write(payloadObj.toString().toByteArray(Charsets.UTF_8)) }
 
             val code = conn.responseCode
             val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
