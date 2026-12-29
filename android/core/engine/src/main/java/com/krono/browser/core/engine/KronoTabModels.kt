@@ -143,6 +143,23 @@ data class ClosedTabRecord(
     val closedAtMs: Long = System.currentTimeMillis(),
 )
 
+enum class KronoSessionProfile(
+    val label: String,
+    val shortTag: String,
+    val contextId: String?,
+) {
+    SESSION_1(
+        label = "Session 1 (Principal)",
+        shortTag = "S1",
+        contextId = null,
+    ),
+    SESSION_2(
+        label = "Session 2 (Isolée)",
+        shortTag = "S2",
+        contextId = "krono_isolated_session_2",
+    ),
+}
+
 data class KronoTab(
     val id: String = UUID.randomUUID().toString(),
     val url: String = "",
@@ -156,6 +173,8 @@ data class KronoTab(
     val lifecycleState: TabLifecycleState = TabLifecycleState.ACTIVE,
     val pinnedSinceEpochMs: Long? = null,
     val isStartPage: Boolean = true,
+    val isPrivate: Boolean = false,
+    val sessionProfile: KronoSessionProfile = KronoSessionProfile.SESSION_1,
 ) {
     val isPinned: Boolean
         get() = lifecycleState == TabLifecycleState.PINNED_LONG_TASK
@@ -165,7 +184,7 @@ data class KronoTab(
 
     val displayHost: String
         get() {
-            if (isStartPage || url.isBlank()) return "krono://start"
+            if (isStartPage || url.isBlank()) return if (isPrivate) "krono://private" else "krono://start"
             return url
                 .removePrefix("https://")
                 .removePrefix("http://")

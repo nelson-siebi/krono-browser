@@ -112,8 +112,16 @@ class KronoDownloadEngine(
         requestedSegments: Int = 8,
         customFileName: String? = null,
     ): String? {
-        val url = rawUrl.trim()
-        if (url.isEmpty()) return null
+        val trimmed = rawUrl.trim()
+        if (trimmed.isEmpty()) return null
+
+        // 1. Native support for inline Base64 data: URIs (very common on Google Images!)
+        if (trimmed.startsWith("data:", ignoreCase = true)) {
+            return enqueueDataUri(trimmed, customFileName)
+        }
+
+        // 2. Unwrap Google Images /imgres?imgurl=... redirect wrappers
+        val url = unwrapGoogleImageUrl(trimmed)
 
         val fileName = sanitizeFileName(customFileName) ?: deriveFileName(url)
         val dir = appContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: appContext.filesDir
@@ -131,6 +139,74 @@ class KronoDownloadEngine(
         notifyForegroundState()
         launchTask(task.id)
         return task.id
+    }
+
+    private fun enqueueDataUri(dataUri: String, customFileName: String?): String? {
+        val commaIdx = dataUri.indexOf(',')
+        if (commaIdx <= 5) return null
+        val meta = dataUri.substring(5, commaIdx) // e.g. "image/jpeg;base64"
+        val mime = meta.substringBefore(';').trim().lowercase()
+        val isBase64 = meta.contains("base64", ignoreCase = true)
+        val payload = dataUri.substring(commaIdx + 1)
+
+        val ext = extensionForMimeType(mime) ?: "jpg"
+        val baseName = sanitizeFileName(customFileName)?.substringBeforeLast('.')
+            ?: "krono_image_${System.currentTimeMillis() / 1000}"
+        val fileName = "$baseName.$ext"
+        val dir = appContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: appContext.filesDir
+        dir.mkdirs()
+        val outFile = File(dir, fileName)
+
+        val task = DownloadTaskItem(
+            url = dataUri.take(120),
+            fileName = fileName,
+            outputPath = outFile.absolutePath,
+            requestedSegments = 1,
+            status = DownloadStatus.RUNNING,
+        )
+        _downloads.update { listOf(task) + it }
+
+        scope.launch {
+            try {
+                val bytes = if (isBase64) {
+                    android.util.Base64.decode(payload, android.util.Base64.DEFAULT)
+                } else {
+                    java.net.URLDecoder.decode(payload, "UTF-8").toByteArray(Charsets.UTF_8)
+                }
+                outFile.writeBytes(bytes)
+                exportToPublicDownloads(outFile, fileName)
+                val size = bytes.size.toLong()
+                updateTask(task.id) {
+                    it.copy(
+                        totalBytes = size,
+                        segments = listOf(DownloadSegment(0, 0L, (size - 1L).coerceAtLeast(0L), size)),
+                        status = DownloadStatus.COMPLETED,
+                        speedBytesPerSec = 0L,
+                    )
+                }
+                saveManifestAsync()
+                _downloads.value.firstOrNull { it.id == task.id }?.let { onDownloadCompleted(it) }
+            } catch (t: Throwable) {
+                updateTask(task.id) {
+                    it.copy(status = DownloadStatus.FAILED, errorMessage = t.message ?: "Image invalide")
+                }
+                saveManifestAsync()
+            } finally {
+                notifyForegroundState()
+            }
+        }
+        return task.id
+    }
+
+    private fun unwrapGoogleImageUrl(rawUrl: String): String {
+        return runCatching {
+            val uri = android.net.Uri.parse(rawUrl)
+            if (uri.path?.contains("imgres") == true) {
+                uri.getQueryParameter("imgurl")?.takeIf { it.startsWith("http") } ?: rawUrl
+            } else {
+                rawUrl
+            }
+        }.getOrDefault(rawUrl)
     }
 
     private fun sanitizeFileName(name: String?): String? {
@@ -175,9 +251,19 @@ class KronoDownloadEngine(
             try {
                 val current = _downloads.value.firstOrNull { it.id == taskId } ?: return@launch
 
-                // 1. Always probe real Content-Length & Range support (even for single-stream APK updates!)
+                // 1. Always probe real Content-Length, Range support, Content-Type & filename!
                 val planned = if (current.segments.isEmpty()) {
                     val probe = probeRemoteFile(current.url)
+                    val resolvedName = refineFileNameWithProbe(
+                        currentName = current.fileName,
+                        dispositionName = probe.dispositionFileName,
+                        contentType = probe.contentType,
+                    )
+                    val dir = File(current.outputPath).parentFile
+                        ?: appContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                        ?: appContext.filesDir
+                    val resolvedPath = File(dir, resolvedName).absolutePath
+
                     val effectiveSegments = if (current.requestedSegments <= 1) {
                         1
                     } else if (probe.supportsRange) {
@@ -190,6 +276,8 @@ class KronoDownloadEngine(
                         requestedSegments = effectiveSegments,
                     )
                     val updated = current.copy(
+                        fileName = resolvedName,
+                        outputPath = resolvedPath,
                         totalBytes = probe.contentLength,
                         supportsRange = probe.supportsRange,
                         segments = segs,
@@ -362,7 +450,8 @@ class KronoDownloadEngine(
                 connectTimeout = 18_000
                 readTimeout = 30_000
                 instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "KronoBrowser/1.2 (Android)")
+                setRequestProperty("User-Agent", BROWSER_USER_AGENT)
+                setRequestProperty("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
                 if (requestRange) {
                     val rangeHeader = if (hasKnownEnd) "bytes=$resumeStart-${segment.endByte}" else "bytes=$resumeStart-"
                     setRequestProperty("Range", rangeHeader)
@@ -569,7 +658,12 @@ class KronoDownloadEngine(
         }.getOrDefault(emptyList())
     }
 
-    private data class ProbeResult(val contentLength: Long, val supportsRange: Boolean)
+    private data class ProbeResult(
+        val contentLength: Long,
+        val supportsRange: Boolean,
+        val contentType: String? = null,
+        val dispositionFileName: String? = null,
+    )
 
     private fun probeRemoteFile(url: String): ProbeResult {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -577,24 +671,81 @@ class KronoDownloadEngine(
             connectTimeout = 12_000
             readTimeout = 12_000
             instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "KronoBrowser/0.4 (Android)")
+            setRequestProperty("User-Agent", BROWSER_USER_AGENT)
+            setRequestProperty("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
         }
         return try {
             conn.connect()
             val length = conn.contentLengthLong
             val acceptRanges = conn.getHeaderField("Accept-Ranges") ?: ""
             val supportsRange = length > 0L && acceptRanges.contains("bytes", ignoreCase = true)
-            ProbeResult(contentLength = length.coerceAtLeast(0L), supportsRange = supportsRange)
+            val contentType = conn.contentType?.substringBefore(';')?.trim()?.lowercase()
+            val dispHeader = conn.getHeaderField("Content-Disposition")
+            val dispName = dispHeader?.let { header ->
+                Regex("filename\\*?=(?:UTF-8'')?\"?([^\";\\r\\n]+)\"?", RegexOption.IGNORE_CASE)
+                    .find(header)?.groupValues?.getOrNull(1)?.trim()
+                    ?.let { raw -> runCatching { java.net.URLDecoder.decode(raw, "UTF-8") }.getOrDefault(raw) }
+            }
+            ProbeResult(
+                contentLength = length.coerceAtLeast(0L),
+                supportsRange = supportsRange,
+                contentType = contentType,
+                dispositionFileName = dispName,
+            )
         } catch (_: Throwable) {
-            // Fallback gracefully for endpoints that reject HEAD
             ProbeResult(contentLength = 0L, supportsRange = false)
         } finally {
             conn.disconnect()
         }
     }
 
+    private fun refineFileNameWithProbe(
+        currentName: String,
+        dispositionName: String?,
+        contentType: String?,
+    ): String {
+        val fromDisp = sanitizeFileName(dispositionName)
+        if (!fromDisp.isNullOrBlank() && fromDisp.contains('.')) {
+            return fromDisp
+        }
+        val mimeExt = extensionForMimeType(contentType)
+        val hasRealExt = currentName.contains('.') &&
+            !currentName.endsWith(".bin", ignoreCase = true) &&
+            currentName.substringAfterLast('.').length in 2..5
+        if (!hasRealExt && mimeExt != null) {
+            val base = currentName
+                .substringBeforeLast('.')
+                .takeIf { it.isNotBlank() && it.lowercase() !in setOf("images", "image", "img", "download", "file", "index") }
+                ?: "krono_${mimeExt}_${System.currentTimeMillis() / 1000}"
+            return "$base.$mimeExt"
+        }
+        return currentName
+    }
+
+    private fun extensionForMimeType(mime: String?): String? {
+        val clean = mime?.substringBefore(';')?.trim()?.lowercase() ?: return null
+        return when (clean) {
+            "image/jpeg", "image/jpg" -> "jpg"
+            "image/png" -> "png"
+            "image/webp" -> "webp"
+            "image/gif" -> "gif"
+            "image/svg+xml" -> "svg"
+            "image/avif" -> "avif"
+            "video/mp4" -> "mp4"
+            "video/webm" -> "webm"
+            "audio/mpeg" -> "mp3"
+            "audio/mp4" -> "m4a"
+            "application/pdf" -> "pdf"
+            "application/zip" -> "zip"
+            "application/vnd.android.package-archive" -> "apk"
+            else -> MimeTypeMap.getSingleton().getExtensionFromMimeType(clean)
+        }
+    }
+
     companion object {
         private const val MIN_CHUNK_BYTES = 256L * 1024L
+        private const val BROWSER_USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 
         fun planSegments(totalBytes: Long, requestedSegments: Int): List<DownloadSegment> {
             if (totalBytes <= 0L) {

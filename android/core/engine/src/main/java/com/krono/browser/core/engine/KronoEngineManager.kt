@@ -176,18 +176,22 @@ class KronoEngineManager(
         select: Boolean = true,
         pinLongTask: Boolean = false,
         desktopMode: Boolean = settingsRepo?.settings?.value?.desktopModeByDefault ?: false,
+        isPrivate: Boolean = false,
+        sessionProfile: KronoSessionProfile = KronoSessionProfile.SESSION_1,
     ): String {
         val searchEngine = currentSearchEngine()
         val resolvedUrl = if (url.isNullOrBlank()) "" else normalizeInputToUrl(url, searchEngine)
         val tab = KronoTab(
             url = resolvedUrl,
-            title = if (resolvedUrl.isBlank()) "Krono" else resolvedUrl,
+            title = if (resolvedUrl.isBlank()) (if (isPrivate) "Navigation privée" else "Krono") else resolvedUrl,
             isDesktopMode = desktopMode,
             isLoading = resolvedUrl.isNotBlank(),
             progress = if (resolvedUrl.isNotBlank()) 15 else 0,
             lifecycleState = if (pinLongTask) TabLifecycleState.PINNED_LONG_TASK else TabLifecycleState.ACTIVE,
             pinnedSinceEpochMs = if (pinLongTask) System.currentTimeMillis() else null,
             isStartPage = resolvedUrl.isBlank(),
+            isPrivate = isPrivate,
+            sessionProfile = sessionProfile,
         )
 
         _state.update { current ->
@@ -749,9 +753,13 @@ class KronoEngineManager(
         deadSessionTabIds.remove(tabId)
 
         val strictTracking = settingsRepo?.settings?.value?.trackingProtectionStrict ?: true
+        val tabMeta = _state.value.tabs.firstOrNull { it.id == tabId }
+        val tabIsPrivate = tabMeta?.isPrivate == true
+        val tabProfile = tabMeta?.sessionProfile ?: KronoSessionProfile.SESSION_1
         val effectiveDesktop = desktopMode || userAgentProfile.isDesktopViewport
         val settingsBuilder = GeckoSessionSettings.Builder()
             .useTrackingProtection(strictTracking)
+            .usePrivateMode(tabIsPrivate)
             .userAgentMode(
                 if (effectiveDesktop) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP
                 else GeckoSessionSettings.USER_AGENT_MODE_MOBILE,
@@ -760,6 +768,9 @@ class KronoEngineManager(
                 if (effectiveDesktop) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP
                 else GeckoSessionSettings.VIEWPORT_MODE_MOBILE,
             )
+        if (!tabIsPrivate && !tabProfile.contextId.isNullOrBlank()) {
+            settingsBuilder.contextId(tabProfile.contextId)
+        }
         if (!userAgentProfile.customUserAgent.isNullOrBlank()) {
             settingsBuilder.userAgentOverride(userAgentProfile.customUserAgent)
         }
@@ -779,7 +790,13 @@ class KronoEngineManager(
                     session: GeckoSession,
                     uri: String,
                 ): GeckoResult<GeckoSession> {
-                    val newTabId = createTab(url = null, select = true)
+                    val parentTab = _state.value.tabs.firstOrNull { it.id == tabId }
+                    val newTabId = createTab(
+                        url = null,
+                        select = true,
+                        isPrivate = parentTab?.isPrivate == true,
+                        sessionProfile = parentTab?.sessionProfile ?: KronoSessionProfile.SESSION_1,
+                    )
                     updateTab(newTabId) {
                         it.copy(
                             url = uri,
@@ -879,20 +896,38 @@ class KronoEngineManager(
                     element: GeckoSession.ContentDelegate.ContextElement,
                 ) {
                     val link = element.linkUri?.takeIf { it.isNotBlank() }
-                    val media = element.srcUri?.takeIf { it.isNotBlank() }
-                    if (link == null && media == null) return
+                    val rawMedia = element.srcUri?.takeIf { it.isNotBlank() }
+                    if (link == null && rawMedia == null) return
 
-                    val mediaType = when (element.type) {
-                        GeckoSession.ContentDelegate.ContextElement.TYPE_IMAGE -> ContextMediaType.IMAGE
-                        GeckoSession.ContentDelegate.ContextElement.TYPE_VIDEO -> ContextMediaType.VIDEO
-                        GeckoSession.ContentDelegate.ContextElement.TYPE_AUDIO -> ContextMediaType.AUDIO
+                    // Unwrap Google Images /imgres?imgurl=... links so users get the full-res real image!
+                    val unwrappedImgUrl = link?.let { l ->
+                        runCatching {
+                            val parsed = android.net.Uri.parse(l)
+                            if (parsed.path?.contains("imgres") == true) {
+                                parsed.getQueryParameter("imgurl")?.takeIf { it.startsWith("http") }
+                            } else {
+                                null
+                            }
+                        }.getOrNull()
+                    }
+                    val bestMedia = when {
+                        unwrappedImgUrl != null -> unwrappedImgUrl
+                        rawMedia != null -> rawMedia
+                        else -> null
+                    }
+
+                    val mediaType = when {
+                        element.type == GeckoSession.ContentDelegate.ContextElement.TYPE_IMAGE -> ContextMediaType.IMAGE
+                        element.type == GeckoSession.ContentDelegate.ContextElement.TYPE_VIDEO -> ContextMediaType.VIDEO
+                        element.type == GeckoSession.ContentDelegate.ContextElement.TYPE_AUDIO -> ContextMediaType.AUDIO
+                        unwrappedImgUrl != null -> ContextMediaType.IMAGE
                         else -> ContextMediaType.NONE
                     }
 
                     _contextMenu.value = ContextMenuRequest(
                         tabId = tabId,
                         linkUri = link,
-                        mediaUri = media,
+                        mediaUri = bestMedia,
                         mediaType = mediaType,
                         title = element.title?.takeIf { it.isNotBlank() }
                             ?: element.altText?.takeIf { it.isNotBlank() },
@@ -901,7 +936,7 @@ class KronoEngineManager(
 
                 override fun onExternalResponse(session: GeckoSession, response: WebResponse) {
                     val uri = response.uri
-                    if (uri.isBlank() || uri.startsWith("blob:") || uri.startsWith("data:")) return
+                    if (uri.isBlank() || uri.startsWith("blob:")) return
                     val contentDisp = response.headers["content-disposition"]
                         ?: response.headers["Content-Disposition"]
                     val extractedName = contentDisp?.let { header ->
@@ -935,7 +970,7 @@ class KronoEngineManager(
                     updateTab(tabId) { it.copy(isLoading = false, progress = 100) }
                     if (success) {
                         val finished = _state.value.tabs.firstOrNull { it.id == tabId }
-                        if (finished != null && !finished.isStartPage && finished.url.isNotBlank()) {
+                        if (finished != null && !finished.isStartPage && !finished.isPrivate && finished.url.isNotBlank()) {
                             storage?.recordHistoryVisit(finished.url, finished.title)
                         }
                         persistTabsSnapshot()
@@ -1149,9 +1184,10 @@ class KronoEngineManager(
 
     private fun persistTabsSnapshot() {
         val current = _state.value
-        if (current.tabs.isEmpty()) return
+        val nonPrivate = current.tabs.filterNot { it.isPrivate }
+        if (nonPrivate.isEmpty()) return
         storage?.saveTabs(
-            tabs = current.tabs.map { tab ->
+            tabs = nonPrivate.map { tab ->
                 PersistedTabRecord(
                     id = tab.id,
                     url = tab.url,
@@ -1161,7 +1197,7 @@ class KronoEngineManager(
                     isStartPage = tab.isStartPage,
                 )
             },
-            selectedTabId = current.selectedTabId,
+            selectedTabId = current.selectedTabId.takeIf { id -> nonPrivate.any { it.id == id } } ?: nonPrivate.first().id,
         )
     }
 

@@ -29,11 +29,14 @@ import androidx.compose.material.icons.rounded.LaptopMac
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PhoneIphone
 import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.SwitchAccount
 import androidx.compose.material.icons.rounded.TabletMac
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.Icon
@@ -85,6 +88,9 @@ fun TaskControlSheetContent(
     onOpenHistory: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenAi: () -> Unit,
+    onNewPrivateTab: () -> Unit = {},
+    onNewIsolatedSessionTab: () -> Unit = {},
+    onOpenSecondWindow: () -> Unit = {},
     onReleaseAllTasks: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -158,7 +164,7 @@ fun TaskControlSheetContent(
 
         Spacer(Modifier.height(14.dp))
 
-        // 2. Flagship Medallion Action Grid (3x3)
+        // 2. Flagship Medallion Action Grid
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -185,6 +191,38 @@ fun TaskControlSheetContent(
                 accent = Color(0xFF3B82F6),
                 active = isDesktop,
                 onClick = onToggleDesktopModeCurrentTab,
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            MenuMedallionTile(
+                label = "Nav. Privée",
+                icon = Icons.Rounded.PrivacyTip,
+                accent = Color(0xFFA855F7),
+                active = focusedTab?.isPrivate == true,
+                onClick = onNewPrivateTab,
+                modifier = Modifier.weight(1f),
+            )
+            MenuMedallionTile(
+                label = "Session 2",
+                icon = Icons.Rounded.SwitchAccount,
+                accent = Color(0xFF06B6D4),
+                active = focusedTab?.sessionProfile?.contextId != null,
+                onClick = onNewIsolatedSessionTab,
+                modifier = Modifier.weight(1f),
+            )
+            MenuMedallionTile(
+                label = "2e Fenêtre",
+                icon = Icons.Rounded.OpenInNew,
+                accent = Color(0xFF10B981),
+                active = false,
+                onClick = onOpenSecondWindow,
                 modifier = Modifier.weight(1f),
             )
         }

@@ -153,7 +153,10 @@ private enum class ActiveSheet {
     TOOLS,
 }
 
-class MainActivity : ComponentActivity() {
+open class MainActivity : ComponentActivity() {
+
+    open val defaultSessionProfile: com.krono.browser.core.engine.KronoSessionProfile
+        get() = com.krono.browser.core.engine.KronoSessionProfile.SESSION_1
 
     private lateinit var engineManager: KronoEngineManager
     private lateinit var settingsRepository: KronoSettingsRepository
@@ -230,6 +233,21 @@ class MainActivity : ComponentActivity() {
         settingsRepository = app.settingsRepository
         wakeLockDesired = settingsRepository.settings.value.wakeLockByDefault
         refreshLocalRuntimeState()
+
+        if (defaultSessionProfile == com.krono.browser.core.engine.KronoSessionProfile.SESSION_2) {
+            val existingS2 = engineManager.state.value.tabs.firstOrNull {
+                it.sessionProfile == com.krono.browser.core.engine.KronoSessionProfile.SESSION_2
+            }
+            if (existingS2 != null) {
+                engineManager.selectTab(existingS2.id)
+            } else {
+                engineManager.createTab(
+                    url = null,
+                    select = true,
+                    sessionProfile = com.krono.browser.core.engine.KronoSessionProfile.SESSION_2,
+                )
+            }
+        }
 
         setContent {
             val settings by settingsRepository.settings.collectAsStateWithLifecycle()
@@ -1055,6 +1073,34 @@ private fun KronoBrowserShell(
                         activeSheet = ActiveSheet.NONE
                         currentPage = KronoPageRoute.AI
                     },
+                    onNewPrivateTab = {
+                        engineManager.createTab(url = null, select = true, isPrivate = true)
+                        activeSheet = ActiveSheet.NONE
+                        Toast.makeText(context, "Onglet privé ouvert (aucun historique ni cookie)", Toast.LENGTH_SHORT).show()
+                    },
+                    onNewIsolatedSessionTab = {
+                        engineManager.createTab(
+                            url = null,
+                            select = true,
+                            sessionProfile = com.krono.browser.core.engine.KronoSessionProfile.SESSION_2,
+                        )
+                        activeSheet = ActiveSheet.NONE
+                        Toast.makeText(context, "Onglet Session 2 isolée ouvert (comptes séparés)", Toast.LENGTH_SHORT).show()
+                    },
+                    onOpenSecondWindow = {
+                        activeSheet = ActiveSheet.NONE
+                        runCatching {
+                            val intent = Intent(context, KronoSecondWindowActivity::class.java).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                                    addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
+                                }
+                            }
+                            context.startActivity(intent)
+                        }.onFailure {
+                            Toast.makeText(context, "Impossible d'ouvrir la 2e fenêtre", Toast.LENGTH_SHORT).show()
+                        }
+                    },
                     onReleaseAllTasks = onReleaseAllTasks,
                 )
                 ActiveSheet.NONE -> Unit
@@ -1595,6 +1641,39 @@ private fun FloatingPillBottomToolbar(
                         color = KronoColors.ChronoAmber,
                     )
                     Spacer(Modifier.width(7.dp))
+                }
+                if (selectedTab?.isPrivate == true) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0xFFA855F7).copy(alpha = 0.22f))
+                            .border(1.dp, Color(0xFFA855F7).copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+                            .padding(horizontal = 5.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = "PRIVÉ",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFD8B4FE),
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
+                } else if (selectedTab?.sessionProfile?.contextId != null) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0xFF06B6D4).copy(alpha = 0.20f))
+                            .border(1.dp, Color(0xFF06B6D4).copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+                            .padding(horizontal = 5.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = selectedTab.sessionProfile.shortTag,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF67E8F9),
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
                 }
                 val prefix = if (isSplitScreen) {
                     if (activePane == SplitPane.PRIMARY) "[H] " else "[B] "
