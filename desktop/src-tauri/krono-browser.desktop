@@ -1,0 +1,21 @@
+[Desktop Entry]
+Name=Krono Browser
+GenericName=Navigateur Web
+Comment=Navigateur modulaire léger pour tâches longues, téléchargeur IDM 8 segments et lecture PDF
+Exec={{mainBinaryName}} %U
+Icon={{icon}}
+Terminal=false
+Type=Application
+StartupNotify=true
+StartupWMClass=krono-desktop-tauri
+Categories=Network;WebBrowser;
+MimeType=text/html;text/xml;application/xhtml+xml;application/pdf;image/webp;image/svg+xml;x-scheme-handler/http;x-scheme-handler/https;x-scheme-handler/ftp;
+Actions=new-window;new-private-window;
+
+[Desktop Action new-window]
+Name=Nouvelle fenêtre
+Exec={{mainBinaryName}}
+
+[Desktop Action new-private-window]
+Name=Nouvelle fenêtre privée
+Exec={{mainBinaryName}} --private

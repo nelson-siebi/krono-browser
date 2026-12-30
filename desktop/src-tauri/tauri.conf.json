@@ -30,8 +30,31 @@
     "copyright": "© 2026 Nelsius Studio — MPL-2.0",
     "category": "Network",
     "homepage": "https://github.com/nelson-siebi/krono-browser",
-    "shortDescription": "Navigateur modulaire pour tâches longues, téléchargeur IDM 8 segments et DevTools.",
-    "longDescription": "Krono Browser Desktop par Nelsius Studio : onglets avec gel et tâches longues, barre latérale modulaire (favoris, historique, téléchargements segmentés en Rust, notes rapides), simulateur mobile et outils développeur intégrés.",
+    "shortDescription": "Navigateur modulaire pour tâches longues, téléchargeur IDM 8 segments, PDF et DevTools.",
+    "longDescription": "Krono Browser Desktop par Nelsius Studio : espaces de travail, écran partagé, palette de commandes Ctrl+K, téléchargements segmentés en Rust, lecteur PDF intégré, outils sécurité/réseau et DevTools.",
+    "fileAssociations": [
+      {
+        "ext": ["html", "htm", "xhtml"],
+        "name": "Document HTML",
+        "description": "Page web HTML ouverte avec Krono Browser",
+        "mimeType": "text/html",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["pdf"],
+        "name": "Document PDF",
+        "description": "Document PDF ouvert avec Krono Browser",
+        "mimeType": "application/pdf",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["svg", "webp"],
+        "name": "Image Web",
+        "description": "Image web affichée avec Krono Browser",
+        "mimeType": "image/webp",
+        "role": "Viewer"
+      }
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -47,13 +70,15 @@
         "installMode": "both",
         "languages": ["French", "English"],
         "displayLanguageSelector": false,
-        "compression": "lzma"
+        "compression": "lzma",
+        "installerHooks": "windows/hooks.nsh"
       }
     },
     "linux": {
       "deb": {
         "section": "web",
-        "priority": "optional"
+        "priority": "optional",
+        "desktopTemplate": "krono-browser.desktop"
       }
     }
   }
