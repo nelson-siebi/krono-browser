@@ -74,6 +74,7 @@ fun IzyDownloaderPageContent(
     onAnalyze: (String) -> Unit,
     onDownloadFormat: (media: IzyMediaMetadata, format: IzyFormatItem) -> Unit,
     onUpdateNetworkConfig: (apiBase: String, useSession: Boolean, proxy: String, cookies: String) -> Unit = { _, _, _, _ -> },
+    onOpenLogs: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -129,9 +130,13 @@ fun IzyDownloaderPageContent(
                         color = KronoColors.InkPrimary,
                     )
                     Text(
-                        text = "Extraction auto multi-formats (sans proxy requis)",
+                        text = when {
+                            uiState.isVpnActive -> "VPN actif • YouTube peut limiter les flux"
+                            uiState.customProxyUrl.isNotBlank() -> "Proxy personnalisé configuré"
+                            else -> "Extraction auto multi-formats (sans proxy requis)"
+                        },
                         fontSize = 11.5.sp,
-                        color = KronoColors.InkSecondary,
+                        color = if (uiState.isVpnActive) KronoColors.ChronoAmber else KronoColors.InkSecondary,
                     )
                 }
                 Row(
@@ -405,21 +410,33 @@ fun IzyDownloaderPageContent(
             }
         }
 
-        // Error Banner
+        // Error Banner with quick Diagnostic Log shortcut
         if (!uiState.errorMessage.isNullOrBlank()) {
             Spacer(Modifier.height(12.dp))
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(KronoRadii.Control))
                     .background(KronoColors.AlertTerracottaDim)
                     .border(1.dp, KronoColors.AlertTerracotta.copy(alpha = 0.45f), RoundedCornerShape(KronoRadii.Control))
                     .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
                     text = uiState.errorMessage,
                     fontSize = 12.5.sp,
                     color = KronoColors.AlertTerracotta,
+                )
+                Text(
+                    text = "Ouvrir les logs de diagnostic →",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = KronoColors.InkPrimary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(KronoRadii.Pill))
+                        .background(KronoColors.Surface.copy(alpha = 0.65f))
+                        .clickable(onClick = onOpenLogs)
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
                 )
             }
         }

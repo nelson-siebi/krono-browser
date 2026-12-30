@@ -54,6 +54,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -748,6 +749,87 @@ fun AdvancedSettingsPage(
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }
+                        }
+                    }
+
+                    Spacer(Modifier.height(6.dp))
+                    KronoSectionHeader(title = "Journal de diagnostic")
+                    val localContext = androidx.compose.ui.platform.LocalContext.current
+                    val logEntries by com.krono.browser.core.storage.KronoDiagnosticLogger.entries.collectAsStateWithLifecycle()
+                    val logCount = logEntries.size
+                    val recentLogs = logEntries.takeLast(12).reversed()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(KronoRadii.Card))
+                            .background(KronoColors.Surface)
+                            .border(1.dp, KronoColors.Hairline, RoundedCornerShape(KronoRadii.Card))
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = "${com.krono.browser.core.storage.KronoDiagnosticLogger.detectNetworkSummary(localContext)} • $logCount événement(s) enregistré(s)",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = KronoColors.InkPrimary,
+                        )
+                        if (recentLogs.isEmpty()) {
+                            Text(
+                                text = "Aucun événement récent.",
+                                fontSize = 11.5.sp,
+                                color = KronoColors.InkMuted,
+                            )
+                        } else {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(KronoColors.Canvas)
+                                    .padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                recentLogs.forEach { entry ->
+                                    Text(
+                                        text = entry.formatLine(),
+                                        fontSize = 10.sp,
+                                        lineHeight = 13.sp,
+                                        color = when (entry.level) {
+                                            "ERROR" -> KronoColors.AlertTerracotta
+                                            "WARN" -> KronoColors.ChronoAmber
+                                            else -> KronoColors.InkSecondary
+                                        },
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            KronoActionChip(
+                                label = "Copier les logs",
+                                icon = Icons.Filled.ContentCopy,
+                                active = false,
+                                onClick = {
+                                    val txt = com.krono.browser.core.storage.KronoDiagnosticLogger.exportText()
+                                    val cm = localContext.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                    cm.setPrimaryClip(android.content.ClipData.newPlainText("Krono Logs", txt))
+                                    android.widget.Toast.makeText(localContext, "Logs copiés ✓", android.widget.Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            KronoActionChip(
+                                label = "Effacer",
+                                icon = Icons.Filled.DeleteOutline,
+                                active = false,
+                                onClick = {
+                                    com.krono.browser.core.storage.KronoDiagnosticLogger.clear()
+                                    android.widget.Toast.makeText(localContext, "Journal effacé", android.widget.Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier.weight(0.75f),
+                            )
                         }
                     }
                 }

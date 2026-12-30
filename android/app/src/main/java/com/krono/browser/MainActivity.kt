@@ -118,7 +118,9 @@ import com.krono.browser.core.runtime.BatteryOptimizationHelper
 import com.krono.browser.core.runtime.KronoForegroundService
 import com.krono.browser.core.runtime.RuntimeMetrics
 import com.krono.browser.core.runtime.RuntimeTelemetry
+import androidx.compose.material.icons.rounded.GraphicEq
 import com.krono.browser.core.storage.HistoryEntry
+import com.krono.browser.core.storage.KronoDiagnosticLogger
 import com.krono.browser.core.storage.KronoSettings
 import com.krono.browser.core.storage.KronoSettingsRepository
 import com.krono.browser.core.storage.KronoStorageRepository
@@ -127,6 +129,7 @@ import com.krono.browser.core.storage.SpeedDialBookmark
 import com.krono.browser.core.storage.ThemePreference
 import com.krono.browser.feature.ai.AiAssistantSheetContent
 import com.krono.browser.feature.ai.AiOpenTabContext
+import com.krono.browser.feature.ai.AiPageState
 import com.krono.browser.feature.ai.KronoAiManager
 import com.krono.browser.feature.downloads.DownloadsSheetContent
 import com.krono.browser.feature.extensions.ExtensionsSheetContent
@@ -693,6 +696,7 @@ private fun KronoBrowserShell(
                         onUpdateNetworkConfig = { apiBase, useSession, proxy, cookies ->
                             izyManager.updateNetworkConfig(apiBase, useSession, proxy, cookies)
                         },
+                        onOpenLogs = { currentPage = KronoPageRoute.SETTINGS },
                         onDownloadFormat = { media, format ->
                             onEnsureNotificationPermission()
                             val downloadUrl = izyManager.buildDownloadUrl(media, format)
@@ -768,6 +772,15 @@ private fun KronoBrowserShell(
                                 activeTabTitle = focusedTab?.takeIf { !it.isStartPage }?.title,
                                 activeTabUrl = focusedTab?.takeIf { !it.isStartPage }?.url,
                                 openTabs = openTabsContext,
+                                pageState = AiPageState(
+                                    url = focusedTab?.url,
+                                    title = focusedTab?.title,
+                                    isLoading = focusedTab?.isLoading == true,
+                                    progress = focusedTab?.progress ?: 0,
+                                    isStartPage = focusedTab == null || focusedTab.isStartPage,
+                                    networkStatus = KronoDiagnosticLogger.detectNetworkSummary(context),
+                                    isVpnActive = KronoDiagnosticLogger.isVpnActive(context),
+                                ),
                             )
                         },
                         onSaveConfig = { provider, key, model, endpoint, shareTabs ->
@@ -920,6 +933,7 @@ private fun KronoBrowserShell(
                 // 2.8 Real-Time Floating Voice + Action AI Orb + Full-Screen Animated AI Aura
                 var aiIsWorking by remember { mutableStateOf(false) }
                 var aiWorkingLabel by remember { mutableStateOf<String?>(null) }
+                var aiStopSignal by remember { mutableStateOf(0) }
 
                 AiWorkingAuraOverlay(
                     visible = aiIsWorking,
@@ -933,6 +947,7 @@ private fun KronoBrowserShell(
                         engineManager = engineManager,
                         aiManager = voiceAiManager,
                         browserState = browserState,
+                        stopSignal = aiStopSignal,
                         onRequestAudioPermission = onRequestAudioPermission,
                         onOpenFullAiChat = { currentPage = KronoPageRoute.AI },
                         onAiWorkingChanged = { working, label ->
@@ -945,7 +960,7 @@ private fun KronoBrowserShell(
                     )
                 }
 
-                // 3. Flagship v2 Floating Pill Bottom Toolbar (with animated AI gradient glow when Voice AI is active)
+                // 3. Flagship v2 Floating Pill Bottom Toolbar (with docked animated AI button when active)
                 FloatingPillBottomToolbar(
                     selectedTab = focusedTab,
                     searchEngine = settings.searchEngine,
@@ -955,6 +970,7 @@ private fun KronoBrowserShell(
                     activePane = browserState.activePane,
                     isEditingUrl = isEditingUrl,
                     isAiActive = aiIsWorking,
+                    onStopAi = { aiStopSignal += 1 },
                     urlDraft = urlDraft,
                     focusRequester = focusRequester,
                     onUrlDraftChange = { urlDraft = it },
@@ -1184,6 +1200,15 @@ private fun KronoBrowserShell(
                                 }
                                 context.startActivity(Intent.createChooser(sendIntent, "Partager la page"))
                             }
+                        }
+                    },
+                    onTranslatePage = {
+                        activeSheet = ActiveSheet.NONE
+                        val tab = focusedTab
+                        if (tab != null && !tab.isStartPage && tab.url.isNotBlank()) {
+                            KronoDiagnosticLogger.info("TRANSLATE", "Traduction en français lancée : ${tab.url}")
+                            engineManager.translateCurrentPage("fr")
+                            Toast.makeText(context, "Traduction de la page en français…", Toast.LENGTH_SHORT).show()
                         }
                     },
                     onReleaseAllTasks = onReleaseAllTasks,
@@ -1479,6 +1504,7 @@ private fun FloatingPillBottomToolbar(
     activePane: SplitPane,
     isEditingUrl: Boolean,
     isAiActive: Boolean = false,
+    onStopAi: () -> Unit = {},
     urlDraft: String,
     focusRequester: FocusRequester,
     onUrlDraftChange: (String) -> Unit,
@@ -1629,6 +1655,37 @@ private fun FloatingPillBottomToolbar(
                     modifier = Modifier.size(20.dp),
                 )
             }
+            androidx.compose.animation.AnimatedVisibility(
+                visible = isAiActive,
+                enter = androidx.compose.animation.scaleIn(
+                    androidx.compose.animation.core.spring(dampingRatio = 0.65f, stiffness = androidx.compose.animation.core.Spring.StiffnessMedium),
+                ) + androidx.compose.animation.fadeIn(),
+                exit = androidx.compose.animation.scaleOut() + androidx.compose.animation.fadeOut(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .height(38.dp)
+                        .clip(RoundedCornerShape(KronoRadii.Pill))
+                        .background(aiBorderBrush)
+                        .clickable(onClick = onStopAi)
+                        .padding(horizontal = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.GraphicEq,
+                        contentDescription = "Arrêter Krono IA",
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = "IA",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                    )
+                }
+            }
         }
         return
     }
@@ -1657,10 +1714,21 @@ private fun FloatingPillBottomToolbar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (isEditingUrl) {
+                var urlFieldValue by remember(isEditingUrl) {
+                    mutableStateOf(
+                        androidx.compose.ui.text.input.TextFieldValue(
+                            text = urlDraft,
+                            selection = androidx.compose.ui.text.TextRange(0, urlDraft.length),
+                        ),
+                    )
+                }
                 Spacer(Modifier.width(8.dp))
                 BasicTextField(
-                    value = urlDraft,
-                    onValueChange = onUrlDraftChange,
+                    value = urlFieldValue,
+                    onValueChange = { next ->
+                        urlFieldValue = next
+                        onUrlDraftChange(next.text)
+                    },
                     modifier = Modifier
                         .weight(1f)
                         .focusRequester(focusRequester),
@@ -1677,7 +1745,7 @@ private fun FloatingPillBottomToolbar(
                         onGo = { onSubmitUrl() },
                     ),
                     decorationBox = { inner ->
-                        if (urlDraft.isEmpty()) {
+                        if (urlFieldValue.text.isEmpty()) {
                             Text(
                                 text = "Rechercher sur ${searchEngine.displayName} ou URL…",
                                 fontSize = 13.5.sp,
@@ -1815,6 +1883,39 @@ private fun FloatingPillBottomToolbar(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = KronoColors.InkPrimary,
+                        )
+                    }
+                }
+
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = isAiActive,
+                    enter = androidx.compose.animation.scaleIn(
+                        androidx.compose.animation.core.spring(dampingRatio = 0.65f, stiffness = androidx.compose.animation.core.Spring.StiffnessMedium),
+                    ) + androidx.compose.animation.fadeIn(),
+                    exit = androidx.compose.animation.scaleOut() + androidx.compose.animation.fadeOut(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .padding(start = 4.dp)
+                            .height(36.dp)
+                            .clip(RoundedCornerShape(KronoRadii.Pill))
+                            .background(aiBorderBrush)
+                            .clickable(onClick = onStopAi)
+                            .padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.GraphicEq,
+                            contentDescription = "Arrêter Krono IA",
+                            tint = Color.White,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Text(
+                            text = "IA",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White,
                         )
                     }
                 }

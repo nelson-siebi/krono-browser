@@ -583,6 +583,10 @@ class KronoEngineManager(
         runPageJavaScript("window.find('$safe',false,false,true);")
     }
 
+    fun translateCurrentPage(targetLang: String = "fr") {
+        runPageJavaScript(KronoTranslateEngine.translateScript(targetLang))
+    }
+
     private fun escapeJs(s: String): String =
         s.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n").replace("\r", "")
 

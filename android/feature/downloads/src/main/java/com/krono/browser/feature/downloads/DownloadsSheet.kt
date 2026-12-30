@@ -216,7 +216,7 @@ fun DownloadsSheetContent(
                 BasicTextField(
                     value = urlInput,
                     onValueChange = { urlInput = it },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.weight(1f),
                     singleLine = true,
                     textStyle = TextStyle(color = KronoColors.InkPrimary, fontSize = 13.5.sp),
                     cursorBrush = SolidColor(KronoColors.ChronoAmber),
@@ -240,6 +240,25 @@ fun DownloadsSheetContent(
                         inner()
                     },
                 )
+                val dlContext = LocalContext.current
+                IconButton(
+                    onClick = {
+                        val cm = dlContext.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        val clip = cm.primaryClip?.getItemAt(0)?.coerceToText(dlContext)?.toString()?.trim()
+                        if (!clip.isNullOrBlank()) {
+                            urlInput = clip
+                            Toast.makeText(dlContext, "Lien collé ✓", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    modifier = Modifier.size(30.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.ContentCopy,
+                        contentDescription = "Coller",
+                        tint = KronoColors.InkSecondary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
             }
 
             KronoActionChip(
@@ -257,6 +276,37 @@ fun DownloadsSheetContent(
                     }
                 },
             )
+        }
+
+        val probingCount = downloads.count { it.status == DownloadStatus.PROBING }
+        androidx.compose.animation.AnimatedVisibility(visible = probingCount > 0) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp)
+                    .clip(RoundedCornerShape(KronoRadii.Control))
+                    .background(KronoColors.SignalEmeraldDim)
+                    .border(1.dp, KronoColors.SignalEmerald.copy(alpha = 0.4f), RoundedCornerShape(KronoRadii.Control))
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                androidx.compose.material3.CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = KronoColors.SignalEmerald,
+                )
+                Text(
+                    text = if (probingCount == 1) {
+                        "Analyse du lien & préparation des segments IDM…"
+                    } else {
+                        "Analyse de $probingCount liens & préparation des segments…"
+                    },
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = KronoColors.SignalEmerald,
+                )
+            }
         }
 
         Spacer(Modifier.height(12.dp))

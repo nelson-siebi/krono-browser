@@ -117,17 +117,37 @@ class KronoApplication : Application() {
     }
 
     val aiManager: KronoAiManager by lazy {
-        KronoAiManager(applicationContext)
+        KronoAiManager(
+            appContext = applicationContext,
+            onLog = { level, msg ->
+                when (level) {
+                    "ERROR" -> com.krono.browser.core.storage.KronoDiagnosticLogger.error("AI", msg)
+                    "WARN" -> com.krono.browser.core.storage.KronoDiagnosticLogger.warn("AI", msg)
+                    else -> com.krono.browser.core.storage.KronoDiagnosticLogger.info("AI", msg)
+                }
+            },
+        )
     }
 
     val izyDownloaderManager: IzyDownloaderManager by lazy {
-        IzyDownloaderManager()
+        IzyDownloaderManager(
+            onLog = { level, msg ->
+                when (level) {
+                    "ERROR" -> com.krono.browser.core.storage.KronoDiagnosticLogger.error("IZY", msg)
+                    "WARN" -> com.krono.browser.core.storage.KronoDiagnosticLogger.warn("IZY", msg)
+                    else -> com.krono.browser.core.storage.KronoDiagnosticLogger.info("IZY", msg)
+                }
+            },
+            isVpnActiveProvider = { com.krono.browser.core.storage.KronoDiagnosticLogger.isVpnActive(applicationContext) },
+            networkSummaryProvider = { com.krono.browser.core.storage.KronoDiagnosticLogger.detectNetworkSummary(applicationContext) },
+        )
     }
 
     override fun onCreate() {
         super.onCreate()
         // Never run app or GeckoRuntime initialization in Gecko child processes (:tab, :gpu, :socket)
         if (!isMainProcess()) return
+        com.krono.browser.core.storage.KronoDiagnosticLogger.init(applicationContext)
     }
 
     private fun isMainProcess(): Boolean {

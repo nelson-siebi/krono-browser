@@ -56,6 +56,16 @@ data class AiOpenTabContext(
     val isActive: Boolean,
 )
 
+data class AiPageState(
+    val url: String? = null,
+    val title: String? = null,
+    val isLoading: Boolean = false,
+    val progress: Int = 0,
+    val isStartPage: Boolean = false,
+    val networkStatus: String = "En ligne",
+    val isVpnActive: Boolean = false,
+)
+
 data class AiMessage(
     val id: String = UUID.randomUUID().toString(),
     val isUser: Boolean,
@@ -99,7 +109,10 @@ data class AiUiState(
  *
  * Includes live connection testing and multi-tab open-session context awareness.
  */
-class KronoAiManager(appContext: Context) {
+class KronoAiManager(
+    appContext: Context,
+    private val onLog: (level: String, message: String) -> Unit = { _, _ -> },
+) {
 
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -176,11 +189,46 @@ class KronoAiManager(appContext: Context) {
         _state.update { it.copy(messages = emptyList(), errorMessage = null) }
     }
 
+    fun recordVoiceTurn(userText: String, assistantText: String) {
+        val u = userText.trim()
+        val a = assistantText.trim()
+        if (u.isEmpty() && a.isEmpty()) return
+        _state.update { cur ->
+            val next = ArrayList(cur.messages)
+            if (u.isNotEmpty()) next.add(AiMessage(isUser = true, text = u))
+            if (a.isNotEmpty()) next.add(AiMessage(isUser = false, text = a))
+            cur.copy(messages = next.takeLast(40))
+        }
+    }
+
+    private fun describePageState(pageState: AiPageState?, activeTabTitle: String?, activeTabUrl: String?): String {
+        val sb = StringBuilder()
+        if (pageState != null) {
+            sb.append("État réseau : ${pageState.networkStatus}")
+            if (pageState.isVpnActive) sb.append(" (VPN actif — certains sites/YouTube peuvent ralentir ou bloquer)")
+            sb.append("\n")
+            when {
+                pageState.isStartPage || pageState.url.isNullOrBlank() ->
+                    sb.append("Page affichée : écran d'accueil Krono (aucun site web chargé).\n")
+                pageState.isLoading && pageState.progress < 90 ->
+                    sb.append("Page en cours de chargement (${pageState.progress}%) : ${pageState.title ?: "titre non reçu"} (${pageState.url}). ATTENTION : l'écran peut encore être blanc ou le réseau lent. Ne prétends PAS voir le contenu de la page tant qu'elle n'est pas chargée.\n")
+                pageState.title.isNullOrBlank() && !pageState.isLoading ->
+                    sb.append("Page potentiellement BLANCHE ou bloquée (${pageState.url}, titre vide, chargement terminé). Préviens l'utilisateur honnêtement et propose d'actualiser ou de vérifier le réseau/VPN.\n")
+                else ->
+                    sb.append("Page active : ${pageState.title} (${pageState.url}, chargée à ${pageState.progress}%)\n")
+            }
+        } else if (!activeTabUrl.isNullOrBlank()) {
+            sb.append("Onglet actif : ${activeTabTitle ?: "Sans titre"} ($activeTabUrl)\n")
+        }
+        return sb.toString()
+    }
+
     fun sendPrompt(
         userPrompt: String,
         activeTabTitle: String?,
         activeTabUrl: String?,
         openTabs: List<AiOpenTabContext> = emptyList(),
+        pageState: AiPageState? = null,
     ) {
         val prompt = userPrompt.trim()
         if (prompt.isEmpty() || _state.value.isThinking) return
@@ -195,9 +243,10 @@ class KronoAiManager(appContext: Context) {
             return
         }
 
+        val priorHistory = snapshot.messages.takeLast(10)
         _state.update {
             it.copy(
-                messages = it.messages + AiMessage(isUser = true, text = prompt),
+                messages = (it.messages + AiMessage(isUser = true, text = prompt)).takeLast(40),
                 isThinking = true,
                 errorMessage = null,
             )
@@ -205,34 +254,40 @@ class KronoAiManager(appContext: Context) {
 
         scope.launch {
             try {
-                val contextHeader = buildString {
-                    append("Tu es l'assistant intégré de Krono Browser (par Nelsius Studio). Réponds de façon claire, directe et utile en français.\n")
+                val systemPrompt = buildString {
+                    append("Tu es l'assistant intégré de Krono Browser (par Nelsius Studio). Réponds de façon claire, posée, honnête et utile en français.\n")
+                    append("MÉMOIRE : tu disposes de l'historique récent de la conversation — tiens-en compte pour comprendre les pronoms, suites et références.\n")
+                    append("HONNÊTETÉ VISUELLE : tu ne vois que les métadonnées ci-dessous (pas de capture d'écran directe). Si une page est blanche, encore en chargement ou si le réseau est lent/hors ligne, dis-le clairement au lieu d'inventer du contenu.\n")
                     append("Si l'utilisateur demande de remplir un formulaire ou de rédiger des champs, fournis des valeurs prêtes à copier champ par champ.\n")
-                    if (snapshot.shareOpenTabsContext) {
-                        if (openTabs.isNotEmpty()) {
-                            append("\nSessions / onglets actuellement ouverts dans Krono :\n")
-                            openTabs.take(12).forEachIndexed { idx, tab ->
-                                val tag = if (tab.isActive) " [ONGLET ACTIF]" else ""
-                                append("${idx + 1}. ${tab.title} — ${tab.url}$tag\n")
-                            }
-                        } else if (!activeTabUrl.isNullOrBlank()) {
-                            append("Onglet actif : ${activeTabTitle ?: "Sans titre"} ($activeTabUrl)\n")
+                    append("\n")
+                    append(describePageState(pageState, activeTabTitle, activeTabUrl))
+                    if (snapshot.shareOpenTabsContext && openTabs.isNotEmpty()) {
+                        append("\nSessions / onglets actuellement ouverts dans Krono :\n")
+                        openTabs.take(12).forEachIndexed { idx, tab ->
+                            val tag = if (tab.isActive) " [ONGLET ACTIF]" else ""
+                            append("${idx + 1}. ${tab.title} — ${tab.url}$tag\n")
                         }
                     }
                 }
-                val fullPrompt = "$contextHeader\nDemande utilisateur : $prompt"
 
+                onLog("INFO", "IA chat (${snapshot.provider.name}) • hist=${priorHistory.size} • loading=${pageState?.isLoading ?: false}")
                 val reply = withContext(Dispatchers.IO) {
-                    dispatchPrompt(snapshot, fullPrompt)
+                    dispatchPrompt(
+                        snapshot = snapshot,
+                        fullPrompt = prompt,
+                        history = priorHistory,
+                        systemInstruction = systemPrompt,
+                    )
                 }
 
                 _state.update {
                     it.copy(
-                        messages = it.messages + AiMessage(isUser = false, text = reply),
+                        messages = (it.messages + AiMessage(isUser = false, text = reply)).takeLast(40),
                         isThinking = false,
                     )
                 }
             } catch (t: Throwable) {
+                onLog("ERROR", "IA chat échoué : ${t.message ?: "erreur réseau"}")
                 _state.update {
                     it.copy(
                         isThinking = false,
@@ -244,42 +299,49 @@ class KronoAiManager(appContext: Context) {
     }
 
     /**
-     * Autonomous multi-step browser agent planner:
-     * Turns a natural-language voice goal (e.g. "Va sur github.com et remplis le champ recherche avec krono")
-     * into structured, visible browser actions + real-time spoken French narration.
+     * Autonomous multi-step browser agent planner with conversation memory & real page-state awareness.
+     * Turns a natural-language voice goal into structured, visible browser actions + honest French narration.
      */
     suspend fun planAutonomousTask(
         userGoal: String,
         activeTabTitle: String?,
         activeTabUrl: String?,
         openTabs: List<AiOpenTabContext> = emptyList(),
+        pageState: AiPageState? = null,
     ): AiAgentPlan? {
         val snapshot = _state.value
         if (snapshot.provider.requiresApiKey && snapshot.apiKey.isBlank()) return null
 
-        val plannerPrompt = buildString {
-            append("Tu es l'agent vocal autonome de Krono Browser (Nelsius Studio). ")
+        val priorHistory = snapshot.messages.takeLast(8)
+        val systemPrompt = buildString {
+            append("Tu es l'agent vocal réfléchi de Krono Browser (Nelsius Studio). ")
             append("L'utilisateur te parle à voix haute pendant qu'il regarde son navigateur.\n")
-            append("IMPORTANT — Reformulation intelligente (ASR) : la transcription vocale peut contenir des mots mal prononcés, mal découpés, déplacés, des fautes phonétiques ou un mélange français/anglais (ex: 'collab' = Google Colab, 'izy' = IzyDownloader, 'téléch' = télécharger, 'remplie' = remplir, noms de sites/champs déformés). ")
-            append("Déduis TOUJOURS l'intention réelle de l'utilisateur à partir du contexte de la page ouverte et des onglets, reformule mentalement sa phrase proprement, et exécute exactement ce qu'il voulait dire sans bloquer sur une faute de dictée.\n")
-            append("Réponds UNIQUEMENT avec un objet JSON valide (sans markdown ```json) au format :\n")
-            append("""{"understoodIntent":"reformulation claire et courte de ce que l'utilisateur a voulu dire","spokenStart":"phrase courte dite immédiatement en français","steps":[{"type":"navigate|wait|fill|click|scroll|auto_scroll|stop_scroll|find|back","target":"url ou nom du champ ou bouton","value":"valeur à saisir ou pixels","spokenNote":"courte narration en français"}],"spokenEnd":"conclusion parlée en français"}""")
-            append("\nRègles :\n")
-            append("- Si l'utilisateur demande d'aller sur un site et faire des actions (remplir un formulaire, créer un compte, chercher), mets 'navigate' puis 'wait' (value:'2200'), puis les 'fill' et 'click'.\n")
-            append("- Si c'est une question générale ou une discussion sans action web, mets steps:[] et réponds naturellement dans spokenEnd.\n")
-            append("- Ne valide jamais un paiement réel sans demander.\n")
-            if (!activeTabUrl.isNullOrBlank()) {
-                append("Onglet actuellement visible : ${activeTabTitle ?: ""} ($activeTabUrl)\n")
-            }
+            append("RÈGLES CRITIQUES :\n")
+            append("1. MÉMOIRE : tiens compte de l'historique de la conversation pour comprendre la suite logique.\n")
+            append("2. HONNÊTETÉ SUR L'ÉCRAN & LE RÉSEAU : regarde attentivement l'état réel de la page ci-dessous. ")
+            append("Si le réseau est hors ligne, si la page est en cours de chargement (<90%), ou si la page semble blanche/vide, NE PRÉTENDS JAMAIS voir des éléments dessus ! ")
+            append("Dis-le honnêtement à voix haute (ex. « La page est encore en cours de chargement, le réseau semble lent ») et ne lance pas d'actions click/fill à l'aveugle.\n")
+            append("3. RÉFLEXION & ASR : la transcription vocale peut déformer des mots (ex: 'collab' = Google Colab, 'izy' = IzyDownloader). ")
+            append("Comprends les mots français simples comme 'guitare', 'recette', 'météo', etc. Si un mot est trop court ou ambigu sans action claire, demande une précision brève ou propose une recherche Google plutôt que d'inventer.\n")
+            append("4. FORMAT : réponds UNIQUEMENT avec un objet JSON valide (sans markdown ```json) :\n")
+            append("""{"understoodIntent":"reformulation claire et fidèle","spokenStart":"phrase courte dite immédiatement en français (vide si simple question)","steps":[{"type":"navigate|wait|fill|click|scroll|auto_scroll|stop_scroll|find|back","target":"url ou champ ou bouton","value":"valeur ou pixels","spokenNote":"courte narration"}],"spokenEnd":"réponse ou conclusion claire et honnête en français"}""")
+            append("\n5. Si c'est une question générale ou une discussion sans action web, mets steps:[] et réponds naturellement dans spokenEnd.\n")
+            append("6. Ne valide jamais un paiement réel sans demander.\n\n")
+            append(describePageState(pageState, activeTabTitle, activeTabUrl))
             if (openTabs.isNotEmpty()) {
                 append("Onglets ouverts : ${openTabs.take(6).joinToString { "${it.title} (${it.url})" }}\n")
             }
-            append("Transcription vocale brute : $userGoal")
         }
 
         return withContext(Dispatchers.IO) {
             runCatching {
-                val raw = dispatchPrompt(snapshot, plannerPrompt).trim()
+                onLog("INFO", "Agent vocal (${snapshot.provider.name}) • hist=${priorHistory.size} • url=${pageState?.url ?: activeTabUrl ?: "home"} • prog=${pageState?.progress ?: 0}%")
+                val raw = dispatchPrompt(
+                    snapshot = snapshot,
+                    fullPrompt = "Transcription vocale : $userGoal",
+                    history = priorHistory,
+                    systemInstruction = systemPrompt,
+                ).trim()
                 val jsonStr = raw
                     .removePrefix("```json")
                     .removePrefix("```")
@@ -287,7 +349,10 @@ class KronoAiManager(appContext: Context) {
                     .trim()
                 val startIdx = jsonStr.indexOf('{')
                 val endIdx = jsonStr.lastIndexOf('}')
-                if (startIdx < 0 || endIdx <= startIdx) return@runCatching null
+                if (startIdx < 0 || endIdx <= startIdx) {
+                    onLog("WARN", "Agent vocal : JSON introuvable dans la réponse IA")
+                    return@runCatching null
+                }
                 val obj = JSONObject(jsonStr.substring(startIdx, endIdx + 1))
                 val stepsJson = obj.optJSONArray("steps") ?: JSONArray()
                 val steps = buildList {
@@ -306,50 +371,85 @@ class KronoAiManager(appContext: Context) {
                         }
                     }
                 }
-                AiAgentPlan(
+                val plan = AiAgentPlan(
                     understoodIntent = obj.optString("understoodIntent", ""),
                     spokenStart = obj.optString("spokenStart", ""),
                     steps = steps,
                     spokenEnd = obj.optString("spokenEnd", ""),
                 )
+                recordVoiceTurn(
+                    userText = plan.understoodIntent.ifBlank { userGoal },
+                    assistantText = plan.spokenEnd.ifBlank { plan.spokenStart },
+                )
+                plan
+            }.onFailure { err ->
+                onLog("ERROR", "Agent vocal échoué : ${err.message ?: "erreur inconnue"}")
             }.getOrNull()
         }
     }
 
-    private fun dispatchPrompt(snapshot: AiUiState, fullPrompt: String): String {
+    private fun dispatchPrompt(
+        snapshot: AiUiState,
+        fullPrompt: String,
+        history: List<AiMessage> = emptyList(),
+        systemInstruction: String? = null,
+    ): String {
         return when (snapshot.provider) {
             AiProvider.GEMINI -> callGemini(
                 apiKey = snapshot.apiKey,
                 model = snapshot.modelName,
                 prompt = fullPrompt,
+                history = history,
+                systemInstruction = systemInstruction,
             )
             AiProvider.CLAUDE -> callClaude(
                 endpoint = snapshot.customEndpoint,
                 apiKey = snapshot.apiKey,
                 model = snapshot.modelName,
                 prompt = fullPrompt,
+                history = history,
+                systemInstruction = systemInstruction,
             )
             AiProvider.OPENAI_COMPAT, AiProvider.COLAB_CUSTOM -> callOpenAiCompatible(
                 endpoint = snapshot.customEndpoint,
                 apiKey = snapshot.apiKey,
                 model = snapshot.modelName,
                 prompt = fullPrompt,
+                history = history,
+                systemInstruction = systemInstruction,
             )
         }
     }
 
-    private fun callGemini(apiKey: String, model: String, prompt: String): String {
+    private fun callGemini(
+        apiKey: String,
+        model: String,
+        prompt: String,
+        history: List<AiMessage>,
+        systemInstruction: String?,
+    ): String {
         val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey")
-        val body = JSONObject().apply {
-            put(
-                "contents",
-                JSONArray().put(
-                    JSONObject().put(
-                        "parts",
-                        JSONArray().put(JSONObject().put("text", prompt)),
-                    ),
-                ),
+        val contents = JSONArray()
+        history.forEach { msg ->
+            contents.put(
+                JSONObject()
+                    .put("role", if (msg.isUser) "user" else "model")
+                    .put("parts", JSONArray().put(JSONObject().put("text", msg.text))),
             )
+        }
+        contents.put(
+            JSONObject()
+                .put("role", "user")
+                .put("parts", JSONArray().put(JSONObject().put("text", prompt))),
+        )
+        val body = JSONObject().apply {
+            if (!systemInstruction.isNullOrBlank()) {
+                put(
+                    "systemInstruction",
+                    JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemInstruction))),
+                )
+            }
+            put("contents", contents)
         }
         val responseText = postJson(url, body.toString(), headers = emptyMap())
         val root = JSONObject(responseText)
@@ -360,17 +460,29 @@ class KronoAiManager(appContext: Context) {
         return parts.getJSONObject(0).optString("text", "(Réponse vide)").trim()
     }
 
-    private fun callClaude(endpoint: String, apiKey: String, model: String, prompt: String): String {
+    private fun callClaude(
+        endpoint: String,
+        apiKey: String,
+        model: String,
+        prompt: String,
+        history: List<AiMessage>,
+        systemInstruction: String?,
+    ): String {
         val url = URL(endpoint.ifBlank { AiProvider.CLAUDE.defaultEndpoint })
+        val messages = JSONArray()
+        history.forEach { msg ->
+            messages.put(
+                JSONObject()
+                    .put("role", if (msg.isUser) "user" else "assistant")
+                    .put("content", msg.text),
+            )
+        }
+        messages.put(JSONObject().put("role", "user").put("content", prompt))
         val body = JSONObject().apply {
             put("model", model)
             put("max_tokens", 1024)
-            put(
-                "messages",
-                JSONArray().put(
-                    JSONObject().put("role", "user").put("content", prompt),
-                ),
-            )
+            if (!systemInstruction.isNullOrBlank()) put("system", systemInstruction)
+            put("messages", messages)
         }
         val headers = mapOf(
             "x-api-key" to apiKey,
@@ -383,21 +495,34 @@ class KronoAiManager(appContext: Context) {
         return content.getJSONObject(0).optString("text", "(Réponse vide)").trim()
     }
 
-    private fun callOpenAiCompatible(endpoint: String, apiKey: String, model: String, prompt: String): String {
+    private fun callOpenAiCompatible(
+        endpoint: String,
+        apiKey: String,
+        model: String,
+        prompt: String,
+        history: List<AiMessage>,
+        systemInstruction: String?,
+    ): String {
         val url = URL(endpoint)
+        val messages = JSONArray()
+        if (!systemInstruction.isNullOrBlank()) {
+            messages.put(JSONObject().put("role", "system").put("content", systemInstruction))
+        }
+        history.forEach { msg ->
+            messages.put(
+                JSONObject()
+                    .put("role", if (msg.isUser) "user" else "assistant")
+                    .put("content", msg.text),
+            )
+        }
+        messages.put(JSONObject().put("role", "user").put("content", prompt))
         val body = JSONObject().apply {
             put("model", model)
-            put(
-                "messages",
-                JSONArray().put(
-                    JSONObject().put("role", "user").put("content", prompt),
-                ),
-            )
+            put("messages", messages)
         }
         val headers = if (apiKey.isNotBlank()) mapOf("Authorization" to "Bearer $apiKey") else emptyMap()
         val responseText = postJson(url, body.toString(), headers = headers)
         val root = JSONObject(responseText)
-        // Support standard OpenAI format, Ollama /api/chat format, or simple Colab {"response": "..."} format
         val choices = root.optJSONArray("choices")
         if (choices != null && choices.length() > 0) {
             return choices.getJSONObject(0).getJSONObject("message").optString("content", "(Réponse vide)").trim()

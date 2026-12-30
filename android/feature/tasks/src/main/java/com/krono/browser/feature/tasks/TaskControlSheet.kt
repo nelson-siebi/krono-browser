@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SwitchAccount
 import androidx.compose.material.icons.rounded.TabletMac
@@ -97,6 +98,7 @@ fun TaskControlSheetContent(
     onSavePageAsPdf: () -> Unit = {},
     onInstallPwa: () -> Unit = {},
     onSharePage: () -> Unit = {},
+    onTranslatePage: () -> Unit = {},
     onReleaseAllTasks: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -326,6 +328,14 @@ fun TaskControlSheetContent(
                     accent = Color(0xFF38BDF8),
                     active = false,
                     onClick = onSharePage,
+                    modifier = Modifier.weight(1f),
+                )
+                MenuMedallionTile(
+                    label = "Traduire FR",
+                    icon = androidx.compose.material.icons.Icons.Rounded.Translate,
+                    accent = Color(0xFF8B5CF6),
+                    active = false,
+                    onClick = onTranslatePage,
                     modifier = Modifier.weight(1f),
                 )
             }

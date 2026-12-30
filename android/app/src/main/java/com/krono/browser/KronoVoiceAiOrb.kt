@@ -16,12 +16,16 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
@@ -79,8 +83,10 @@ import com.krono.browser.core.designsystem.KronoColors
 import com.krono.browser.core.designsystem.KronoRadii
 import com.krono.browser.core.engine.KronoBrowserState
 import com.krono.browser.core.engine.KronoEngineManager
+import com.krono.browser.core.storage.KronoDiagnosticLogger
 import com.krono.browser.feature.ai.AiAgentStep
 import com.krono.browser.feature.ai.AiOpenTabContext
+import com.krono.browser.feature.ai.AiPageState
 import com.krono.browser.feature.ai.KronoAiManager
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -216,6 +222,7 @@ fun KronoVoiceAiOrbOverlay(
     engineManager: KronoEngineManager,
     aiManager: KronoAiManager,
     browserState: KronoBrowserState,
+    stopSignal: Int = 0,
     onRequestAudioPermission: (onGranted: () -> Unit) -> Unit,
     onOpenFullAiChat: () -> Unit,
     onAiWorkingChanged: (isWorking: Boolean, statusLabel: String?) -> Unit = { _, _ -> },
@@ -545,11 +552,25 @@ fun KronoVoiceAiOrbOverlay(
                     )
                 }
 
+            val pageState = AiPageState(
+                url = focusedTab?.url,
+                title = focusedTab?.title,
+                isLoading = focusedTab?.isLoading == true,
+                progress = focusedTab?.progress ?: 0,
+                isStartPage = focusedTab == null || focusedTab.isStartPage,
+                networkStatus = KronoDiagnosticLogger.detectNetworkSummary(context),
+                isVpnActive = KronoDiagnosticLogger.isVpnActive(context),
+            )
+            if (pageState.isLoading && pageState.progress < 70 && !pageState.isStartPage) {
+                statusCaption = "Page en chargement (${pageState.progress}%) — analyse prudente…"
+            }
+
             val plan = aiManager.planAutonomousTask(
                 userGoal = spoken,
                 activeTabTitle = focusedTab?.takeIf { !it.isStartPage }?.title,
                 activeTabUrl = focusedTab?.takeIf { !it.isStartPage }?.url,
                 openTabs = openTabsContext,
+                pageState = pageState,
             )
 
             if (plan != null) {
@@ -621,12 +642,79 @@ fun KronoVoiceAiOrbOverlay(
                     phase = VoiceOrbPhase.ACTION_DONE
                     scheduleRearm(500L)
                 }
-                else -> {
-                    statusCaption = "Configurez Gemini, OpenAI, Claude ou Colab dans l'Assistant IA pour les dialogues complets."
+                lower.contains("bonjour") || lower.contains("salut") || lower.contains("coucou") || lower.contains("bonsoir") -> {
+                    val reply = if (pageState.isStartPage) {
+                        "Salut ! Je suis là. Tu peux me demander d'ouvrir un site, chercher quelque chose ou lire une page."
+                    } else if (pageState.isLoading && pageState.progress < 90) {
+                        "Bonjour ! La page charge encore (${pageState.progress}%). Dis-moi ce que tu veux faire."
+                    } else {
+                        "Bonjour ! Je suis prêt sur ${pageState.title?.ifBlank { "cet onglet" } ?: "cet onglet"}. Que veux-tu faire ?"
+                    }
+                    statusCaption = reply
                     phase = VoiceOrbPhase.SPEAKING
-                    if (!speak("Configurez votre fournisseur IA dans l'Assistant pour activer l'agent complet.")) {
+                    if (!speak(reply)) {
                         phase = VoiceOrbPhase.ACTION_DONE
-                        scheduleRearm(650L)
+                        scheduleRearm(500L)
+                    }
+                }
+                lower.contains("page blanche") || lower.contains("rien ne s'affiche") || lower.contains("bloqué") || lower.contains("bloque") || lower.contains("réseau") || lower.contains("reseau") || lower.contains("lent") -> {
+                    val msg = when {
+                        pageState.networkStatus.contains("Hors ligne", ignoreCase = true) ->
+                            "Ton téléphone semble hors ligne. Vérifie le Wi-Fi ou les données mobiles."
+                        pageState.isLoading && pageState.progress < 90 ->
+                            "La page est encore en cours de chargement (${pageState.progress}%) — réseau ${pageState.networkStatus}. Je peux actualiser si tu veux."
+                        pageState.title.isNullOrBlank() && !pageState.isStartPage ->
+                            "La page semble vide ou blanche (réseau ${pageState.networkStatus}). Dis « actualise » pour la recharger."
+                        else ->
+                            "Réseau : ${pageState.networkStatus}. Page actuelle : ${pageState.title ?: "accueil"} (${pageState.progress}%)."
+                    }
+                    statusCaption = msg
+                    phase = VoiceOrbPhase.SPEAKING
+                    if (!speak(msg)) {
+                        phase = VoiceOrbPhase.ACTION_DONE
+                        scheduleRearm(550L)
+                    }
+                }
+                lower.contains("quelle page") || lower.contains("où suis-je") || lower.contains("ou suis-je") || lower.contains("titre de la page") -> {
+                    val msg = if (pageState.isStartPage) {
+                        "Tu es sur l'écran d'accueil Krono."
+                    } else if (pageState.isLoading && pageState.progress < 90) {
+                        "La page est en chargement (${pageState.progress}%), je ne vois pas encore tout son contenu."
+                    } else {
+                        "Tu es sur ${pageState.title?.ifBlank { pageState.url } ?: "une page vide"}."
+                    }
+                    statusCaption = msg
+                    phase = VoiceOrbPhase.SPEAKING
+                    if (!speak(msg)) {
+                        phase = VoiceOrbPhase.ACTION_DONE
+                        scheduleRearm(550L)
+                    }
+                }
+                else -> {
+                    // Never nag about API configuration on simple spoken words/queries — run a clean Google search or explain briefly!
+                    val isQuestionOrTopic = spoken.length in 2..64 && !lower.contains("configure")
+                    if (isQuestionOrTopic && !pageState.networkStatus.contains("Hors ligne", ignoreCase = true)) {
+                        executeStepVisibly(
+                            AiAgentStep(
+                                type = "navigate",
+                                target = spoken,
+                                spokenNote = "Je recherche « $spoken ».",
+                            ),
+                        )
+                        phase = VoiceOrbPhase.ACTION_DONE
+                        scheduleRearm(600L)
+                    } else {
+                        val gentleMsg = if (pageState.networkStatus.contains("Hors ligne", ignoreCase = true)) {
+                            "Connexion hors ligne détectée. Réessaie dès que le réseau revient."
+                        } else {
+                            "J'ai compris « $spoken ». Dis « cherche $spoken » ou connecte un modèle dans l'Assistant IA pour une discussion libre."
+                        }
+                        statusCaption = gentleMsg
+                        phase = VoiceOrbPhase.SPEAKING
+                        if (!speak(gentleMsg)) {
+                            phase = VoiceOrbPhase.ACTION_DONE
+                            scheduleRearm(650L)
+                        }
                     }
                 }
             }
@@ -744,6 +832,14 @@ fun KronoVoiceAiOrbOverlay(
                     startListeningNow()
                 }
             }
+        }
+    }
+
+    // Stop cleanly when user taps the docked IA pill in the bottom URL toolbar
+    LaunchedEffect(stopSignal) {
+        if (stopSignal > 0) {
+            stopAllAiWork(endContinuous = true)
+            showCard = false
         }
     }
 
@@ -919,132 +1015,81 @@ fun KronoVoiceAiOrbOverlay(
                 }
             }
 
-            // Morphing Voice -> Animated IA Gradient Orb Button
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            // When ACTIVE, the floating button docks automatically into the bottom address bar
+            // with a smooth spring motion so it never hides page content!
+            AnimatedVisibility(
+                visible = !isSessionActive || isAutoScrolling,
+                enter = scaleIn(spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium)) +
+                    fadeIn(tween(180)) +
+                    slideInVertically(spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium)) { it / 2 },
+                exit = scaleOut(spring(stiffness = Spring.StiffnessMedium)) +
+                    fadeOut(tween(150)) +
+                    slideOutVertically(tween(220, easing = FastOutSlowInEasing)) { it },
             ) {
-                if (isAutoScrolling) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(KronoRadii.Pill))
-                            .background(KronoColors.AlertTerracotta.copy(alpha = 0.85f))
-                            .clickable {
-                                engineManager.pageStopAutoScroll()
-                                isAutoScrolling = false
-                            }
-                            .padding(horizontal = 11.dp, vertical = 6.dp),
-                    ) {
-                        Text(
-                            text = "Stop scroll",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                        )
-                    }
-                }
-
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(56.dp),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (isSessionActive) {
+                    if (isAutoScrolling) {
                         Box(
                             modifier = Modifier
-                                .size(54.dp)
-                                .scale(pulseScale)
-                                .clip(CircleShape)
-                                .background(
-                                    Brush.radialGradient(
-                                        listOf(
-                                            when (phase) {
-                                                VoiceOrbPhase.WORKING -> Color(0xFFA855F7).copy(alpha = 0.50f)
-                                                VoiceOrbPhase.SPEAKING -> Color(0xFF10B981).copy(alpha = 0.45f)
-                                                else -> Color(0xFF06B6D4).copy(alpha = 0.48f)
-                                            },
-                                            Color.Transparent,
+                                .clip(RoundedCornerShape(KronoRadii.Pill))
+                                .background(KronoColors.AlertTerracotta.copy(alpha = 0.88f))
+                                .clickable {
+                                    engineManager.pageStopAutoScroll()
+                                    isAutoScrolling = false
+                                }
+                                .padding(horizontal = 11.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                text = "Stop scroll",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                            )
+                        }
+                    }
+
+                    if (!isSessionActive) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.size(52.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .shadow(10.dp, CircleShape, clip = false)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.linearGradient(
+                                            colors = listOf(
+                                                Color(0xFF1E293B).copy(alpha = 0.90f),
+                                                Color(0xFF0F172A).copy(alpha = 0.94f),
+                                            ),
+                                            start = Offset(0f, 120f * gradientShift),
+                                            end = Offset(120f, 120f * (1f - gradientShift)),
                                         ),
-                                    ),
-                                ),
-                        )
-                    }
-
-                    val orbColors = when {
-                        !isSessionActive -> listOf(
-                            Color(0xFF1E293B).copy(alpha = 0.88f),
-                            Color(0xFF0F172A).copy(alpha = 0.92f),
-                        )
-                        phase == VoiceOrbPhase.WORKING -> listOf(
-                            Color(0xFF2563EB),
-                            Color(0xFF8B5CF6),
-                            Color(0xFFEC4899),
-                            Color(0xFF06B6D4),
-                        )
-                        phase == VoiceOrbPhase.SPEAKING -> listOf(
-                            Color(0xFF059669),
-                            Color(0xFF06B6D4),
-                            Color(0xFF3B82F6),
-                        )
-                        else -> listOf(
-                            Color(0xFF06B6D4),
-                            Color(0xFF2563EB),
-                            Color(0xFF7C3AED),
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .size(46.dp)
-                            .shadow(if (isSessionActive) 14.dp else 8.dp, CircleShape, clip = false)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.linearGradient(
-                                    colors = orbColors,
-                                    start = Offset(0f, 120f * gradientShift),
-                                    end = Offset(120f, 120f * (1f - gradientShift)),
-                                ),
-                            )
-                            .border(
-                                width = if (isSessionActive) 1.5.dp else 1.dp,
-                                brush = if (isSessionActive) {
-                                    Brush.linearGradient(listOf(Color(0xFF67E8F9), Color(0xFFC084FC)))
-                                } else {
-                                    Brush.linearGradient(listOf(Color.White.copy(alpha = 0.25f), Color.White.copy(alpha = 0.12f)))
-                                },
-                                shape = CircleShape,
-                            )
-                            .clickable(onClick = ::onOrbTapped),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (isSessionActive) {
-                            // Morphs into animated IA emblem when active!
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    )
+                                    .border(
+                                        width = 1.dp,
+                                        brush = Brush.linearGradient(
+                                            listOf(
+                                                Color(0xFF38BDF8).copy(alpha = 0.55f),
+                                                Color(0xFF8B5CF6).copy(alpha = 0.35f),
+                                            ),
+                                        ),
+                                        shape = CircleShape,
+                                    )
+                                    .clickable(onClick = ::onOrbTapped),
+                                contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    imageVector = when (phase) {
-                                        VoiceOrbPhase.SPEAKING -> Icons.AutoMirrored.Rounded.VolumeUp
-                                        else -> Icons.Rounded.AutoAwesome
-                                    },
-                                    contentDescription = "Arrêter Krono IA",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Text(
-                                    text = "IA",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White,
+                                    imageVector = Icons.Rounded.Mic,
+                                    contentDescription = "Activer Krono IA Vocal",
+                                    tint = Color(0xFF38BDF8),
+                                    modifier = Modifier.size(20.dp),
                                 )
                             }
-                        } else {
-                            Icon(
-                                imageVector = Icons.Rounded.Mic,
-                                contentDescription = "Activer Krono IA Vocal",
-                                tint = Color(0xFF38BDF8),
-                                modifier = Modifier.size(21.dp),
-                            )
                         }
                     }
                 }

@@ -56,6 +56,8 @@ data class IzyDownloaderUiState(
     val thumbnail: Bitmap? = null,
     val errorMessage: String? = null,
     val recentUrls: List<String> = emptyList(),
+    val isVpnActive: Boolean = false,
+    val networkSummary: String = "",
 )
 
 /**
@@ -65,7 +67,11 @@ data class IzyDownloaderUiState(
  * Supports configurable backend/proxy URL and optional browser session cookies/User-Agent
  * to handle YouTube datacenter IP blocks cleanly.
  */
-class IzyDownloaderManager {
+class IzyDownloaderManager(
+    private val onLog: (level: String, message: String) -> Unit = { _, _ -> },
+    private val isVpnActiveProvider: () -> Boolean = { false },
+    private val networkSummaryProvider: () -> String = { "" },
+) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _state = MutableStateFlow(IzyDownloaderUiState())
@@ -103,6 +109,8 @@ class IzyDownloaderManager {
             return
         }
 
+        val vpnNow = isVpnActiveProvider()
+        val netNow = networkSummaryProvider()
         _state.update {
             it.copy(
                 inputUrl = cleaned,
@@ -110,8 +118,11 @@ class IzyDownloaderManager {
                 errorMessage = null,
                 media = null,
                 thumbnail = null,
+                isVpnActive = vpnNow,
+                networkSummary = netNow,
             )
         }
+        onLog("INFO", "Analyse Izy : $cleaned (réseau=${netNow.ifBlank { "?" }}, autoBypass=$autoBypassEnabled)")
 
         scope.launch {
             try {
@@ -120,6 +131,9 @@ class IzyDownloaderManager {
                 // Normalize m.youtube.com -> www.youtube.com for better server extraction consistency
                 val normalizedUrl = if (ytId != null) "https://www.youtube.com/watch?v=$ytId" else cleaned
                 val primaryMeta = runCatching { fetchMetadata(normalizedUrl, cfg) }
+                if (primaryMeta.isFailure) {
+                    onLog("WARN", "Serveur Izy indisponible/refusé : ${primaryMeta.exceptionOrNull()?.message ?: "erreur"}")
+                }
                 val metadata = when {
                     primaryMeta.isSuccess -> {
                         val m = primaryMeta.getOrThrow()
@@ -153,8 +167,7 @@ class IzyDownloaderManager {
                             } else if (hasOnlyPipedFallback && verifiedPipedVideos.isEmpty()) {
                                 throw IllegalStateException(
                                     "YouTube bloque temporairement le téléchargement direct de cette vidéo (vérification anti-bot / PO-Token). " +
-                                        "Aucun lien téléchargeable n'a répondu HTTP 200. " +
-                                        "Essayez d'ajouter vos cookies YouTube ou un proxy résidentiel dans Réseau.",
+                                        "Aucun lien téléchargeable n'a répondu HTTP 200.",
                                 )
                             } else {
                                 m.copy(videoFormats = verifiedPipedVideos)
@@ -168,6 +181,7 @@ class IzyDownloaderManager {
                     }
                     else -> throw primaryMeta.exceptionOrNull()!!
                 }
+                onLog("INFO", "Extraction OK : ${metadata.platform} • ${metadata.videoFormats.size} vidéos / ${metadata.audioFormats.size} audios")
                 _state.update { cur ->
                     val nextRecent = (listOf(cleaned) + cur.recentUrls.filterNot { it == cleaned }).take(6)
                     cur.copy(
@@ -196,15 +210,19 @@ class IzyDownloaderManager {
                 }
             } catch (e: Exception) {
                 val rawErr = e.message ?: "Impossible d'analyser ce média pour le moment."
-                val friendlyErr = if (rawErr.contains("bot", ignoreCase = true) ||
+                onLog("ERROR", "Échec analyse Izy : $rawErr (VPN=$vpnNow)")
+                val isBlockErr = rawErr.contains("bot", ignoreCase = true) ||
                     rawErr.contains("sign in", ignoreCase = true) ||
                     rawErr.contains("403", ignoreCase = true) ||
+                    rawErr.contains("proxy", ignoreCase = true) ||
                     rawErr.contains("PO-Token", ignoreCase = true)
-                ) {
-                    if (rawErr.contains("Réseau")) rawErr
-                    else "$rawErr\n\nAstuce : vérifiez que « Contournement auto IzyDownloader » est activé dans Paramètres ou configurez un proxy/cookies dans Réseau."
-                } else {
-                    rawErr
+                val friendlyErr = buildString {
+                    append(rawErr)
+                    if (vpnNow && isBlockErr) {
+                        append("\n\nVPN détecté : YouTube bloque ou interrompt souvent les téléchargements sur les IP VPN (erreur 403 / proxy). Essaie de mettre ton VPN en pause ou de changer de pays.")
+                    } else if (isBlockErr && !rawErr.contains("Réseau")) {
+                        append("\n\nAstuce : vérifie que « Contournement auto IzyDownloader » est activé dans Paramètres ou configure un proxy/cookies dans Réseau.")
+                    }
                 }
                 _state.update {
                     it.copy(
@@ -277,8 +295,8 @@ class IzyDownloaderManager {
         val apiBase = cfg.apiBaseUrl.trimEnd('/').ifBlank { API_BASE }
         val conn = (URL("$apiBase/api/v1/extract").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
-            connectTimeout = 15_000
-            readTimeout = 45_000
+            connectTimeout = 20_000
+            readTimeout = 55_000
             doOutput = true
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
             setRequestProperty("Accept", "application/json")
@@ -416,8 +434,8 @@ class IzyDownloaderManager {
         return runCatching {
             val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                connectTimeout = 6_000
-                readTimeout = 6_000
+                connectTimeout = 9_000
+                readTimeout = 9_000
                 instanceFollowRedirects = true
                 setRequestProperty("User-Agent", userAgent)
                 setRequestProperty("Accept", "*/*")
