@@ -8,10 +8,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <style>
-    /* ======================================================================
-       Krono Browser Desktop v1.5.4 — UPDI Design System
-       Carbon Graphite + Chrono Amber (Dark default, Optional Light theme)
-       ====================================================================== */
     :root {
       --bg: #0e0f11;
       --chrome: #121417;
@@ -29,8 +25,9 @@
       --amber-line: rgba(245, 158, 11, 0.42);
       --amber-ink: #0e0f11;
       --ok: #22c55e;
-      --ok-soft: rgba(34, 197, 94, 0.12);
       --danger: #ef4444;
+      --priv: #a78bfa;
+      --priv-soft: rgba(167, 139, 250, 0.14);
       --font: "Archivo", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
       --ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -58,1039 +55,476 @@
     }
 
     *, *::before, *::after { box-sizing: border-box; }
-
     html, body {
-      margin: 0;
-      padding: 0;
-      height: 100%;
-      background: var(--bg);
-      color: var(--ink);
-      font-family: var(--font);
-      font-size: 13px;
-      line-height: 1.45;
-      -webkit-font-smoothing: antialiased;
-      overflow: hidden;
-      caret-color: var(--amber);
+      margin: 0; padding: 0; height: 100%;
+      background: var(--bg); color: var(--ink);
+      font-family: var(--font); font-size: 13px; line-height: 1.45;
+      -webkit-font-smoothing: antialiased; overflow: hidden; caret-color: var(--amber);
     }
-
-    ::selection {
-      background: var(--amber);
-      color: var(--amber-ink);
-    }
-
-    :focus-visible {
-      outline: 2px solid var(--amber);
-      outline-offset: 1px;
-    }
-
+    ::selection { background: var(--amber); color: var(--amber-ink); }
+    :focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
     ::-webkit-scrollbar { width: 8px; height: 8px; }
     ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb {
-      background: var(--line-strong);
-      border-radius: 999px;
-      border: 2px solid transparent;
-      background-clip: padding-box;
-    }
-
-    button, input, select, textarea {
-      font-family: inherit;
-      color: inherit;
-    }
-
+    ::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
+    button, input, select, textarea { font-family: inherit; color: inherit; }
     svg { display: block; flex-shrink: 0; }
-
     .tnum { font-variant-numeric: tabular-nums; }
 
-    .app {
-      display: flex;
-      flex-direction: column;
-      height: 100vh;
-      width: 100vw;
-      overflow: hidden;
-    }
+    .app { display: flex; flex-direction: column; height: 100vh; width: 100vw; overflow: hidden; }
 
-    /* ── 1. Unified Tab Bar ─────────────────────────────────────────────── */
+    /* Tab Bar */
     .tabbar {
-      display: flex;
-      align-items: flex-end;
-      gap: 6px;
-      height: 40px;
-      padding: 5px 10px 0;
-      background: var(--chrome);
-      border-bottom: 1px solid var(--line);
-      user-select: none;
+      display: flex; align-items: flex-end; gap: 6px;
+      height: 40px; padding: 5px 10px 0;
+      background: var(--chrome); border-bottom: 1px solid var(--line); user-select: none;
     }
-
     .brand-mark {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 26px;
-      height: 26px;
-      margin: 0 4px 5px 0;
-      border-radius: var(--r-sm);
-      overflow: hidden;
-      border: 1px solid var(--line-strong);
-      flex-shrink: 0;
-      cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 26px; height: 26px; margin: 0 2px 5px 0;
+      border-radius: var(--r-sm); overflow: hidden; border: 1px solid var(--line-strong);
+      flex-shrink: 0; cursor: pointer;
     }
     .brand-mark img { width: 100%; height: 100%; object-fit: cover; }
 
+    .ws-pill {
+      height: 26px; margin: 0 4px 5px 0; padding: 0 9px;
+      border-radius: var(--r-sm); border: 1px solid var(--line-strong);
+      background: var(--surface); color: var(--amber);
+      font-family: var(--mono); font-size: 11px; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+    }
+    .ws-pill:hover { background: var(--raised); }
+    .ws-pill.private { color: var(--priv); background: var(--priv-soft); border-color: rgba(167,139,250,0.4); }
+
     .tabs-scroll {
-      flex: 1;
-      display: flex;
-      align-items: flex-end;
-      gap: 4px;
-      overflow-x: auto;
-      scrollbar-width: none;
-      min-width: 0;
+      flex: 1; display: flex; align-items: flex-end; gap: 4px;
+      overflow-x: auto; scrollbar-width: none; min-width: 0;
     }
     .tabs-scroll::-webkit-scrollbar { display: none; }
 
     .tab {
-      position: relative;
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      height: 33px;
-      min-width: 120px;
-      max-width: 215px;
-      flex: 0 1 190px;
-      padding: 0 9px 0 10px;
-      background: transparent;
-      border: 1px solid transparent;
-      border-bottom: none;
+      position: relative; display: flex; align-items: center; gap: 7px;
+      height: 33px; min-width: 116px; max-width: 210px; flex: 0 1 180px;
+      padding: 0 8px 0 10px; background: transparent;
+      border: 1px solid transparent; border-bottom: none;
       border-radius: var(--r-md) var(--r-md) 0 0;
-      color: var(--ink-muted);
-      cursor: pointer;
-      transition: background 0.14s var(--ease), color 0.14s var(--ease);
+      color: var(--ink-muted); cursor: pointer;
     }
-
-    .tab:hover {
-      background: var(--surface);
-      color: var(--ink-secondary);
-    }
-
+    .tab:hover { background: var(--surface); color: var(--ink-secondary); }
     .tab.active {
-      background: var(--surface);
-      border-color: var(--line);
-      color: var(--ink);
+      background: var(--surface); border-color: var(--line); color: var(--ink);
       box-shadow: inset 0 2px 0 var(--amber);
     }
-
-    .tab.frozen {
-      opacity: 0.62;
-    }
-
-    .tab-icon {
-      width: 14px;
-      height: 14px;
-      color: var(--ink-muted);
-    }
+    .tab.frozen { opacity: 0.58; }
+    .tab-icon { width: 14px; height: 14px; color: var(--ink-muted); }
     .tab.pinned .tab-icon { color: var(--amber); }
-    .tab.active .tab-icon { color: var(--ink-secondary); }
-    .tab.active.pinned .tab-icon { color: var(--amber); }
-
-    .tab-title {
-      flex: 1;
-      font-size: 12px;
-      font-weight: 500;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .tab-badge {
-      font-family: var(--mono);
-      font-size: 9.5px;
-      color: var(--amber);
-      background: var(--amber-soft);
-      padding: 1px 4px;
-      border-radius: 3px;
-    }
-
+    .tab-title { flex: 1; font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tab-badge { font-family: var(--mono); font-size: 9.5px; color: var(--amber); background: var(--amber-soft); padding: 1px 4px; border-radius: 3px; }
     .tab-close {
-      width: 18px;
-      height: 18px;
-      border: none;
-      border-radius: 4px;
-      background: transparent;
-      color: var(--ink-muted);
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-      opacity: 0.55;
-      padding: 0;
+      width: 18px; height: 18px; border: none; border-radius: 4px;
+      background: transparent; color: var(--ink-muted); display: grid; place-items: center;
+      cursor: pointer; opacity: 0.55; padding: 0;
     }
     .tab:hover .tab-close, .tab.active .tab-close { opacity: 1; }
     .tab-close:hover { background: var(--hover); color: var(--ink); }
 
     .new-tab-btn {
-      width: 28px;
-      height: 28px;
-      margin-bottom: 3px;
-      border: none;
-      border-radius: var(--r-sm);
-      background: transparent;
-      color: var(--ink-secondary);
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-      flex-shrink: 0;
+      width: 28px; height: 28px; margin-bottom: 3px;
+      border: none; border-radius: var(--r-sm); background: transparent;
+      color: var(--ink-secondary); display: grid; place-items: center; cursor: pointer; flex-shrink: 0;
     }
     .new-tab-btn:hover { background: var(--hover); color: var(--ink); }
 
-    .tabbar-right {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      margin-bottom: 5px;
-      flex-shrink: 0;
-    }
-
+    .tabbar-right { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; flex-shrink: 0; }
     .net-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 3px 8px;
-      border-radius: var(--r-sm);
-      border: 1px solid var(--line);
-      background: var(--bg);
-      font-family: var(--mono);
-      font-size: 10.5px;
-      font-variant-numeric: tabular-nums;
-      color: var(--ink-secondary);
-      cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 8px; border-radius: var(--r-sm); border: 1px solid var(--line);
+      background: var(--bg); font-family: var(--mono); font-size: 10.5px;
+      font-variant-numeric: tabular-nums; color: var(--ink-secondary); cursor: pointer;
     }
     .net-badge:hover { border-color: var(--line-strong); color: var(--ink); }
-    .net-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--ok);
-    }
+    .net-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
     .net-badge.offline .net-dot { background: var(--danger); }
 
-    /* ── 2. Navigation & Omnibox Toolbar ────────────────────────────────── */
+    /* Toolbar */
     .toolbar {
-      position: relative;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      height: 46px;
-      padding: 0 10px;
-      background: var(--surface);
-      border-bottom: 1px solid var(--line);
+      position: relative; display: flex; align-items: center; gap: 5px;
+      height: 46px; padding: 0 10px;
+      background: var(--surface); border-bottom: 1px solid var(--line);
     }
-
     .load-bar {
-      position: absolute;
-      left: 0;
-      bottom: -1px;
-      height: 2px;
-      width: 0;
-      background: var(--amber);
-      transition: width 0.25s var(--ease), opacity 0.2s var(--ease);
-      opacity: 0;
-      pointer-events: none;
+      position: absolute; left: 0; bottom: -1px; height: 2px; width: 0;
+      background: var(--amber); transition: width 0.25s var(--ease), opacity 0.2s var(--ease);
+      opacity: 0; pointer-events: none;
     }
     .load-bar.active { opacity: 1; }
 
     .nav-btn {
-      width: 30px;
-      height: 30px;
-      border: 1px solid transparent;
-      border-radius: var(--r-sm);
-      background: transparent;
-      color: var(--ink-secondary);
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-      padding: 0;
-      transition: background 0.14s var(--ease), color 0.14s var(--ease), border-color 0.14s var(--ease);
+      width: 30px; height: 30px; border: 1px solid transparent; border-radius: var(--r-sm);
+      background: transparent; color: var(--ink-secondary);
+      display: grid; place-items: center; cursor: pointer; padding: 0;
     }
-    .nav-btn:hover:not(:disabled) {
-      background: var(--hover);
-      color: var(--ink);
-    }
-    .nav-btn:disabled {
-      opacity: 0.34;
-      cursor: default;
-    }
-    .nav-btn.active {
-      background: var(--amber-soft);
-      border-color: var(--amber-line);
-      color: var(--amber);
-    }
+    .nav-btn:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+    .nav-btn:disabled { opacity: 0.34; cursor: default; }
+    .nav-btn.active { background: var(--amber-soft); border-color: var(--amber-line); color: var(--amber); }
 
     .pill-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      height: 30px;
-      padding: 0 10px;
-      border: 1px solid transparent;
-      border-radius: var(--r-sm);
-      background: transparent;
-      color: var(--ink-secondary);
-      font-size: 12px;
-      font-weight: 500;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: background 0.14s var(--ease), color 0.14s var(--ease), border-color 0.14s var(--ease);
+      display: inline-flex; align-items: center; gap: 5px;
+      height: 30px; padding: 0 9px; border: 1px solid transparent; border-radius: var(--r-sm);
+      background: transparent; color: var(--ink-secondary);
+      font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap;
     }
     .pill-btn:hover { background: var(--hover); color: var(--ink); }
-    .pill-btn.active {
-      background: var(--amber-soft);
-      border-color: var(--amber-line);
-      color: var(--amber);
-    }
+    .pill-btn.active { background: var(--amber-soft); border-color: var(--amber-line); color: var(--amber); }
 
     .omnibox {
-      flex: 1;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      height: 32px;
-      padding: 0 6px 0 11px;
-      background: var(--bg);
-      border: 1px solid var(--line);
-      border-radius: var(--r-md);
-      min-width: 180px;
-      transition: border-color 0.14s var(--ease);
+      flex: 1; display: flex; align-items: center; gap: 7px;
+      height: 32px; padding: 0 6px 0 11px;
+      background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-md); min-width: 160px;
     }
-    .omnibox:focus-within {
-      border-color: var(--amber);
-    }
-    .omni-icon {
-      width: 14px;
-      height: 14px;
-      color: var(--ink-muted);
-    }
-    .omnibox input {
-      flex: 1;
-      border: none;
-      outline: none;
-      background: transparent;
-      color: var(--ink);
-      font-size: 12.8px;
-      min-width: 0;
-    }
+    .omnibox:focus-within { border-color: var(--amber); }
+    .omni-icon { width: 14px; height: 14px; color: var(--ink-muted); }
+    .omnibox input { flex: 1; border: none; outline: none; background: transparent; color: var(--ink); font-size: 12.8px; min-width: 0; }
     .omnibox input::placeholder { color: var(--ink-muted); }
-
     .star-btn {
-      width: 24px;
-      height: 24px;
-      border: none;
-      border-radius: 4px;
-      background: transparent;
-      color: var(--ink-muted);
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-      padding: 0;
+      width: 24px; height: 24px; border: none; border-radius: 4px;
+      background: transparent; color: var(--ink-muted); display: grid; place-items: center; cursor: pointer; padding: 0;
     }
     .star-btn:hover { background: var(--hover); color: var(--ink); }
     .star-btn.saved { color: var(--amber); }
 
-    /* Krono App Menu Dropdown */
+    /* Dropdown */
     .menu-anchor { position: relative; }
     .dropdown {
-      display: none;
-      position: absolute;
-      right: 0;
-      top: calc(100% + 6px);
-      width: 250px;
-      padding: 6px;
-      background: var(--raised);
-      border: 1px solid var(--line-strong);
-      border-radius: var(--r-lg);
-      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
-      z-index: 120;
+      display: none; position: absolute; right: 0; top: calc(100% + 6px);
+      width: 268px; padding: 6px; background: var(--raised);
+      border: 1px solid var(--line-strong); border-radius: var(--r-lg);
+      box-shadow: 0 16px 36px rgba(0,0,0,0.45); z-index: 120;
     }
     .dropdown.open { display: block; }
     .dd-item {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 8px 10px;
-      border: none;
-      border-radius: var(--r-sm);
-      background: transparent;
-      color: var(--ink);
-      font-size: 12.5px;
-      text-align: left;
-      cursor: pointer;
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 7.5px 10px; border: none; border-radius: var(--r-sm);
+      background: transparent; color: var(--ink); font-size: 12.5px; text-align: left; cursor: pointer;
     }
     .dd-item:hover { background: var(--hover); }
-    .dd-item .kbd {
-      font-family: var(--mono);
-      font-size: 10.5px;
-      color: var(--ink-muted);
-    }
-    .dd-sep {
-      height: 1px;
-      background: var(--line);
-      margin: 5px 4px;
-    }
+    .dd-item .kbd { font-family: var(--mono); font-size: 10.5px; color: var(--ink-muted); }
+    .dd-sep { height: 1px; background: var(--line); margin: 5px 4px; }
 
-    /* ── 3. Main Body: Sidebar Rail + Drawer + Viewport + DevTools ──────── */
-    .main {
-      flex: 1;
-      display: flex;
-      min-height: 0;
-      overflow: hidden;
-    }
+    /* Main Layout */
+    .main { flex: 1; display: flex; min-height: 0; overflow: hidden; }
 
-    /* Modular Sidebar Rail */
     .rail {
-      width: 44px;
-      background: var(--chrome);
-      border-right: 1px solid var(--line);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: space-between;
-      padding: 8px 0;
-      flex-shrink: 0;
-      user-select: none;
+      width: 44px; background: var(--chrome); border-right: 1px solid var(--line);
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      padding: 8px 0; flex-shrink: 0; user-select: none;
     }
-    .rail-group {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
-    }
+    .rail-group { display: flex; flex-direction: column; align-items: center; gap: 5px; }
     .rail-btn {
-      position: relative;
-      width: 32px;
-      height: 32px;
-      border: none;
-      border-radius: var(--r-sm);
-      background: transparent;
-      color: var(--ink-muted);
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-      transition: background 0.14s var(--ease), color 0.14s var(--ease);
+      position: relative; width: 32px; height: 32px; border: none; border-radius: var(--r-sm);
+      background: transparent; color: var(--ink-muted); display: grid; place-items: center; cursor: pointer;
     }
     .rail-btn:hover { background: var(--hover); color: var(--ink); }
-    .rail-btn.active {
-      background: var(--amber-soft);
-      color: var(--amber);
-    }
+    .rail-btn.active { background: var(--amber-soft); color: var(--amber); }
     .rail-btn.active::before {
-      content: "";
-      position: absolute;
-      left: -6px;
-      top: 6px;
-      bottom: 6px;
-      width: 2px;
-      background: var(--amber);
-      border-radius: 2px;
+      content: ""; position: absolute; left: -6px; top: 6px; bottom: 6px;
+      width: 2px; background: var(--amber); border-radius: 2px;
     }
 
-    /* Sidebar Drawer */
     .side-panel {
-      width: 0;
-      overflow: hidden;
-      background: var(--surface);
-      border-right: 0 solid var(--line);
-      display: flex;
-      flex-direction: column;
-      transition: width 0.18s var(--ease);
-      flex-shrink: 0;
+      width: 0; overflow: hidden; background: var(--surface);
+      border-right: 0 solid var(--line); display: flex; flex-direction: column;
+      transition: width 0.18s var(--ease); flex-shrink: 0;
     }
-    .side-panel.open {
-      width: 296px;
-      border-right-width: 1px;
-    }
+    .side-panel.open { width: 308px; border-right-width: 1px; }
     .sp-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      height: 40px;
-      padding: 0 12px 0 14px;
-      border-bottom: 1px solid var(--line);
-      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: space-between;
+      height: 40px; padding: 0 10px 0 14px; border-bottom: 1px solid var(--line); flex-shrink: 0;
     }
-    .sp-title {
-      font-size: 12.5px;
-      font-weight: 700;
-      letter-spacing: -0.01em;
-    }
-    .sp-body {
-      flex: 1;
-      overflow-y: auto;
-      padding: 12px;
-      min-width: 296px;
-    }
+    .sp-title { font-size: 12.5px; font-weight: 700; }
+    .sp-body { flex: 1; overflow-y: auto; padding: 12px; min-width: 308px; }
     .sp-section-label {
-      font-family: var(--mono);
-      font-size: 10px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--ink-muted);
+      font-family: var(--mono); font-size: 10px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted);
       margin: 14px 0 6px;
     }
     .sp-section-label:first-child { margin-top: 0; }
-
     .sp-row {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      padding: 8px 9px;
-      border-radius: var(--r-sm);
-      cursor: pointer;
-      border: 1px solid transparent;
+      display: flex; align-items: center; gap: 9px;
+      padding: 8px 9px; border-radius: var(--r-sm); cursor: pointer; border: 1px solid transparent;
     }
     .sp-row:hover { background: var(--raised); border-color: var(--line); }
+    .sp-row.active { background: var(--amber-soft); border-color: var(--amber-line); }
     .sp-row-info { flex: 1; min-width: 0; }
-    .sp-row-title {
-      font-size: 12.5px;
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .sp-row-sub {
-      font-family: var(--mono);
-      font-size: 10.5px;
-      color: var(--ink-muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
+    .sp-row-title { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sp-row-sub { font-family: var(--mono); font-size: 10.5px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sp-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      height: 30px;
-      padding: 0 11px;
-      border-radius: var(--r-sm);
-      border: 1px solid var(--line-strong);
-      background: var(--raised);
-      color: var(--ink);
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      height: 30px; padding: 0 11px; border-radius: var(--r-sm);
+      border: 1px solid var(--line-strong); background: var(--raised);
+      color: var(--ink); font-size: 12px; font-weight: 600; cursor: pointer;
     }
     .sp-btn:hover { background: var(--hover); }
-    .sp-btn-amber {
-      background: var(--amber);
-      border-color: var(--amber);
-      color: var(--amber-ink);
-    }
+    .sp-btn-amber { background: var(--amber); border-color: var(--amber); color: var(--amber-ink); }
     .sp-btn-amber:hover { background: var(--amber-hover); border-color: var(--amber-hover); }
-
+    .sp-btn-row { display: flex; gap: 6px; margin-bottom: 10px; }
+    .sp-btn-row .sp-btn { flex: 1; }
     .sp-input, .sp-select, .sp-textarea {
-      width: 100%;
-      padding: 7px 10px;
-      border-radius: var(--r-sm);
-      border: 1px solid var(--line);
-      background: var(--bg);
-      color: var(--ink);
-      font-size: 12.5px;
-      outline: none;
+      width: 100%; padding: 7px 10px; border-radius: var(--r-sm);
+      border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: 12.5px; outline: none;
     }
-    .sp-input:focus, .sp-select:focus, .sp-textarea:focus {
-      border-color: var(--amber);
-    }
-    .sp-textarea {
-      min-height: 220px;
-      resize: vertical;
-      font-family: var(--mono);
-      font-size: 12px;
-      line-height: 1.55;
-    }
-
-    .field { margin-bottom: 12px; }
-    .field label {
-      display: block;
-      font-size: 11.5px;
-      font-weight: 600;
-      color: var(--ink-secondary);
-      margin-bottom: 5px;
-    }
-
-    .seg-bar {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 4px;
-      margin-top: 10px;
-    }
+    .sp-input:focus, .sp-select:focus, .sp-textarea:focus { border-color: var(--amber); }
+    .sp-textarea { min-height: 200px; resize: vertical; font-family: var(--mono); font-size: 12px; line-height: 1.55; }
+    .field { margin-bottom: 11px; }
+    .field label { display: block; font-size: 11.5px; font-weight: 600; color: var(--ink-secondary); margin-bottom: 4px; }
+    .seg-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 10px; }
     .seg-item {
-      padding: 6px;
-      border-radius: 4px;
-      background: var(--bg);
-      border: 1px solid var(--line);
-      font-family: var(--mono);
-      font-size: 10px;
-      color: var(--ink-secondary);
-      text-align: center;
+      padding: 6px; border-radius: 4px; background: var(--bg); border: 1px solid var(--line);
+      font-family: var(--mono); font-size: 10px; color: var(--ink-secondary); text-align: center;
+    }
+    .empty-msg { padding: 18px 8px; text-align: center; color: var(--ink-muted); font-size: 12px; }
+    .mini-btn {
+      padding: 2px 7px; border-radius: 4px; border: 1px solid var(--line-strong);
+      background: var(--raised); color: var(--ink-secondary);
+      font-family: var(--mono); font-size: 10px; cursor: pointer; flex-shrink: 0;
+    }
+    .mini-btn:hover { color: var(--ink); border-color: var(--amber-line); }
+    .pre-box {
+      margin: 8px 0 0; padding: 10px; border-radius: var(--r-sm);
+      border: 1px solid var(--line); background: var(--bg);
+      font-family: var(--mono); font-size: 10.5px; line-height: 1.55;
+      white-space: pre-wrap; word-break: break-word; max-height: 240px; overflow: auto;
     }
 
-    .empty-msg {
-      padding: 20px 8px;
-      text-align: center;
-      color: var(--ink-muted);
-      font-size: 12px;
+    /* Viewport & Split View */
+    .viewport-wrap { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--bg); overflow: auto; position: relative; }
+    .context-bar, .device-bar {
+      display: none; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 6px 14px; background: var(--chrome); border-bottom: 1px solid var(--line);
+      font-size: 11.5px; color: var(--ink-secondary); flex-wrap: wrap;
     }
+    .context-bar.visible, .device-bar.visible { display: flex; }
+    .device-bar { justify-content: center; background: var(--surface); }
+    .device-bar select { background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-sm); padding: 4px 8px; font-size: 12px; }
 
-    /* Viewport */
-    .viewport-wrap {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-      background: var(--bg);
-      overflow: auto;
-      position: relative;
+    .split-wrap { flex: 1; display: flex; min-height: 0; width: 100%; height: 100%; }
+    .viewport-stage { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--bg); }
+    .viewport-stage.mobile-frame { flex: none; margin: 18px auto; border: 8px solid var(--line-strong); border-radius: 22px; overflow: hidden; }
+    .split-pane {
+      display: none; flex: 1; flex-direction: column; min-width: 0;
+      border-left: 1px solid var(--line-strong); background: var(--bg);
     }
-
-    .context-bar {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 6px 14px;
-      background: var(--chrome);
-      border-bottom: 1px solid var(--line);
-      font-size: 11.5px;
-      color: var(--ink-secondary);
+    .split-pane.open { display: flex; }
+    .split-bar {
+      display: flex; align-items: center; gap: 6px; padding: 6px 8px;
+      background: var(--chrome); border-bottom: 1px solid var(--line);
     }
-    .context-bar.visible { display: flex; }
-
-    .device-bar {
-      display: none;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      padding: 6px 14px;
-      background: var(--surface);
-      border-bottom: 1px solid var(--line);
-      font-size: 12px;
-      color: var(--ink-secondary);
-      flex-wrap: wrap;
+    .split-bar input {
+      flex: 1; padding: 5px 9px; border-radius: var(--r-sm);
+      border: 1px solid var(--line); background: var(--bg); font-size: 12px; outline: none;
     }
-    .device-bar.visible { display: flex; }
-    .device-bar select {
-      background: var(--bg);
-      border: 1px solid var(--line-strong);
-      border-radius: var(--r-sm);
-      padding: 4px 8px;
-      font-size: 12px;
-    }
-
-    .viewport-stage {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      width: 100%;
-      height: 100%;
-      background: var(--bg);
-    }
-
-    .viewport-stage.mobile-frame {
-      flex: none;
-      margin: 18px auto;
-      border: 8px solid var(--line-strong);
-      border-radius: 22px;
-      overflow: hidden;
-    }
+    .split-bar input:focus { border-color: var(--amber); }
 
     /* Start Page */
-    .start-page {
-      width: 100%;
-      max-width: 780px;
-      margin: auto;
-      padding: 48px 28px 64px;
-    }
-
-    .start-top {
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 20px;
-      margin-bottom: 24px;
-    }
-    .start-heading {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .start-heading img {
-      width: 34px;
-      height: 34px;
-      border-radius: var(--r-md);
-      border: 1px solid var(--line-strong);
-    }
-    .start-heading h1 {
-      margin: 0;
-      font-size: 24px;
-      font-weight: 800;
-      letter-spacing: -0.03em;
-    }
-    .start-clock {
-      text-align: right;
-      font-family: var(--mono);
-      font-variant-numeric: tabular-nums;
-    }
-    .start-time {
-      font-size: 20px;
-      font-weight: 600;
-      line-height: 1.1;
-    }
-    .start-date {
-      font-size: 11px;
-      color: var(--ink-muted);
-      margin-top: 2px;
-    }
+    .start-page { width: 100%; max-width: 780px; margin: auto; padding: 46px 28px 60px; }
+    .start-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 22px; }
+    .start-heading { display: flex; align-items: center; gap: 12px; }
+    .start-heading img { width: 34px; height: 34px; border-radius: var(--r-md); border: 1px solid var(--line-strong); }
+    .start-heading h1 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.03em; }
+    .start-clock { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .start-time { font-size: 20px; font-weight: 600; line-height: 1.1; }
+    .start-date { font-size: 11px; color: var(--ink-muted); margin-top: 2px; }
 
     .hero-search {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 5px 5px 5px 14px;
-      background: var(--surface);
-      border: 1px solid var(--line-strong);
-      border-radius: var(--r-lg);
-      margin-bottom: 28px;
-      transition: border-color 0.14s var(--ease);
+      display: flex; align-items: center; gap: 8px; padding: 5px 5px 5px 14px;
+      background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-lg); margin-bottom: 26px;
     }
     .hero-search:focus-within { border-color: var(--amber); }
-    .hero-search input {
-      flex: 1;
-      border: none;
-      outline: none;
-      background: transparent;
-      color: var(--ink);
-      font-size: 14.5px;
-      padding: 6px 0;
-    }
+    .hero-search input { flex: 1; border: none; outline: none; background: transparent; color: var(--ink); font-size: 14.5px; padding: 6px 0; }
     .hero-search button {
-      height: 34px;
-      padding: 0 16px;
-      border: none;
-      border-radius: var(--r-sm);
-      background: var(--amber);
-      color: var(--amber-ink);
-      font-size: 12.5px;
-      font-weight: 700;
-      cursor: pointer;
+      height: 34px; padding: 0 16px; border: none; border-radius: var(--r-sm);
+      background: var(--amber); color: var(--amber-ink); font-size: 12.5px; font-weight: 700; cursor: pointer;
     }
     .hero-search button:hover { background: var(--amber-hover); }
 
-    .dial-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 10px;
-    }
-    .dial-header span {
-      font-family: var(--mono);
-      font-size: 10.5px;
-      font-weight: 600;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      color: var(--ink-muted);
-    }
+    .dial-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 12px; }
+    .dial-header span { font-family: var(--mono); font-size: 10.5px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-muted); }
 
-    .speed-dial {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
-      gap: 10px;
-    }
+    .speed-dial { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 10px; }
     .dial-card {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 16px 10px;
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: var(--r-lg);
-      cursor: pointer;
-      transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
+      position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 8px; padding: 15px 10px; background: var(--surface); border: 1px solid var(--line);
+      border-radius: var(--r-lg); cursor: pointer;
     }
-    .dial-card:hover {
-      background: var(--raised);
-      border-color: var(--amber-line);
-    }
+    .dial-card:hover { background: var(--raised); border-color: var(--amber-line); }
     .dial-mono {
-      width: 36px;
-      height: 36px;
-      border-radius: var(--r-md);
-      background: var(--bg);
-      border: 1px solid var(--line-strong);
-      display: grid;
-      place-items: center;
-      font-family: var(--mono);
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--amber);
+      width: 36px; height: 36px; border-radius: var(--r-md); background: var(--bg);
+      border: 1px solid var(--line-strong); display: grid; place-items: center;
+      font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--amber);
     }
-    .dial-label {
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--ink-secondary);
-      text-align: center;
-      max-width: 100%;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
+    .dial-label { font-size: 12px; font-weight: 500; color: var(--ink-secondary); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .dial-del {
-      position: absolute;
-      top: 5px;
-      right: 5px;
-      width: 18px;
-      height: 18px;
-      border: none;
-      border-radius: 4px;
-      background: var(--raised);
-      color: var(--ink-muted);
-      font-size: 12px;
-      line-height: 1;
-      display: none;
-      place-items: center;
-      cursor: pointer;
+      position: absolute; top: 5px; right: 5px; width: 18px; height: 18px; border: none; border-radius: 4px;
+      background: var(--raised); color: var(--ink-muted); font-size: 12px; line-height: 1; display: none; place-items: center; cursor: pointer;
     }
     .dial-card:hover .dial-del { display: grid; }
     .dial-del:hover { color: var(--danger); }
+    .dial-add { border-style: dashed; color: var(--ink-muted); }
 
-    .dial-add {
-      border-style: dashed;
-      color: var(--ink-muted);
-    }
+    iframe.webframe, embed.pdfframe { width: 100%; height: 100%; border: none; background: #fff; display: none; flex: 1; }
 
-    iframe.webframe {
-      width: 100%;
-      height: 100%;
-      border: none;
-      background: #fff;
-      display: none;
-    }
-
-    /* DevTools Drawer */
+    /* DevTools */
     .devtools {
-      width: 0;
-      overflow: hidden;
-      background: var(--surface);
-      border-left: 0 solid var(--line-strong);
-      display: flex;
-      flex-direction: column;
-      transition: width 0.18s var(--ease);
-      flex-shrink: 0;
+      width: 0; overflow: hidden; background: var(--surface);
+      border-left: 0 solid var(--line-strong); display: flex; flex-direction: column;
+      transition: width 0.18s var(--ease); flex-shrink: 0;
     }
-    .devtools.open {
-      width: 390px;
-      max-width: 44vw;
-      border-left-width: 1px;
-    }
+    .devtools.open { width: 390px; max-width: 44vw; border-left-width: 1px; }
     .dt-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      height: 38px;
-      padding: 0 8px 0 10px;
-      background: var(--chrome);
-      border-bottom: 1px solid var(--line);
-      flex-shrink: 0;
-      min-width: 320px;
+      display: flex; align-items: center; justify-content: space-between;
+      height: 38px; padding: 0 8px 0 10px; background: var(--chrome);
+      border-bottom: 1px solid var(--line); flex-shrink: 0; min-width: 320px;
     }
     .dt-tabs { display: flex; gap: 4px; }
-    .dt-tab {
-      padding: 5px 10px;
-      border: none;
-      border-radius: var(--r-sm);
-      background: transparent;
-      color: var(--ink-muted);
-      font-size: 12px;
-      font-weight: 500;
-      cursor: pointer;
-    }
-    .dt-tab:hover { color: var(--ink); background: var(--raised); }
-    .dt-tab.active {
-      color: var(--amber);
-      background: var(--amber-soft);
-    }
-    .dt-body {
-      flex: 1;
-      overflow: auto;
-      padding: 8px 10px;
-      font-family: var(--mono);
-      font-size: 11.5px;
-      min-width: 320px;
-    }
-    .log-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 8px;
-      padding: 6px 4px;
-      border-bottom: 1px solid var(--line);
-      word-break: break-word;
-    }
-    .log-row.warn { color: var(--amber); }
+    .dt-tab { padding: 5px 10px; border: none; border-radius: var(--r-sm); background: transparent; color: var(--ink-muted); font-size: 12px; font-weight: 500; cursor: pointer; }
+    .dt-tab.active { color: var(--amber); background: var(--amber-soft); }
+    .dt-body { flex: 1; overflow: auto; padding: 8px 10px; font-family: var(--mono); font-size: 11.5px; min-width: 320px; }
+    .log-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 6px 4px; border-bottom: 1px solid var(--line); word-break: break-word; }
     .log-row.err { color: var(--danger); }
-    .mini-btn {
-      padding: 2px 6px;
-      border-radius: 4px;
-      border: 1px solid var(--line-strong);
-      background: var(--raised);
-      color: var(--ink-secondary);
-      font-family: var(--mono);
-      font-size: 10px;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-    .mini-btn:hover { color: var(--ink); border-color: var(--amber-line); }
-    .dt-form {
-      display: flex;
-      gap: 6px;
-      padding: 8px;
-      border-top: 1px solid var(--line);
-      min-width: 320px;
-    }
-    .dt-form input {
-      flex: 1;
-      padding: 6px 9px;
-      border-radius: var(--r-sm);
-      border: 1px solid var(--line);
-      background: var(--bg);
-      color: var(--ink);
-      font-family: var(--mono);
-      font-size: 11.5px;
-      outline: none;
-    }
-    .dt-form input:focus { border-color: var(--amber); }
-
-    .net-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 11px;
-    }
-    .net-table th, .net-table td {
-      padding: 6px 4px;
-      border-bottom: 1px solid var(--line);
-      text-align: left;
-    }
+    .dt-form { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--line); min-width: 320px; }
+    .dt-form input { flex: 1; padding: 6px 9px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-family: var(--mono); font-size: 11.5px; outline: none; }
+    .net-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    .net-table th, .net-table td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: left; }
     .net-table th { color: var(--ink-muted); font-weight: 600; }
     .st-ok { color: var(--ok); }
 
-    /* ── 4. Status Bar ──────────────────────────────────────────────────── */
+    /* Command Palette (Ctrl+K) */
+    .palette-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 200;
+      background: rgba(0, 0, 0, 0.56); align-items: flex-start; justify-content: center; padding-top: 12vh;
+    }
+    .palette-backdrop.open { display: flex; }
+    .palette {
+      width: 560px; max-width: 92vw; background: var(--surface);
+      border: 1px solid var(--line-strong); border-radius: var(--r-lg);
+      overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+    }
+    .palette input {
+      width: 100%; padding: 14px 16px; border: none; border-bottom: 1px solid var(--line);
+      background: var(--bg); color: var(--ink); font-size: 14px; outline: none;
+    }
+    .palette-list { max-height: 360px; overflow-y: auto; padding: 6px; }
+    .pal-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      width: 100%; padding: 9px 12px; border: none; border-radius: var(--r-sm);
+      background: transparent; color: var(--ink); font-size: 13px; text-align: left; cursor: pointer;
+    }
+    .pal-item:hover, .pal-item.selected { background: var(--raised); }
+    .pal-meta { font-family: var(--mono); font-size: 10.5px; color: var(--ink-muted); }
+
+    /* Status Bar */
     .statusbar {
-      height: 24px;
-      padding: 0 12px;
-      background: var(--chrome);
-      border-top: 1px solid var(--line);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      font-family: var(--mono);
-      font-size: 10.5px;
-      font-variant-numeric: tabular-nums;
-      color: var(--ink-muted);
-      user-select: none;
+      height: 24px; padding: 0 12px; background: var(--chrome);
+      border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; font-family: var(--mono); font-size: 10.5px; font-variant-numeric: tabular-nums;
+      color: var(--ink-muted); user-select: none;
     }
   </style>
 </head>
 <body>
   <div class="app">
-    <!-- 1. Tab Bar -->
     <header class="tabbar">
       <div class="brand-mark" onclick="goHome()" title="Accueil Krono">
         <img src="krono-logo.png" alt="Krono" />
       </div>
+      <button class="ws-pill" id="wsBadge" type="button" onclick="openSidePanel('workspaces')" title="Changer d'espace de travail">
+        <span id="wsBadgeText">Général</span>
+      </button>
       <div class="tabs-scroll" id="tabStrip" role="tablist" aria-label="Onglets ouverts"></div>
       <button class="new-tab-btn" type="button" onclick="newTab()" title="Nouvel onglet (Ctrl+T)" aria-label="Nouvel onglet">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
       </button>
       <div class="tabbar-right">
-        <button class="net-badge" id="netBadge" type="button" onclick="checkConnection()" title="État réseau (cliquer pour actualiser)">
+        <button class="net-badge" id="netBadge" type="button" onclick="checkConnection()" title="État réseau">
           <span class="net-dot"></span>
           <span id="netStatus">En ligne</span>
         </button>
       </div>
     </header>
 
-    <!-- 2. Navigation & Omnibox Toolbar -->
     <div class="toolbar">
       <div class="load-bar" id="loadBar"></div>
-
       <button class="nav-btn" id="btnBack" type="button" onclick="goBack()" title="Précédent (Alt+←)" aria-label="Précédent">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
       </button>
       <button class="nav-btn" id="btnFwd" type="button" onclick="goForward()" title="Suivant (Alt+→)" aria-label="Suivant">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
       </button>
-      <button class="nav-btn" id="btnReload" type="button" onclick="reloadTab()" title="Recharger (Ctrl+R)" aria-label="Recharger">
+      <button class="nav-btn" type="button" onclick="reloadTab()" title="Recharger (Ctrl+R)" aria-label="Recharger">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
       </button>
-      <button class="nav-btn" type="button" onclick="goHome()" title="Accueil Krono (Alt+Home)" aria-label="Accueil">
+      <button class="nav-btn" type="button" onclick="goHome()" title="Accueil (Alt+Home)" aria-label="Accueil">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>
       </button>
 
       <form class="omnibox" onsubmit="submitAddress(event)">
         <svg class="omni-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input id="addressInput" type="text" placeholder="Rechercher ou saisir une adresse…" autocomplete="off" spellcheck="false" />
-        <button class="star-btn" id="btnBookmark" type="button" onclick="toggleBookmarkCurrent()" title="Ajouter aux favoris (Ctrl+D)" aria-label="Favori">
+        <input id="addressInput" type="text" placeholder="Rechercher, ouvrir une URL ou un PDF…" autocomplete="off" spellcheck="false" />
+        <button class="star-btn" id="btnBookmark" type="button" onclick="toggleBookmarkCurrent()" title="Favori (Ctrl+D)" aria-label="Favori">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
         </button>
       </form>
 
+      <button class="pill-btn" type="button" onclick="openPalette()" title="Palette de commandes (Ctrl+K)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <span>Ctrl+K</span>
+      </button>
+      <button class="pill-btn" id="btnSplit" type="button" onclick="toggleSplitView()" title="Écran partagé">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+        <span>Split</span>
+      </button>
       <button class="pill-btn" id="btnPin" type="button" onclick="toggleLongTask()" title="Épingler en tâche longue">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
         <span>Tâche</span>
       </button>
       <button class="pill-btn" id="btnMobile" type="button" onclick="toggleMobileMode()" title="Simulateur mobile (Ctrl+Shift+M)">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
-        <span>Mobile</span>
       </button>
-      <button class="pill-btn" id="btnDevTools" type="button" onclick="toggleDevTools('console')" title="Outils développeur (F12)">
+      <button class="pill-btn" id="btnDevTools" type="button" onclick="toggleDevTools('console')" title="DevTools (F12)">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-        <span>DevTools</span>
       </button>
 
       <div class="menu-anchor">
-        <button class="nav-btn" id="btnMenu" type="button" onclick="toggleAppMenu(event)" title="Menu Krono" aria-label="Menu">
+        <button class="nav-btn" type="button" onclick="toggleAppMenu(event)" title="Menu Krono" aria-label="Menu">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
         </button>
         <div class="dropdown" id="appMenu">
           <button class="dd-item" type="button" onclick="newTab(); closeAppMenu();"><span>Nouvel onglet</span><span class="kbd">Ctrl+T</span></button>
-          <button class="dd-item" type="button" onclick="closeTab(state.activeId); closeAppMenu();"><span>Fermer l'onglet</span><span class="kbd">Ctrl+W</span></button>
+          <button class="dd-item" type="button" onclick="openPalette(); closeAppMenu();"><span>Palette de commandes</span><span class="kbd">Ctrl+K</span></button>
+          <button class="dd-item" type="button" onclick="openPdfPicker(); closeAppMenu();"><span>Ouvrir un PDF local…</span><span class="kbd">.pdf</span></button>
+          <button class="dd-item" type="button" onclick="toggleSplitView(); closeAppMenu();"><span>Écran partagé</span><span class="kbd">Split</span></button>
           <button class="dd-item" type="button" onclick="freezeOtherTabs(); closeAppMenu();"><span>Geler les autres onglets</span><span class="kbd">0 Mo</span></button>
           <div class="dd-sep"></div>
-          <button class="dd-item" type="button" onclick="openSidePanel('bookmarks'); closeAppMenu();"><span>Favoris</span><span class="kbd">Ctrl+Shift+B</span></button>
+          <button class="dd-item" type="button" onclick="openSidePanel('workspaces'); closeAppMenu();"><span>Espaces de travail</span><span class="kbd">WS</span></button>
+          <button class="dd-item" type="button" onclick="openSidePanel('bookmarks'); closeAppMenu();"><span>Favoris &amp; import</span><span class="kbd">Ctrl+Shift+B</span></button>
           <button class="dd-item" type="button" onclick="openSidePanel('history'); closeAppMenu();"><span>Historique</span><span class="kbd">Ctrl+H</span></button>
           <button class="dd-item" type="button" onclick="openSidePanel('downloads'); closeAppMenu();"><span>Téléchargements IDM</span><span class="kbd">Ctrl+J</span></button>
-          <button class="dd-item" type="button" onclick="openSidePanel('notes'); closeAppMenu();"><span>Notes rapides</span><span class="kbd">Local</span></button>
+          <button class="dd-item" type="button" onclick="openSidePanel('vault'); closeAppMenu();"><span>Coffre mots de passe</span><span class="kbd">AES-GCM</span></button>
+          <button class="dd-item" type="button" onclick="openSidePanel('security'); closeAppMenu();"><span>Sécurité / Réseau</span><span class="kbd">Kali</span></button>
           <div class="dd-sep"></div>
-          <button class="dd-item" type="button" onclick="toggleMobileMode(); closeAppMenu();"><span>Simulateur mobile</span><span class="kbd">Ctrl+Shift+M</span></button>
-          <button class="dd-item" type="button" onclick="toggleDevTools('console'); closeAppMenu();"><span>DevTools</span><span class="kbd">F12</span></button>
-          <button class="dd-item" type="button" onclick="openSidePanel('settings'); closeAppMenu();"><span>Paramètres &amp; thème</span><span class="kbd">v1.5.4</span></button>
+          <button class="dd-item" type="button" onclick="openDefaultApps(); closeAppMenu();"><span>Définir par défaut…</span><span class="kbd">OS</span></button>
+          <button class="dd-item" type="button" onclick="openSidePanel('settings'); closeAppMenu();"><span>Paramètres &amp; backup</span><span class="kbd">v1.5.4</span></button>
         </div>
       </div>
     </div>
 
-    <!-- 3. Workspace -->
     <div class="main">
-      <!-- Modular Sidebar Rail -->
       <nav class="rail" aria-label="Outils latéraux">
         <div class="rail-group">
-          <button class="rail-btn" data-panel="tabs" type="button" onclick="toggleSidePanel('tabs')" title="Onglets & tâches longues" aria-label="Onglets">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="4" x2="9" y2="9"/></svg>
+          <button class="rail-btn" data-panel="workspaces" type="button" onclick="toggleSidePanel('workspaces')" title="Espaces & onglets" aria-label="Espaces">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
           </button>
-          <button class="rail-btn" data-panel="bookmarks" type="button" onclick="toggleSidePanel('bookmarks')" title="Favoris" aria-label="Favoris">
+          <button class="rail-btn" data-panel="bookmarks" type="button" onclick="toggleSidePanel('bookmarks')" title="Favoris & import" aria-label="Favoris">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
           </button>
           <button class="rail-btn" data-panel="history" type="button" onclick="toggleSidePanel('history')" title="Historique (Ctrl+H)" aria-label="Historique">
@@ -1099,37 +533,44 @@
           <button class="rail-btn" data-panel="downloads" type="button" onclick="toggleSidePanel('downloads')" title="Téléchargements IDM (Ctrl+J)" aria-label="Téléchargements">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           </button>
+          <button class="rail-btn" data-panel="vault" type="button" onclick="toggleSidePanel('vault')" title="Coffre mots de passe" aria-label="Coffre">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </button>
+          <button class="rail-btn" data-panel="security" type="button" onclick="toggleSidePanel('security')" title="Sécurité & réseau (Kali/Dev)" aria-label="Sécurité">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </button>
           <button class="rail-btn" data-panel="notes" type="button" onclick="toggleSidePanel('notes')" title="Notes rapides" aria-label="Notes">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
           </button>
         </div>
         <div class="rail-group">
-          <button class="rail-btn" data-panel="settings" type="button" onclick="toggleSidePanel('settings')" title="Paramètres" aria-label="Paramètres">
+          <button class="rail-btn" data-panel="settings" type="button" onclick="toggleSidePanel('settings')" title="Paramètres & navigateur par défaut" aria-label="Paramètres">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           </button>
         </div>
       </nav>
 
-      <!-- Collapsible Side Panel -->
       <aside class="side-panel" id="sidePanel" aria-label="Panneau latéral">
         <div class="sp-head">
-          <span class="sp-title" id="spTitle">Onglets</span>
-          <button class="nav-btn" type="button" onclick="closeSidePanel()" aria-label="Fermer le panneau">
+          <span class="sp-title" id="spTitle">Espaces</span>
+          <button class="nav-btn" type="button" onclick="closeSidePanel()" aria-label="Fermer">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         </div>
         <div class="sp-body" id="spBody"></div>
       </aside>
 
-      <!-- Main Viewport -->
       <section class="viewport-wrap">
         <div class="context-bar" id="contextBar">
-          <span>Certains sites (Google, GitHub…) bloquent l'affichage intégré via X-Frame-Options.</span>
-          <button class="mini-btn" type="button" onclick="openExternalCurrent()">Ouvrir hors cadre</button>
+          <span id="contextBarText">Affichage intégré — certains sites bloquent iframe via X-Frame-Options.</span>
+          <div style="display:flex;gap:6px">
+            <button class="mini-btn" type="button" onclick="window.print()">Imprimer / PDF</button>
+            <button class="mini-btn" type="button" onclick="openExternalCurrent()">Ouvrir hors cadre</button>
+          </div>
         </div>
 
         <div class="device-bar" id="deviceBar">
-          <span>Format simulé</span>
+          <span>Format</span>
           <select id="devicePreset" onchange="applyDevicePreset()">
             <option value="390x844">Smartphone (390 × 844)</option>
             <option value="412x915">Grand mobile (412 × 915)</option>
@@ -1139,35 +580,47 @@
           <button class="mini-btn" type="button" onclick="toggleMobileMode()">Quitter</button>
         </div>
 
-        <div class="viewport-stage" id="viewportStage">
-          <div class="start-page" id="startPage">
-            <div class="start-top">
-              <div class="start-heading">
-                <img src="krono-logo.png" alt="Krono" />
-                <h1>Krono</h1>
+        <div class="split-wrap">
+          <div class="viewport-stage" id="viewportStage">
+            <div class="start-page" id="startPage">
+              <div class="start-top">
+                <div class="start-heading">
+                  <img src="krono-logo.png" alt="Krono" />
+                  <h1>Krono</h1>
+                </div>
+                <div class="start-clock">
+                  <div class="start-time" id="startTime">--:--</div>
+                  <div class="start-date" id="startDate">—</div>
+                </div>
               </div>
-              <div class="start-clock">
-                <div class="start-time" id="startTime">--:--</div>
-                <div class="start-date" id="startDate">—</div>
+
+              <form class="hero-search" onsubmit="submitHeroSearch(event)">
+                <input id="heroInput" type="text" placeholder="Rechercher ou ouvrir une URL…" autocomplete="off" />
+                <button type="submit">Aller</button>
+              </form>
+
+              <div class="dial-header">
+                <span>Accès rapides</span>
+                <button class="mini-btn" type="button" onclick="openPdfPicker()">Ouvrir un PDF local</button>
               </div>
+              <div class="speed-dial" id="speedDial"></div>
             </div>
 
-            <form class="hero-search" onsubmit="submitHeroSearch(event)">
-              <input id="heroInput" type="text" placeholder="Rechercher ou ouvrir une URL…" autocomplete="off" />
-              <button type="submit">Aller</button>
-            </form>
-
-            <div class="dial-header">
-              <span>Accès rapides</span>
-            </div>
-            <div class="speed-dial" id="speedDial"></div>
+            <iframe id="webFrame" class="webframe" title="Contenu web" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+            <embed id="pdfFrame" class="pdfframe" type="application/pdf" />
           </div>
 
-          <iframe id="webFrame" class="webframe" title="Contenu web" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+          <div class="split-pane" id="splitPane">
+            <form class="split-bar" onsubmit="submitSplitUrl(event)">
+              <input id="splitInput" type="text" placeholder="URL secondaire (ex: https://fr.wikipedia.org)" autocomplete="off" />
+              <button class="mini-btn" type="submit">Aller</button>
+              <button class="mini-btn" type="button" onclick="toggleSplitView()">×</button>
+            </form>
+            <iframe id="splitFrame" class="webframe" style="display:block" title="Écran partagé" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+          </div>
         </div>
       </section>
 
-      <!-- DevTools Drawer -->
       <aside class="devtools" id="devTools" aria-label="Outils développeur">
         <div class="dt-head">
           <div class="dt-tabs">
@@ -1181,21 +634,38 @@
         </div>
         <div class="dt-body" id="dtBody"></div>
         <form class="dt-form" id="dtConsoleForm" onsubmit="execConsole(event)">
-          <input id="dtCmd" type="text" placeholder="Expression JavaScript (ex: navigator.userAgent)" autocomplete="off" />
+          <input id="dtCmd" type="text" placeholder="Expression JavaScript" autocomplete="off" />
           <button class="mini-btn" type="submit">Run</button>
         </form>
       </aside>
     </div>
 
-    <!-- 4. Status Bar -->
     <footer class="statusbar">
       <span id="statusText">Prêt</span>
-      <span id="statusMeta">1 actif · 0 épinglé · 0 gelé · v1.5.4</span>
+      <span id="statusMeta">Général · 1 actif · v1.5.4</span>
     </footer>
   </div>
 
+  <!-- Command Palette (Ctrl+K) -->
+  <div class="palette-backdrop" id="paletteBackdrop" onclick="if(event.target===this) closePalette()">
+    <div class="palette" role="dialog" aria-label="Palette de commandes">
+      <input id="paletteInput" type="text" placeholder="Rechercher un onglet, favori, espace ou action…" autocomplete="off" />
+      <div class="palette-list" id="paletteList"></div>
+    </div>
+  </div>
+
+  <!-- Hidden file pickers -->
+  <input id="pdfFileInput" type="file" accept="application/pdf,.pdf" style="display:none" />
+  <input id="importBookmarksInput" type="file" accept=".html,.htm" style="display:none" />
+  <input id="importBackupInput" type="file" accept="application/json,.json" style="display:none" />
+
   <script>
-    const STORAGE_KEY = "krono_desktop_state_v154";
+    const STORAGE_KEY = "krono_desktop_state_v160";
+    const DEFAULT_WORKSPACES = [
+      { id: "general", name: "Général" },
+      { id: "dev", name: "Dev" },
+      { id: "colab", name: "Colab / IA" }
+    ];
     const DEFAULT_DIALS = [
       { id: "d1", title: "NelsiusPay", url: "https://nelsiuspay.com", code: "NP" },
       { id: "d2", title: "IzyDownloader", url: "https://izydownloader.yellowbooster.site", code: "IZ" },
@@ -1204,389 +674,467 @@
       { id: "d5", title: "Wikipedia", url: "https://fr.wikipedia.org", code: "WK" },
       { id: "d6", title: "MDN Docs", url: "https://developer.mozilla.org/fr/", code: "MD" }
     ];
-
     const SEARCH_ENGINES = {
       google: { label: "Google", template: "https://www.google.com/search?q=" },
       duckduckgo: { label: "DuckDuckGo", template: "https://duckduckgo.com/?q=" },
       brave: { label: "Brave Search", template: "https://search.brave.com/search?q=" }
     };
+    const UA_PRESETS = {
+      desktop: "Desktop (par défaut)",
+      android: "Android Mobile",
+      iphone: "iPhone Safari",
+      kali: "Kali / curl audit"
+    };
 
-    function loadPersisted() {
-      try {
-        return JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || {};
-      } catch {
-        return {};
-      }
+    function loadSaved() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || {}; } catch { return {}; }
     }
-
-    const saved = loadPersisted();
+    const saved = loadSaved();
 
     const state = {
+      privateMode: false,
+      workspaces: Array.isArray(saved.workspaces) && saved.workspaces.length ? saved.workspaces : [...DEFAULT_WORKSPACES],
+      activeWsId: saved.activeWsId || "general",
       tabs: Array.isArray(saved.tabs) && saved.tabs.length
-        ? saved.tabs.map(t => ({ ...t, back: t.back || [], fwd: t.fwd || [], frozen: Boolean(t.frozen) }))
-        : [{ id: 1, title: "Accueil", url: "", pinned: false, frozen: false, back: [], fwd: [] }],
+        ? saved.tabs.map(t => ({ ...t, wsId: t.wsId || "general", back: t.back || [], fwd: t.fwd || [], frozen: Boolean(t.frozen), isPdf: Boolean(t.isPdf) }))
+        : [{ id: 1, wsId: "general", title: "Accueil", url: "", pinned: false, frozen: false, isPdf: false, back: [], fwd: [] }],
       activeId: saved.activeId || 1,
       bookmarks: Array.isArray(saved.bookmarks) ? saved.bookmarks : [...DEFAULT_DIALS],
-      history: Array.isArray(saved.history) ? saved.history.slice(0, 80) : [],
+      history: Array.isArray(saved.history) ? saved.history.slice(0, 100) : [],
       notes: typeof saved.notes === "string" ? saved.notes : "",
       theme: saved.theme === "light" ? "light" : "dark",
       searchEngine: SEARCH_ENGINES[saved.searchEngine] ? saved.searchEngine : "google",
+      uaPreset: saved.uaPreset || "desktop",
+      proxyUrl: saved.proxyUrl || "",
+      trackerBlock: saved.trackerBlock !== false,
+      blockedCount: Number(saved.blockedCount || 0),
+      vaultEncrypted: saved.vaultEncrypted || null,
+      vaultUnlocked: null,
+      lastHeaders: "",
+      lastPlan: null,
       sidePanel: null,
+      splitOpen: false,
       mobileMode: false,
       rotated: false,
       devToolsOpen: false,
       devTab: "console",
-      lastPlan: null,
       logs: [
-        { level: "info", text: "Krono Desktop v1.5.4 prêt — Nelsius Studio" },
-        { level: "info", text: "Raccourcis : Ctrl+T onglet · Ctrl+L URL · Ctrl+H historique · Ctrl+J IDM · F12 DevTools" }
+        { level: "info", text: "Krono Desktop v1.5.4 initialisé — Nelsius Studio" },
+        { level: "info", text: "Ctrl+K : palette de commandes · Ctrl+J : IDM · F12 : DevTools" }
       ],
       network: []
     };
 
-    if (!state.tabs.some(t => t.id === state.activeId)) {
-      state.activeId = state.tabs[0].id;
-    }
-
     function persist() {
+      if (state.privateMode) return;
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          tabs: state.tabs,
+          workspaces: state.workspaces,
+          activeWsId: state.activeWsId,
+          tabs: state.tabs.filter(t => !t.url.startsWith("blob:")),
           activeId: state.activeId,
           bookmarks: state.bookmarks,
-          history: state.history.slice(0, 80),
+          history: state.history.slice(0, 100),
           notes: state.notes,
           theme: state.theme,
-          searchEngine: state.searchEngine
+          searchEngine: state.searchEngine,
+          uaPreset: state.uaPreset,
+          proxyUrl: state.proxyUrl,
+          trackerBlock: state.trackerBlock,
+          blockedCount: state.blockedCount,
+          vaultEncrypted: state.vaultEncrypted
         }));
-      } catch { /* ignore quota issues */ }
+      } catch { /* ignore */ }
     }
 
     function esc(s) {
-      return String(s || "").replace(/[&<>"']/g, c => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      }[c]));
+      return String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     }
-
+    function wsTabs() { return state.tabs.filter(t => t.wsId === state.activeWsId); }
     function getActiveTab() {
-      return state.tabs.find(t => t.id === state.activeId) || state.tabs[0];
+      const list = wsTabs();
+      return list.find(t => t.id === state.activeId) || list[0] || state.tabs[0];
     }
-
+    function getActiveWs() { return state.workspaces.find(w => w.id === state.activeWsId) || state.workspaces[0]; }
     function domainOf(url) {
+      if (url.startsWith("blob:")) return "Document PDF local";
       try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; }
     }
-
-    function initialsOf(title) {
-      const words = String(title || "K").trim().split(/\s+/);
-      return (words[0][0] + (words[1]?.[0] || words[0][1] || "")).toUpperCase();
+    function initialsOf(t) {
+      const w = String(t || "K").trim().split(/\s+/);
+      return (w[0][0] + (w[1]?.[0] || w[0][1] || "")).toUpperCase();
     }
+    function applyTheme() { document.documentElement.setAttribute("data-theme", state.theme); }
+    function setStatus(msg) { document.getElementById("statusText").textContent = msg; }
+    function copyText(txt) { navigator.clipboard?.writeText(txt).then(() => setStatus("Copié dans le presse-papiers")); }
 
-    function applyTheme() {
-      document.documentElement.setAttribute("data-theme", state.theme);
-    }
-
-    /* ── Clock & Connection ──────────────────────────────────────────────── */
     function updateClock() {
       const now = new Date();
-      const tEl = document.getElementById("startTime");
-      const dEl = document.getElementById("startDate");
-      if (tEl) tEl.textContent = now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-      if (dEl) dEl.textContent = now.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "long" });
+      document.getElementById("startTime").textContent = now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+      document.getElementById("startDate").textContent = now.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "long" });
     }
-
     function checkConnection() {
-      const badge = document.getElementById("netBadge");
-      const label = document.getElementById("netStatus");
-      if (!navigator.onLine) {
-        badge.classList.add("offline");
-        label.textContent = "Hors ligne";
-        return;
-      }
-      badge.classList.remove("offline");
-      const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-      if (conn && typeof conn.downlink === "number" && conn.downlink > 0) {
-        label.textContent = `${conn.downlink.toFixed(1)} Mbps`;
-      } else {
-        label.textContent = "En ligne";
-      }
+      const b = document.getElementById("netBadge"), l = document.getElementById("netStatus");
+      if (!navigator.onLine) { b.classList.add("offline"); l.textContent = "Hors ligne"; return; }
+      b.classList.remove("offline");
+      const c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      l.textContent = (c && c.downlink > 0) ? `${c.downlink.toFixed(1)} Mbps` : "En ligne";
     }
-
-    /* ── Loading Bar Feedback ────────────────────────────────────────────── */
     let loadTimer = null;
     function flashLoadBar() {
       const bar = document.getElementById("loadBar");
-      bar.classList.add("active");
-      bar.style.width = "68%";
+      bar.classList.add("active"); bar.style.width = "70%";
       clearTimeout(loadTimer);
-      loadTimer = setTimeout(() => {
-        bar.style.width = "100%";
-        setTimeout(() => {
-          bar.classList.remove("active");
-          bar.style.width = "0%";
-        }, 180);
-      }, 380);
-    }
-
-    /* ── Tabs & Navigation ───────────────────────────────────────────────── */
-    function renderTabs() {
-      const strip = document.getElementById("tabStrip");
-      strip.innerHTML = state.tabs.map(t => {
-        const icon = t.pinned
-          ? `<svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`
-          : `<svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>`;
-        return `
-          <div class="tab ${t.id === state.activeId ? "active" : ""} ${t.pinned ? "pinned" : ""} ${t.frozen ? "frozen" : ""}" role="tab" aria-selected="${t.id === state.activeId}" onclick="selectTab(${t.id})">
-            ${icon}
-            <span class="tab-title">${esc(t.title || "Accueil")}</span>
-            ${t.frozen ? `<span class="tab-badge">0 Mo</span>` : ""}
-            <button class="tab-close" type="button" onclick="event.stopPropagation(); closeTab(${t.id})" aria-label="Fermer ${esc(t.title)}">
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </button>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function renderSpeedDial() {
-      const container = document.getElementById("speedDial");
-      const cards = state.bookmarks.map(b => `
-        <div class="dial-card" onclick="openUrl('${esc(b.url)}')">
-          <button class="dial-del" type="button" onclick="event.stopPropagation(); removeBookmark('${esc(b.id)}')" title="Supprimer">×</button>
-          <div class="dial-mono">${esc(b.code || initialsOf(b.title))}</div>
-          <div class="dial-label">${esc(b.title)}</div>
-        </div>
-      `).join("");
-      const addCard = `
-        <div class="dial-card dial-add" onclick="addBookmarkPrompt()">
-          <div class="dial-mono" style="color:var(--ink-muted)">+</div>
-          <div class="dial-label">Ajouter</div>
-        </div>
-      `;
-      container.innerHTML = cards + addCard;
-    }
-
-    function renderStatusMeta() {
-      const pinned = state.tabs.filter(t => t.pinned).length;
-      const frozen = state.tabs.filter(t => t.frozen).length;
-      const active = state.tabs.length - frozen;
-      document.getElementById("statusMeta").textContent = `${active} actif(s) · ${pinned} épinglé(s) · ${frozen} gelé(s) · v1.5.4`;
-    }
-
-    function render() {
-      const tab = getActiveTab();
-      if (tab.frozen) tab.frozen = false;
-
-      document.getElementById("addressInput").value = tab.url;
-      document.getElementById("btnBack").disabled = !tab.back.length;
-      document.getElementById("btnFwd").disabled = !tab.fwd.length;
-      document.getElementById("btnPin").classList.toggle("active", tab.pinned);
-
-      const isSaved = tab.url && state.bookmarks.some(b => b.url === tab.url);
-      document.getElementById("btnBookmark").classList.toggle("saved", Boolean(isSaved));
-
-      const start = document.getElementById("startPage");
-      const frame = document.getElementById("webFrame");
-      const ctxBar = document.getElementById("contextBar");
-
-      if (!tab.url) {
-        start.style.display = "block";
-        frame.style.display = "none";
-        ctxBar.classList.remove("visible");
-      } else {
-        start.style.display = "none";
-        frame.style.display = "block";
-        ctxBar.classList.add("visible");
-        if (frame.getAttribute("src") !== tab.url) {
-          frame.setAttribute("src", tab.url);
-        }
-      }
-
-      renderTabs();
-      renderSpeedDial();
-      renderStatusMeta();
-      if (state.sidePanel) renderSidePanel();
-      if (state.devToolsOpen) renderDevTools();
-      persist();
+      loadTimer = setTimeout(() => { bar.style.width = "100%"; setTimeout(() => { bar.classList.remove("active"); bar.style.width = "0%"; }, 180); }, 350);
     }
 
     function normalizeUrl(raw) {
       const s = String(raw || "").trim();
       if (!s) return "";
-      if (/^https?:\/\//i.test(s)) return s;
+      if (/^(https?|file|blob):\/\//i.test(s) || s.startsWith("blob:")) return s;
       if (!s.includes(" ") && s.includes(".")) return "https://" + s;
-      const engine = SEARCH_ENGINES[state.searchEngine] || SEARCH_ENGINES.google;
-      return engine.template + encodeURIComponent(s);
+      return (SEARCH_ENGINES[state.searchEngine] || SEARCH_ENGINES.google).template + encodeURIComponent(s);
     }
 
-    function openUrl(raw, pushHistory = true) {
-      const url = normalizeUrl(raw);
+    /* ── Render ──────────────────────────────────────────────────────────── */
+    function renderTabs() {
+      const list = wsTabs();
+      document.getElementById("tabStrip").innerHTML = list.map(t => {
+        const icon = t.pinned
+          ? `<svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`
+          : `<svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/></svg>`;
+        return `<div class="tab ${t.id === state.activeId ? "active" : ""} ${t.pinned ? "pinned" : ""} ${t.frozen ? "frozen" : ""}" role="tab" onclick="selectTab(${t.id})">
+          ${icon}
+          <span class="tab-title">${esc(t.title || "Accueil")}</span>
+          ${t.frozen ? `<span class="tab-badge">0 Mo</span>` : ""}
+          <button class="tab-close" type="button" onclick="event.stopPropagation(); closeTab(${t.id})" aria-label="Fermer">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>`;
+      }).join("");
+    }
+
+    function renderSpeedDial() {
+      const cards = state.bookmarks.map(b => `
+        <div class="dial-card" onclick="openUrl('${esc(b.url)}')">
+          <button class="dial-del" type="button" onclick="event.stopPropagation(); removeBookmark('${esc(b.id)}')" title="Supprimer">×</button>
+          <div class="dial-mono">${esc(b.code || initialsOf(b.title))}</div>
+          <div class="dial-label">${esc(b.title)}</div>
+        </div>`).join("");
+      document.getElementById("speedDial").innerHTML = cards + `<div class="dial-card dial-add" onclick="addBookmarkPrompt()"><div class="dial-mono" style="color:var(--ink-muted)">+</div><div class="dial-label">Ajouter</div></div>`;
+    }
+
+    function render() {
+      let tab = getActiveTab();
+      if (!wsTabs().length) {
+        const nt = { id: Date.now(), wsId: state.activeWsId, title: "Accueil", url: "", pinned: false, frozen: false, isPdf: false, back: [], fwd: [] };
+        state.tabs.push(nt); state.activeId = nt.id; tab = nt;
+      }
+      state.activeId = tab.id;
+      if (tab.frozen) tab.frozen = false;
+
+      const wsBadge = document.getElementById("wsBadge");
+      wsBadge.classList.toggle("private", state.privateMode);
+      document.getElementById("wsBadgeText").textContent = state.privateMode ? "Privé" : getActiveWs().name;
+
+      document.getElementById("addressInput").value = tab.url.startsWith("blob:") ? tab.title : tab.url;
+      document.getElementById("btnBack").disabled = !tab.back.length;
+      document.getElementById("btnFwd").disabled = !tab.fwd.length;
+      document.getElementById("btnPin").classList.toggle("active", tab.pinned);
+      document.getElementById("btnSplit").classList.toggle("active", state.splitOpen);
+      document.getElementById("btnBookmark").classList.toggle("saved", Boolean(tab.url && state.bookmarks.some(b => b.url === tab.url)));
+
+      const start = document.getElementById("startPage");
+      const frame = document.getElementById("webFrame");
+      const pdf = document.getElementById("pdfFrame");
+      const ctx = document.getElementById("contextBar");
+
+      if (!tab.url) {
+        start.style.display = "block"; frame.style.display = "none"; pdf.style.display = "none"; ctx.classList.remove("visible");
+      } else if (tab.isPdf || /\.pdf($|\?)/i.test(tab.url)) {
+        start.style.display = "none"; frame.style.display = "none"; pdf.style.display = "block"; ctx.classList.add("visible");
+        document.getElementById("contextBarText").textContent = "Lecteur PDF intégré — zoom, impression et téléchargement disponibles.";
+        if (pdf.getAttribute("src") !== tab.url) pdf.setAttribute("src", tab.url);
+      } else {
+        start.style.display = "none"; pdf.style.display = "none"; frame.style.display = "block"; ctx.classList.add("visible");
+        document.getElementById("contextBarText").textContent = "Affichage intégré — certains sites bloquent iframe via X-Frame-Options.";
+        if (frame.getAttribute("src") !== tab.url) frame.setAttribute("src", tab.url);
+      }
+
+      const pinned = state.tabs.filter(t => t.pinned).length;
+      const frozen = state.tabs.filter(t => t.frozen).length;
+      document.getElementById("statusMeta").textContent = `${getActiveWs().name} · ${state.tabs.length - frozen} actif(s) · ${pinned} épinglé(s) · ${frozen} gelé(s) · v1.5.4`;
+
+      renderTabs();
+      renderSpeedDial();
+      if (state.sidePanel) renderSidePanel();
+      if (state.devToolsOpen) renderDevTools();
+      persist();
+    }
+
+    function openUrl(raw, push = true, isPdf = false) {
+      const url = isPdf ? raw : normalizeUrl(raw);
       if (!url) return;
       const tab = getActiveTab();
-      if (pushHistory && tab.url !== url) {
-        tab.back.push(tab.url);
-        tab.fwd = [];
-      }
-      tab.url = url;
-      tab.title = domainOf(url);
+      if (push && tab.url !== url) { tab.back.push(tab.url); tab.fwd = []; }
+      tab.url = url; tab.isPdf = isPdf || /\.pdf($|\?)/i.test(url);
+      tab.title = isPdf && url.startsWith("blob:") ? (raw._name || "Document PDF") : domainOf(url);
       tab.frozen = false;
 
-      state.history.unshift({ url, title: tab.title, at: Date.now() });
-      state.history = state.history.slice(0, 80);
-      state.network.unshift({ method: "GET", url, status: "frame", time: new Date().toLocaleTimeString("fr-FR") });
+      if (!state.privateMode && !url.startsWith("blob:")) {
+        state.history.unshift({ url, title: tab.title, at: Date.now() });
+        state.history = state.history.slice(0, 100);
+      }
+      state.network.unshift({ method: "GET", url, time: new Date().toLocaleTimeString("fr-FR") });
+      if (state.trackerBlock && /(doubleclick|google-analytics|facebook\.net|adservice)/i.test(url)) {
+        state.blockedCount += 1;
+        setStatus("Traqueur détecté (compteur incrémenté)");
+      } else {
+        setStatus(`Chargement : ${tab.title}`);
+      }
       logConsole("info", `Navigation → ${url}`);
-      setStatus(`Chargement : ${tab.title}`);
       flashLoadBar();
       render();
     }
 
-    function submitAddress(e) {
-      e.preventDefault();
-      openUrl(document.getElementById("addressInput").value);
-    }
-    function submitHeroSearch(e) {
-      e.preventDefault();
-      const input = document.getElementById("heroInput");
-      openUrl(input.value);
-      input.value = "";
-    }
-    function goBack() {
-      const tab = getActiveTab();
-      if (!tab.back.length) return;
-      tab.fwd.push(tab.url);
-      tab.url = tab.back.pop();
-      tab.title = tab.url ? domainOf(tab.url) : "Accueil";
-      render();
-    }
-    function goForward() {
-      const tab = getActiveTab();
-      if (!tab.fwd.length) return;
-      tab.back.push(tab.url);
-      tab.url = tab.fwd.pop();
-      tab.title = tab.url ? domainOf(tab.url) : "Accueil";
-      render();
-    }
-    function goHome() {
-      const tab = getActiveTab();
-      if (tab.url) {
-        tab.back.push(tab.url);
-        tab.fwd = [];
-      }
-      tab.url = "";
-      tab.title = "Accueil";
-      setStatus("Accueil Krono");
-      render();
-    }
-    function reloadTab() {
-      const tab = getActiveTab();
-      if (!tab.url) return;
-      const frame = document.getElementById("webFrame");
-      frame.setAttribute("src", tab.url);
-      flashLoadBar();
-      setStatus(`Rechargé : ${tab.title}`);
-    }
-    function newTab() {
+    function submitAddress(e) { e.preventDefault(); openUrl(document.getElementById("addressInput").value); }
+    function submitHeroSearch(e) { e.preventDefault(); const i = document.getElementById("heroInput"); openUrl(i.value); i.value = ""; }
+    function goBack() { const t = getActiveTab(); if (!t.back.length) return; t.fwd.push(t.url); t.url = t.back.pop(); t.title = t.url ? domainOf(t.url) : "Accueil"; render(); }
+    function goForward() { const t = getActiveTab(); if (!t.fwd.length) return; t.back.push(t.url); t.url = t.fwd.pop(); t.title = t.url ? domainOf(t.url) : "Accueil"; render(); }
+    function goHome() { const t = getActiveTab(); if (t.url) { t.back.push(t.url); t.fwd = []; } t.url = ""; t.isPdf = false; t.title = "Accueil"; render(); }
+    function reloadTab() { const t = getActiveTab(); if (!t.url) return; const el = t.isPdf ? document.getElementById("pdfFrame") : document.getElementById("webFrame"); el.setAttribute("src", t.url); flashLoadBar(); }
+    function newTab(wsId = state.activeWsId) {
       const id = Date.now() + Math.floor(Math.random() * 100);
-      state.tabs.push({ id, title: "Accueil", url: "", pinned: false, frozen: false, back: [], fwd: [] });
-      state.activeId = id;
-      render();
+      state.tabs.push({ id, wsId, title: "Accueil", url: "", pinned: false, frozen: false, isPdf: false, back: [], fwd: [] });
+      state.activeWsId = wsId; state.activeId = id; render();
       setTimeout(() => document.getElementById("heroInput")?.focus(), 40);
     }
-    function selectTab(id) {
-      state.activeId = id;
-      const tab = getActiveTab();
-      if (tab.frozen) {
-        tab.frozen = false;
-        setStatus(`Onglet restauré : ${tab.title}`);
-      }
-      render();
-    }
+    function selectTab(id) { state.activeId = id; const t = getActiveTab(); if (t.frozen) t.frozen = false; render(); }
     function closeTab(id) {
-      if (state.tabs.length <= 1) {
-        goHome();
-        return;
-      }
       const idx = state.tabs.findIndex(t => t.id === id);
+      if (state.tabs.length <= 1) { goHome(); return; }
       state.tabs = state.tabs.filter(t => t.id !== id);
-      if (state.activeId === id) {
-        const next = state.tabs[Math.min(idx, state.tabs.length - 1)];
-        state.activeId = next.id;
-      }
+      const list = wsTabs();
+      if (state.activeId === id) state.activeId = (list[Math.min(idx, list.length - 1)] || state.tabs[0]).id;
       render();
     }
-    function toggleLongTask() {
-      const tab = getActiveTab();
-      tab.pinned = !tab.pinned;
-      logConsole("info", tab.pinned ? `Tâche longue activée : ${tab.title}` : `Tâche longue retirée : ${tab.title}`);
-      setStatus(tab.pinned ? "Onglet épinglé en tâche longue" : "Épinglage retiré");
-      render();
-    }
+    function toggleLongTask() { const t = getActiveTab(); t.pinned = !t.pinned; setStatus(t.pinned ? "Épinglé en tâche longue" : "Épinglage retiré"); render(); }
     function freezeOtherTabs() {
-      let count = 0;
-      state.tabs.forEach(t => {
-        if (t.id !== state.activeId && !t.pinned && t.url && !t.frozen) {
-          t.frozen = true;
-          count += 1;
-        }
-      });
-      setStatus(count ? `${count} onglet(s) gelé(s) à 0 Mo` : "Aucun autre onglet à geler");
+      let c = 0;
+      state.tabs.forEach(t => { if (t.id !== state.activeId && !t.pinned && t.url && !t.frozen) { t.frozen = true; c++; } });
+      setStatus(c ? `${c} onglet(s) gelé(s) à 0 Mo` : "Aucun autre onglet à geler");
       render();
     }
-    function openExternalCurrent() {
-      const tab = getActiveTab();
-      if (tab.url) window.open(tab.url, "_blank", "noopener");
+    function freezeWorkspace(wsId) {
+      let c = 0;
+      state.tabs.forEach(t => { if (t.wsId === wsId && t.id !== state.activeId && !t.pinned && t.url && !t.frozen) { t.frozen = true; c++; } });
+      setStatus(`Espace gelé : ${c} onglet(s) à 0 Mo`);
+      render();
+    }
+    function switchWorkspace(wsId) {
+      state.activeWsId = wsId;
+      const list = wsTabs();
+      if (list.length) state.activeId = list[0].id;
+      render();
+    }
+    function createWorkspace() {
+      const name = prompt("Nom du nouvel espace (ex: Client A, Recherche) :");
+      if (!name || !name.trim()) return;
+      const id = "ws_" + Date.now();
+      state.workspaces.push({ id, name: name.trim() });
+      switchWorkspace(id);
     }
 
-    /* ── Bookmarks ───────────────────────────────────────────────────────── */
+    async function openExternalCurrent() {
+      const tab = getActiveTab();
+      if (!tab.url || tab.url.startsWith("blob:")) return;
+      if (window.__TAURI__?.core?.invoke) {
+        try { await window.__TAURI__.core.invoke("open_external_url", { url: tab.url }); return; } catch {}
+      }
+      window.open(tab.url, "_blank", "noopener");
+    }
+
+    async function openDefaultApps() {
+      if (window.__TAURI__?.core?.invoke) {
+        try { await window.__TAURI__.core.invoke("open_default_apps_settings"); setStatus("Paramètres Applications par défaut ouverts"); return; } catch (e) { setStatus(String(e)); return; }
+      }
+      setStatus("Disponible dans l'app installée (Windows / Ubuntu / Kali).");
+    }
+
+    function openPdfPicker() { document.getElementById("pdfFileInput").click(); }
+    document.getElementById("pdfFileInput").addEventListener("change", e => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const url = URL.createObjectURL(f);
+      const t = getActiveTab();
+      if (t.url) { t.back.push(t.url); t.fwd = []; }
+      t.url = url; t.isPdf = true; t.title = f.name;
+      setStatus(`PDF ouvert : ${f.name}`);
+      render();
+      e.target.value = "";
+    });
+
+    /* ── Split View ──────────────────────────────────────────────────────── */
+    function toggleSplitView() {
+      state.splitOpen = !state.splitOpen;
+      document.getElementById("splitPane").classList.toggle("open", state.splitOpen);
+      render();
+    }
+    function submitSplitUrl(e) {
+      e.preventDefault();
+      const url = normalizeUrl(document.getElementById("splitInput").value);
+      if (url) document.getElementById("splitFrame").setAttribute("src", url);
+    }
+
+    /* ── Bookmarks & Import/Export ───────────────────────────────────────── */
     function toggleBookmarkCurrent() {
       const tab = getActiveTab();
-      if (!tab.url) { addBookmarkPrompt(); return; }
-      const existing = state.bookmarks.findIndex(b => b.url === tab.url);
-      if (existing >= 0) {
-        state.bookmarks.splice(existing, 1);
-        setStatus("Favori retiré");
-      } else {
-        state.bookmarks.push({ id: "b" + Date.now(), title: tab.title, url: tab.url, code: initialsOf(tab.title) });
-        setStatus("Ajouté aux favoris");
-      }
+      if (!tab.url || tab.url.startsWith("blob:")) { addBookmarkPrompt(); return; }
+      const idx = state.bookmarks.findIndex(b => b.url === tab.url);
+      if (idx >= 0) { state.bookmarks.splice(idx, 1); setStatus("Favori retiré"); }
+      else { state.bookmarks.push({ id: "b" + Date.now(), title: tab.title, url: tab.url, code: initialsOf(tab.title) }); setStatus("Ajouté aux favoris"); }
       render();
     }
     function addBookmarkPrompt() {
-      const url = prompt("URL du raccourci (ex: https://github.com) :");
+      const url = prompt("URL du favori :");
       if (!url) return;
       const norm = normalizeUrl(url);
-      const title = prompt("Nom affiché :", domainOf(norm)) || domainOf(norm);
+      const title = prompt("Nom :", domainOf(norm)) || domainOf(norm);
       state.bookmarks.push({ id: "b" + Date.now(), title, url: norm, code: initialsOf(title) });
-      setStatus(`Raccourci ajouté : ${title}`);
       render();
     }
-    function removeBookmark(id) {
-      state.bookmarks = state.bookmarks.filter(b => b.id !== id);
+    function removeBookmark(id) { state.bookmarks = state.bookmarks.filter(b => b.id !== id); render(); }
+
+    document.getElementById("importBookmarksInput").addEventListener("change", async e => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const html = await f.text();
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      let added = 0;
+      doc.querySelectorAll("a[href]").forEach(a => {
+        const href = a.getAttribute("href");
+        if (!href || !/^https?:\/\//i.test(href)) return;
+        if (state.bookmarks.some(b => b.url === href)) return;
+        const title = (a.textContent || domainOf(href)).trim().slice(0, 48);
+        state.bookmarks.push({ id: "imp_" + Date.now() + "_" + added, title, url: href, code: initialsOf(title) });
+        added++;
+      });
+      setStatus(`${added} favori(s) importé(s)`);
       render();
+      e.target.value = "";
+    });
+
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify({
+        version: "1.5.4",
+        workspaces: state.workspaces,
+        bookmarks: state.bookmarks,
+        notes: state.notes,
+        theme: state.theme,
+        searchEngine: state.searchEngine
+      }, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "krono-backup.json";
+      a.click();
+      setStatus("Sauvegarde krono-backup.json exportée");
+    }
+    document.getElementById("importBackupInput").addEventListener("change", async e => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      try {
+        const data = JSON.parse(await f.text());
+        if (Array.isArray(data.workspaces) && data.workspaces.length) state.workspaces = data.workspaces;
+        if (Array.isArray(data.bookmarks)) state.bookmarks = data.bookmarks;
+        if (typeof data.notes === "string") state.notes = data.notes;
+        if (data.theme === "light" || data.theme === "dark") { state.theme = data.theme; applyTheme(); }
+        if (data.searchEngine && SEARCH_ENGINES[data.searchEngine]) state.searchEngine = data.searchEngine;
+        setStatus("Sauvegarde restaurée");
+        render();
+      } catch { setStatus("Fichier JSON invalide"); }
+      e.target.value = "";
+    });
+
+    /* ── Encrypted Local Vault (WebCrypto PBKDF2 + AES-GCM) ──────────────── */
+    async function deriveKey(password, salt) {
+      const enc = new TextEncoder();
+      const base = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveKey"]);
+      return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    }
+    async function encryptVault(entries, password) {
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const key = await deriveKey(password, salt);
+      const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(entries)));
+      return { salt: btoa(String.fromCharCode(...salt)), iv: btoa(String.fromCharCode(...iv)), ct: btoa(String.fromCharCode(...new Uint8Array(data))) };
+    }
+    async function decryptVault(payload, password) {
+      const salt = Uint8Array.from(atob(payload.salt), c => c.charCodeAt(0));
+      const iv = Uint8Array.from(atob(payload.iv), c => c.charCodeAt(0));
+      const ct = Uint8Array.from(atob(payload.ct), c => c.charCodeAt(0));
+      const key = await deriveKey(password, salt);
+      const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct);
+      return JSON.parse(new TextDecoder().decode(plain));
     }
 
-    /* ── Sidebar Panels ──────────────────────────────────────────────────── */
+    let vaultKeyCache = null;
+    async function unlockVault() {
+      const pw = document.getElementById("vaultMasterPw")?.value || "";
+      if (!pw) return;
+      if (!state.vaultEncrypted) {
+        state.vaultUnlocked = [];
+        vaultKeyCache = pw;
+        state.vaultEncrypted = await encryptVault([], pw);
+        persist();
+        setStatus("Coffre créé et chiffré (AES-GCM)");
+        renderSidePanel();
+        return;
+      }
+      try {
+        state.vaultUnlocked = await decryptVault(state.vaultEncrypted, pw);
+        vaultKeyCache = pw;
+        setStatus("Coffre déverrouillé");
+        renderSidePanel();
+      } catch { setStatus("Mot de passe maître incorrect"); }
+    }
+    async function addVaultEntry() {
+      const site = document.getElementById("vSite")?.value.trim();
+      const user = document.getElementById("vUser")?.value.trim();
+      const pass = document.getElementById("vPass")?.value;
+      if (!site || !pass || !state.vaultUnlocked || !vaultKeyCache) return;
+      state.vaultUnlocked.push({ id: "v" + Date.now(), site, user, pass });
+      state.vaultEncrypted = await encryptVault(state.vaultUnlocked, vaultKeyCache);
+      persist();
+      renderSidePanel();
+    }
+    async function deleteVaultEntry(id) {
+      if (!state.vaultUnlocked || !vaultKeyCache) return;
+      state.vaultUnlocked = state.vaultUnlocked.filter(x => x.id !== id);
+      state.vaultEncrypted = await encryptVault(state.vaultUnlocked, vaultKeyCache);
+      persist();
+      renderSidePanel();
+    }
+    function lockVault() { state.vaultUnlocked = null; vaultKeyCache = null; renderSidePanel(); }
+
+    /* ── Side Panels ─────────────────────────────────────────────────────── */
     const PANEL_TITLES = {
-      tabs: "Onglets & tâches longues",
-      bookmarks: "Favoris",
+      workspaces: "Espaces & onglets",
+      bookmarks: "Favoris & import",
       history: "Historique",
       downloads: "Téléchargements IDM",
+      vault: "Coffre mots de passe",
+      security: "Sécurité & réseau",
       notes: "Notes rapides",
       settings: "Paramètres"
     };
-
-    function toggleSidePanel(panel) {
-      if (state.sidePanel === panel) closeSidePanel();
-      else openSidePanel(panel);
-    }
-
-    function openSidePanel(panel) {
-      state.sidePanel = panel;
+    function toggleSidePanel(p) { if (state.sidePanel === p) closeSidePanel(); else openSidePanel(p); }
+    function openSidePanel(p) {
+      state.sidePanel = p;
       document.getElementById("sidePanel").classList.add("open");
-      document.getElementById("spTitle").textContent = PANEL_TITLES[panel] || panel;
-      document.querySelectorAll(".rail-btn").forEach(b => b.classList.toggle("active", b.dataset.panel === panel));
+      document.getElementById("spTitle").textContent = PANEL_TITLES[p] || p;
+      document.querySelectorAll(".rail-btn").forEach(b => b.classList.toggle("active", b.dataset.panel === p));
       renderSidePanel();
     }
-
     function closeSidePanel() {
       state.sidePanel = null;
       document.getElementById("sidePanel").classList.remove("open");
@@ -1595,173 +1143,172 @@
 
     function renderSidePanel() {
       const body = document.getElementById("spBody");
-      if (state.sidePanel === "tabs") {
+      if (state.sidePanel === "workspaces") {
         body.innerHTML = `
-          <button class="sp-btn sp-btn-amber" style="width:100%;margin-bottom:10px" type="button" onclick="freezeOtherTabs()">Geler les autres onglets (0 Mo)</button>
-          <div class="sp-section-label">Ouverts (${state.tabs.length})</div>
-          ${state.tabs.map(t => `
-            <div class="sp-row" onclick="selectTab(${t.id})">
-              <div class="sp-row-info">
-                <div class="sp-row-title">${esc(t.title)}</div>
-                <div class="sp-row-sub">${t.pinned ? "Tâche longue" : (t.frozen ? "Gelé · 0 Mo" : (t.url || "krono://start"))}</div>
-              </div>
-              <button class="mini-btn" type="button" onclick="event.stopPropagation(); closeTab(${t.id})">×</button>
-            </div>
-          `).join("")}
+          <div class="sp-btn-row">
+            <button class="sp-btn sp-btn-amber" type="button" onclick="createWorkspace()">+ Nouvel espace</button>
+            <button class="sp-btn" type="button" onclick="freezeOtherTabs()">Geler autres</button>
+          </div>
+          <div class="sp-section-label">Espaces (${state.workspaces.length})</div>
+          ${state.workspaces.map(w => {
+            const count = state.tabs.filter(t => t.wsId === w.id).length;
+            return `<div class="sp-row ${w.id === state.activeWsId ? "active" : ""}" onclick="switchWorkspace('${esc(w.id)}')">
+              <div class="sp-row-info"><div class="sp-row-title">${esc(w.name)}</div><div class="sp-row-sub">${count} onglet(s)</div></div>
+              <button class="mini-btn" type="button" onclick="event.stopPropagation(); freezeWorkspace('${esc(w.id)}')">Geler</button>
+            </div>`;
+          }).join("")}
+          <div class="sp-section-label">Onglets de ${esc(getActiveWs().name)}</div>
+          ${wsTabs().map(t => `<div class="sp-row" onclick="selectTab(${t.id})">
+            <div class="sp-row-info"><div class="sp-row-title">${esc(t.title)}</div><div class="sp-row-sub">${t.pinned ? "Tâche longue" : (t.frozen ? "Gelé · 0 Mo" : (t.url || "krono://start"))}</div></div>
+            <button class="mini-btn" type="button" onclick="event.stopPropagation(); closeTab(${t.id})">×</button>
+          </div>`).join("")}
         `;
       } else if (state.sidePanel === "bookmarks") {
         body.innerHTML = `
-          <button class="sp-btn" style="width:100%;margin-bottom:10px" type="button" onclick="addBookmarkPrompt()">+ Ajouter un favori</button>
-          ${state.bookmarks.length ? state.bookmarks.map(b => `
-            <div class="sp-row" onclick="openUrl('${esc(b.url)}')">
-              <div class="sp-row-info">
-                <div class="sp-row-title">${esc(b.title)}</div>
-                <div class="sp-row-sub">${esc(b.url)}</div>
-              </div>
-              <button class="mini-btn" type="button" onclick="event.stopPropagation(); removeBookmark('${esc(b.id)}')">×</button>
-            </div>
-          `).join("") : `<div class="empty-msg">Aucun favori enregistré.</div>`}
+          <div class="sp-btn-row">
+            <button class="sp-btn sp-btn-amber" type="button" onclick="addBookmarkPrompt()">+ Favori</button>
+            <button class="sp-btn" type="button" onclick="document.getElementById('importBookmarksInput').click()">Importer HTML</button>
+          </div>
+          ${state.bookmarks.length ? state.bookmarks.map(b => `<div class="sp-row" onclick="openUrl('${esc(b.url)}')">
+            <div class="sp-row-info"><div class="sp-row-title">${esc(b.title)}</div><div class="sp-row-sub">${esc(b.url)}</div></div>
+            <button class="mini-btn" type="button" onclick="event.stopPropagation(); removeBookmark('${esc(b.id)}')">×</button>
+          </div>`).join("") : `<div class="empty-msg">Aucun favori.</div>`}
         `;
       } else if (state.sidePanel === "history") {
         body.innerHTML = `
-          ${state.history.length ? `<button class="sp-btn" style="width:100%;margin-bottom:10px" type="button" onclick="clearHistory()">Effacer l'historique</button>` : ""}
-          ${state.history.length ? state.history.map(h => `
-            <div class="sp-row" onclick="openUrl('${esc(h.url)}')">
-              <div class="sp-row-info">
-                <div class="sp-row-title">${esc(h.title)}</div>
-                <div class="sp-row-sub">${esc(new Date(h.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }))} · ${esc(h.url)}</div>
-              </div>
-            </div>
-          `).join("") : `<div class="empty-msg">Aucune visite enregistrée pour le moment.</div>`}
+          ${state.history.length ? `<button class="sp-btn" style="width:100%;margin-bottom:10px" type="button" onclick="state.history=[]; persist(); renderSidePanel();">Effacer l'historique</button>` : ""}
+          ${state.history.length ? state.history.map(h => `<div class="sp-row" onclick="openUrl('${esc(h.url)}')">
+            <div class="sp-row-info"><div class="sp-row-title">${esc(h.title)}</div><div class="sp-row-sub">${esc(new Date(h.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }))} · ${esc(h.url)}</div></div>
+          </div>`).join("") : `<div class="empty-msg">Historique vide.</div>`}
         `;
       } else if (state.sidePanel === "downloads") {
-        const planHtml = state.lastPlan ? `
-          <div class="sp-section-label">Plan généré (${state.lastPlan.length} segments)</div>
-          <div class="seg-bar">
-            ${state.lastPlan.map((s, i) => `<div class="seg-item">S${i + 1}<br/>${((s.end - s.start + 1) / (1024 * 1024)).toFixed(1)} Mo</div>`).join("")}
-          </div>
-        ` : "";
+        const planHtml = state.lastPlan ? `<div class="sp-section-label">Plan (${state.lastPlan.length} segments)</div><div class="seg-bar">${state.lastPlan.map((s, i) => `<div class="seg-item">S${i + 1}<br/>${((s.end - s.start + 1) / (1024 * 1024)).toFixed(1)} Mo</div>`).join("")}</div>` : "";
         body.innerHTML = `
-          <div class="field">
-            <label for="dlSizeMb">Simuler / planifier un fichier (Mo)</label>
-            <input id="dlSizeMb" class="sp-input" type="number" min="1" value="128" />
-          </div>
-          <div class="field">
-            <label for="dlSegs">Nombre de segments HTTP Range</label>
-            <select id="dlSegs" class="sp-select">
-              <option value="4">4 flux</option>
-              <option value="8" selected>8 flux (recommandé)</option>
-              <option value="12">12 flux</option>
-            </select>
-          </div>
+          <div class="field"><label for="dlSizeMb">Taille du fichier (Mo)</label><input id="dlSizeMb" class="sp-input" type="number" min="1" value="128" /></div>
+          <div class="field"><label for="dlSegs">Flux HTTP Range</label><select id="dlSegs" class="sp-select"><option value="4">4 flux</option><option value="8" selected>8 flux</option><option value="12">12 flux</option></select></div>
           <button class="sp-btn sp-btn-amber" style="width:100%" type="button" onclick="planIdmSegments()">Calculer les segments Rust</button>
           ${planHtml}
-          <div class="empty-msg" style="text-align:left;padding-top:16px">
-            Le moteur <code>core-rust/downloader</code> est directement branché via Tauri (<code>plan_download_segments</code>).
-          </div>
         `;
-      } else if (state.sidePanel === "notes") {
+      } else if (state.sidePanel === "vault") {
+        if (!state.vaultUnlocked) {
+          body.innerHTML = `
+            <div class="sp-row-sub" style="margin-bottom:12px;line-height:1.5">${state.vaultEncrypted ? "Saisissez votre mot de passe maître pour déchiffrer le coffre local (AES-GCM)." : "Créez un mot de passe maître pour initialiser votre coffre chiffré local."}</div>
+            <div class="field"><label for="vaultMasterPw">Mot de passe maître</label><input id="vaultMasterPw" class="sp-input" type="password" placeholder="••••••••" /></div>
+            <button class="sp-btn sp-btn-amber" style="width:100%" type="button" onclick="unlockVault()">${state.vaultEncrypted ? "Déverrouiller" : "Créer le coffre"}</button>
+          `;
+        } else {
+          body.innerHTML = `
+            <div class="sp-btn-row"><button class="sp-btn" type="button" onclick="lockVault()">Verrouiller</button></div>
+            <div class="field"><input id="vSite" class="sp-input" placeholder="Site (ex: github.com)" style="margin-bottom:6px" /><input id="vUser" class="sp-input" placeholder="Identifiant" style="margin-bottom:6px" /><input id="vPass" class="sp-input" type="password" placeholder="Mot de passe" style="margin-bottom:6px" /><button class="sp-btn sp-btn-amber" style="width:100%" type="button" onclick="addVaultEntry()">Enregistrer</button></div>
+            <div class="sp-section-label">Entrées (${state.vaultUnlocked.length})</div>
+            ${state.vaultUnlocked.map(v => `<div class="sp-row"><div class="sp-row-info"><div class="sp-row-title">${esc(v.site)}</div><div class="sp-row-sub">${esc(v.user || "—")}</div></div><button class="mini-btn" type="button" onclick="copyText('${esc(v.pass)}')">Copier</button><button class="mini-btn" type="button" onclick="deleteVaultEntry('${esc(v.id)}')">×</button></div>`).join("")}
+          `;
+        }
+      } else if (state.sidePanel === "security") {
         body.innerHTML = `
-          <div class="field">
-            <label for="quickNotes">Notes locales (sauvegarde auto)</label>
-            <textarea id="quickNotes" class="sp-textarea" placeholder="Collez une commande, une URL ou une note…">${esc(state.notes)}</textarea>
-          </div>
+          <div class="field"><label for="uaSel">Profil User-Agent</label><select id="uaSel" class="sp-select">${Object.entries(UA_PRESETS).map(([k, v]) => `<option value="${k}" ${state.uaPreset === k ? "selected" : ""}>${v}</option>`).join("")}</select></div>
+          <div class="field"><label for="proxyIn">Proxy SOCKS5 / HTTP (CLI)</label><input id="proxyIn" class="sp-input" placeholder="socks5://127.0.0.1:9050 ou http://127.0.0.1:8080" value="${esc(state.proxyUrl)}" /></div>
+          <div class="sp-row" style="margin-bottom:8px" onclick="state.trackerBlock=!state.trackerBlock; persist(); renderSidePanel();"><div class="sp-row-info"><div class="sp-row-title">Bloqueur de traqueurs</div><div class="sp-row-sub">${state.trackerBlock ? "Actif" : "Désactivé"} · ${state.blockedCount} bloqué(s)</div></div></div>
+          <div class="sp-section-label">Inspection d'en-têtes HTTP</div>
+          <div class="field"><input id="hdrUrl" class="sp-input" placeholder="http://example.com" value="${esc(getActiveTab().url.startsWith("http://") ? getActiveTab().url : "http://example.com")}" /></div>
+          <button class="sp-btn sp-btn-amber" style="width:100%" type="button" onclick="inspectHeaders()">Inspecter HEAD (TCP)</button>
+          ${state.lastHeaders ? `<pre class="pre-box">${esc(state.lastHeaders)}</pre>` : ""}
         `;
-        document.getElementById("quickNotes").addEventListener("input", e => {
-          state.notes = e.target.value;
-          persist();
-        });
+        document.getElementById("uaSel").addEventListener("change", e => { state.uaPreset = e.target.value; persist(); });
+        document.getElementById("proxyIn").addEventListener("change", e => { state.proxyUrl = e.target.value.trim(); persist(); });
+      } else if (state.sidePanel === "notes") {
+        body.innerHTML = `<div class="field"><label for="quickNotes">Notes locales</label><textarea id="quickNotes" class="sp-textarea" placeholder="Commandes, URL, extraits…">${esc(state.notes)}</textarea></div>`;
+        document.getElementById("quickNotes").addEventListener("input", e => { state.notes = e.target.value; persist(); });
       } else if (state.sidePanel === "settings") {
         body.innerHTML = `
-          <div class="field">
-            <label for="themeSel">Apparence</label>
-            <select id="themeSel" class="sp-select">
-              <option value="dark" ${state.theme === "dark" ? "selected" : ""}>Carbon Graphite (sombre)</option>
-              <option value="light" ${state.theme === "light" ? "selected" : ""}>Ardoise claire</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="searchSel">Moteur de recherche</label>
-            <select id="searchSel" class="sp-select">
-              ${Object.entries(SEARCH_ENGINES).map(([k, v]) => `<option value="${k}" ${state.searchEngine === k ? "selected" : ""}>${v.label}</option>`).join("")}
-            </select>
-          </div>
+          <button class="sp-btn sp-btn-amber" style="width:100%;margin-bottom:14px" type="button" onclick="openDefaultApps()">Définir comme navigateur par défaut</button>
+          <div class="field"><label for="themeSel">Apparence</label><select id="themeSel" class="sp-select"><option value="dark" ${state.theme === "dark" ? "selected" : ""}>Carbon Graphite (sombre)</option><option value="light" ${state.theme === "light" ? "selected" : ""}>Ardoise claire</option></select></div>
+          <div class="field"><label for="searchSel">Moteur de recherche</label><select id="searchSel" class="sp-select">${Object.entries(SEARCH_ENGINES).map(([k, v]) => `<option value="${k}" ${state.searchEngine === k ? "selected" : ""}>${v.label}</option>`).join("")}</select></div>
+          <div class="sp-section-label">Sauvegarde / Synchronisation portable</div>
+          <div class="sp-btn-row"><button class="sp-btn" type="button" onclick="exportBackup()">Exporter JSON</button><button class="sp-btn" type="button" onclick="document.getElementById('importBackupInput').click()">Importer JSON</button></div>
           <div class="sp-section-label">À propos</div>
-          <div class="sp-row-sub" style="line-height:1.6">
-            Krono Browser Desktop v1.5.4<br/>
-            Développé par Nelsius Studio<br/>
-            Moteur Tauri v2 + core-rust/downloader
-          </div>
+          <div class="sp-row-sub" style="line-height:1.6">Krono Browser Desktop v1.5.4<br/>Nelsius Studio · Tauri v2 + Rust</div>
         `;
-        document.getElementById("themeSel").addEventListener("change", e => {
-          state.theme = e.target.value;
-          applyTheme();
-          persist();
-        });
-        document.getElementById("searchSel").addEventListener("change", e => {
-          state.searchEngine = e.target.value;
-          persist();
-        });
+        document.getElementById("themeSel").addEventListener("change", e => { state.theme = e.target.value; applyTheme(); persist(); });
+        document.getElementById("searchSel").addEventListener("change", e => { state.searchEngine = e.target.value; persist(); });
       }
     }
 
-    function clearHistory() {
-      state.history = [];
-      setStatus("Historique effacé");
+    async function inspectHeaders() {
+      const url = document.getElementById("hdrUrl")?.value.trim();
+      if (!url) return;
+      if (window.__TAURI__?.core?.invoke) {
+        try { state.lastHeaders = await window.__TAURI__.core.invoke("probe_http_headers", { url }); }
+        catch (err) { state.lastHeaders = String(err); }
+      } else {
+        state.lastHeaders = "L'inspection TCP directe nécessite l'app Krono Desktop (Tauri Rust).";
+      }
       renderSidePanel();
-      persist();
     }
 
     async function planIdmSegments() {
       const mb = Math.max(1, Number(document.getElementById("dlSizeMb")?.value || 128));
       const segments = Math.max(1, Math.min(16, Number(document.getElementById("dlSegs")?.value || 8)));
       const totalBytes = Math.round(mb * 1024 * 1024);
-
       try {
         if (window.__TAURI__?.core?.invoke) {
-          const jsonStr = await window.__TAURI__.core.invoke("plan_download_segments", { totalBytes, segments });
-          state.lastPlan = JSON.parse(jsonStr);
+          state.lastPlan = JSON.parse(await window.__TAURI__.core.invoke("plan_download_segments", { totalBytes, segments }));
         } else {
           const chunk = Math.ceil(totalBytes / segments);
-          state.lastPlan = Array.from({ length: segments }, (_, i) => {
-            const start = i * chunk;
-            const end = Math.min(totalBytes - 1, start + chunk - 1);
-            return { start, end };
-          });
+          state.lastPlan = Array.from({ length: segments }, (_, i) => ({ start: i * chunk, end: Math.min(totalBytes - 1, (i + 1) * chunk - 1) }));
         }
-        setStatus(`Plan IDM calculé : ${segments} segments pour ${mb} Mo`);
         renderSidePanel();
-      } catch (err) {
-        logConsole("err", `Erreur plan_download_segments : ${err.message || err}`);
-      }
+      } catch (err) { logConsole("err", String(err)); }
     }
 
-    /* ── Mobile Simulator ────────────────────────────────────────────────── */
-    function toggleMobileMode() {
-      state.mobileMode = !state.mobileMode;
-      document.getElementById("deviceBar").classList.toggle("visible", state.mobileMode);
-      document.getElementById("btnMobile").classList.toggle("active", state.mobileMode);
-      applyDevicePreset();
+    /* ── Command Palette (Ctrl+K) ────────────────────────────────────────── */
+    function paletteEntries() {
+      const actions = [
+        { label: "Nouvel onglet", meta: "Ctrl+T", run: () => newTab() },
+        { label: "Nouvel espace de travail", meta: "Workspace", run: () => createWorkspace() },
+        { label: "Basculer l'écran partagé", meta: "Split", run: () => toggleSplitView() },
+        { label: "Geler les autres onglets (0 Mo)", meta: "RAM", run: () => freezeOtherTabs() },
+        { label: "Ouvrir un PDF local…", meta: ".pdf", run: () => openPdfPicker() },
+        { label: "Importer des favoris Chrome/Firefox…", meta: ".html", run: () => document.getElementById("importBookmarksInput").click() },
+        { label: "Ouvrir le coffre de mots de passe", meta: "AES-GCM", run: () => openSidePanel("vault") },
+        { label: "Sécurité & inspection HTTP", meta: "Kali/Dev", run: () => openSidePanel("security") },
+        { label: "Définir comme navigateur par défaut…", meta: "OS", run: () => openDefaultApps() },
+        { label: "Simulateur mobile", meta: "Ctrl+Shift+M", run: () => toggleMobileMode() },
+        { label: "DevTools", meta: "F12", run: () => toggleDevTools("console") }
+      ];
+      const tabs = state.tabs.map(t => ({ label: `Onglet · ${t.title}`, meta: t.frozen ? "Gelé" : (t.url || "Accueil"), run: () => { state.activeWsId = t.wsId; selectTab(t.id); } }));
+      const bms = state.bookmarks.map(b => ({ label: `Favori · ${b.title}`, meta: domainOf(b.url), run: () => openUrl(b.url) }));
+      return [...actions, ...tabs, ...bms];
     }
-    function rotateDevice() {
-      state.rotated = !state.rotated;
-      applyDevicePreset();
+    let palResults = [];
+    function openPalette() {
+      document.getElementById("paletteBackdrop").classList.add("open");
+      const input = document.getElementById("paletteInput");
+      input.value = ""; renderPalette(""); input.focus();
     }
+    function closePalette() { document.getElementById("paletteBackdrop").classList.remove("open"); }
+    function renderPalette(q) {
+      const term = q.trim().toLowerCase();
+      palResults = paletteEntries().filter(item => !term || item.label.toLowerCase().includes(term) || item.meta.toLowerCase().includes(term)).slice(0, 20);
+      document.getElementById("paletteList").innerHTML = palResults.length
+        ? palResults.map((item, i) => `<button class="pal-item ${i === 0 ? "selected" : ""}" type="button" onclick="runPalette(${i})"><span>${esc(item.label)}</span><span class="pal-meta">${esc(item.meta)}</span></button>`).join("")
+        : `<div class="empty-msg">Aucun résultat.</div>`;
+    }
+    function runPalette(idx) { const item = palResults[idx]; closePalette(); if (item) item.run(); }
+    document.getElementById("paletteInput").addEventListener("input", e => renderPalette(e.target.value));
+    document.getElementById("paletteInput").addEventListener("keydown", e => {
+      if (e.key === "Enter" && palResults.length) { e.preventDefault(); runPalette(0); }
+    });
+
+    /* ── Mobile Simulator & DevTools ─────────────────────────────────────── */
+    function toggleMobileMode() { state.mobileMode = !state.mobileMode; document.getElementById("deviceBar").classList.toggle("visible", state.mobileMode); document.getElementById("btnMobile").classList.toggle("active", state.mobileMode); applyDevicePreset(); }
+    function rotateDevice() { state.rotated = !state.rotated; applyDevicePreset(); }
     function applyDevicePreset() {
-      const stage = document.getElementById("viewportStage");
-      if (!state.mobileMode) {
-        stage.classList.remove("mobile-frame");
-        stage.style.width = "";
-        stage.style.height = "";
-        return;
-      }
+      const st = document.getElementById("viewportStage");
+      if (!state.mobileMode) { st.classList.remove("mobile-frame"); st.style.width = ""; st.style.height = ""; return; }
       const [w, h] = document.getElementById("devicePreset").value.split("x").map(Number);
-      stage.classList.add("mobile-frame");
-      stage.style.width = (state.rotated ? h : w) + "px";
-      stage.style.height = (state.rotated ? w : h) + "px";
+      st.classList.add("mobile-frame"); st.style.width = (state.rotated ? h : w) + "px"; st.style.height = (state.rotated ? w : h) + "px";
     }
-
-    /* ── DevTools ────────────────────────────────────────────────────────── */
     function toggleDevTools(tab) {
       if (tab && !state.devToolsOpen) state.devToolsOpen = true;
       else if (tab && state.devTab !== tab) state.devToolsOpen = true;
@@ -1771,91 +1318,38 @@
       document.getElementById("btnDevTools").classList.toggle("active", state.devToolsOpen);
       renderDevTools();
     }
-    function switchDevTab(tab) {
-      state.devTab = tab;
-      renderDevTools();
-    }
+    function switchDevTab(t) { state.devTab = t; renderDevTools(); }
     function renderDevTools() {
       document.querySelectorAll(".dt-tab").forEach(b => b.classList.toggle("active", b.dataset.panel === state.devTab));
       document.getElementById("dtConsoleForm").style.display = state.devTab === "console" ? "flex" : "none";
       const body = document.getElementById("dtBody");
       if (state.devTab === "console") {
-        body.innerHTML = state.logs.map((l, i) => `
-          <div class="log-row ${l.level}">
-            <span>${esc(l.text)}</span>
-            <button class="mini-btn" type="button" onclick="copyText(state.logs[${i}].text)">Copier</button>
-          </div>
-        `).join("");
+        body.innerHTML = state.logs.map((l, i) => `<div class="log-row ${l.level}"><span>${esc(l.text)}</span><button class="mini-btn" type="button" onclick="copyText(state.logs[${i}].text)">Copier</button></div>`).join("");
       } else if (state.devTab === "network") {
-        body.innerHTML = state.network.length ? `
-          <table class="net-table">
-            <thead><tr><th>M</th><th>URL</th><th>Heure</th><th></th></tr></thead>
-            <tbody>
-              ${state.network.map((r, i) => `
-                <tr>
-                  <td>${esc(r.method)}</td>
-                  <td style="max-width:165px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(r.url)}">${esc(r.url)}</td>
-                  <td class="st-ok">${esc(r.time)}</td>
-                  <td><button class="mini-btn" type="button" onclick="copyText('curl -i ' + JSON.stringify(state.network[${i}].url))">cURL</button></td>
-                </tr>
-              `).join("")}
-            </tbody>
-          </table>
-        ` : `<div class="empty-msg">Aucune requête enregistrée.</div>`;
+        body.innerHTML = state.network.length ? `<table class="net-table"><thead><tr><th>M</th><th>URL</th><th>Heure</th><th></th></tr></thead><tbody>${state.network.map((r, i) => `<tr><td>${esc(r.method)}</td><td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.url)}</td><td class="st-ok">${esc(r.time)}</td><td><button class="mini-btn" type="button" onclick="copyText('curl -i ' + JSON.stringify(state.network[${i}].url))">cURL</button></td></tr>`).join("")}</tbody></table>` : `<div class="empty-msg">Aucune requête.</div>`;
       } else {
-        const tab = getActiveTab();
-        const w = document.getElementById("viewportStage").clientWidth;
-        const snippet = `<!-- ${tab.url || "krono://start"} -->\n<viewport width="${w}px" mode="${state.mobileMode ? "mobile" : "desktop"}" theme="${state.theme}">\n  <title>${tab.title}</title>\n</viewport>`;
-        body.innerHTML = `<button class="mini-btn" style="margin-bottom:8px" type="button" onclick="copyText(document.getElementById('domOut').innerText)">Copier</button><pre id="domOut" style="white-space:pre-wrap;color:var(--ink-secondary);margin:0">${esc(snippet)}</pre>`;
+        const t = getActiveTab();
+        body.innerHTML = `<pre class="pre-box">${esc(`<!-- ${t.url || "krono://start"} -->\n<viewport width="${document.getElementById("viewportStage").clientWidth}px" mode="${state.mobileMode ? "mobile" : "desktop"}" ws="${getActiveWs().name}" />`)}</pre>`;
       }
     }
-    function logConsole(level, text) {
-      state.logs.unshift({ level, text });
-      if (state.devToolsOpen) renderDevTools();
-    }
+    function logConsole(level, text) { state.logs.unshift({ level, text }); if (state.devToolsOpen) renderDevTools(); }
     function execConsole(e) {
-      e.preventDefault();
-      const input = document.getElementById("dtCmd");
-      const expr = input.value.trim();
-      if (!expr) return;
-      input.value = "";
-      try {
-        const res = Function('"use strict";return (' + expr + ')')();
-        logConsole("info", `> ${expr} ⇒ ${String(res)}`);
-      } catch (err) {
-        logConsole("err", `> ${expr} ✕ ${err.message}`);
-      }
+      e.preventDefault(); const inp = document.getElementById("dtCmd"); const expr = inp.value.trim(); if (!expr) return; inp.value = "";
+      try { logConsole("info", `> ${expr} ⇒ ${String(Function('"use strict";return (' + expr + ')')())}`); }
+      catch (err) { logConsole("err", `> ${expr} ✕ ${err.message}`); }
     }
 
-    /* ── Menus & Utilities ───────────────────────────────────────────────── */
-    function toggleAppMenu(e) {
-      e.stopPropagation();
-      document.getElementById("appMenu").classList.toggle("open");
-    }
-    function closeAppMenu() {
-      document.getElementById("appMenu").classList.remove("open");
-    }
-    function copyText(txt) {
-      navigator.clipboard?.writeText(txt).then(() => setStatus("Copié dans le presse-papiers"));
-    }
-    function setStatus(msg) {
-      document.getElementById("statusText").textContent = msg;
-    }
-
-    document.addEventListener("click", e => {
-      if (!e.target.closest(".menu-anchor")) closeAppMenu();
-    });
-
-    document.addEventListener("focusin", e => {
-      if (e.target.id === "addressInput") e.target.select();
-    });
-
+    function toggleAppMenu(e) { e.stopPropagation(); document.getElementById("appMenu").classList.toggle("open"); }
+    function closeAppMenu() { document.getElementById("appMenu").classList.remove("open"); }
+    document.addEventListener("click", e => { if (!e.target.closest(".menu-anchor")) closeAppMenu(); });
+    document.addEventListener("focusin", e => { if (e.target.id === "addressInput") e.target.select(); });
     document.addEventListener("keydown", e => {
       if (e.key === "F12") { e.preventDefault(); toggleDevTools("console"); }
-      if (e.key === "Escape") { closeAppMenu(); }
+      if (e.key === "Escape") { closeAppMenu(); closePalette(); }
       if (e.altKey && e.key === "ArrowLeft") { e.preventDefault(); goBack(); }
       if (e.altKey && e.key === "ArrowRight") { e.preventDefault(); goForward(); }
       if (e.altKey && e.key === "Home") { e.preventDefault(); goHome(); }
+      if (e.ctrlKey && e.key.toLowerCase() === "k") { e.preventDefault(); openPalette(); }
       if (e.ctrlKey && e.key.toLowerCase() === "t") { e.preventDefault(); newTab(); }
       if (e.ctrlKey && e.key.toLowerCase() === "w") { e.preventDefault(); closeTab(state.activeId); }
       if (e.ctrlKey && e.key.toLowerCase() === "l") { e.preventDefault(); document.getElementById("addressInput").focus(); }
@@ -1866,15 +1360,20 @@
       if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "b") { e.preventDefault(); toggleSidePanel("bookmarks"); }
       if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "m") { e.preventDefault(); toggleMobileMode(); }
     });
-
     window.addEventListener("online", checkConnection);
     window.addEventListener("offline", checkConnection);
 
-    applyTheme();
-    updateClock();
-    setInterval(updateClock, 30000);
-    checkConnection();
-    render();
+    async function bootstrapTauriLaunch() {
+      if (!window.__TAURI__?.core?.invoke) return;
+      try {
+        const priv = await window.__TAURI__.core.invoke("is_private_launch");
+        if (priv) { state.privateMode = true; render(); }
+        const target = await window.__TAURI__.core.invoke("get_launch_target");
+        if (target) openUrl(target, true, /\.pdf($|\?)/i.test(target));
+      } catch {}
+    }
+
+    applyTheme(); updateClock(); setInterval(updateClock, 30000); checkConnection(); render(); bootstrapTauriLaunch();
   </script>
 </body>
 </html>
