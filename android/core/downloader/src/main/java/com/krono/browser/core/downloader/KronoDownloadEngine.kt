@@ -2,6 +2,8 @@ package com.krono.browser.core.downloader
 
 import android.content.ContentValues
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -31,6 +33,7 @@ import java.util.concurrent.atomic.AtomicLong
 
 enum class DownloadStatus {
     PROBING,
+    QUEUED,
     RUNNING,
     PAUSED,
     COMPLETED,
@@ -105,6 +108,9 @@ class KronoDownloadEngine(
     private val onActiveDownloadsChanged: (List<DownloadTaskItem>) -> Unit = {},
     private val onDownloadCompleted: (DownloadTaskItem) -> Unit = {},
     private val onRefreshStreamUrl: (suspend (DownloadTaskItem) -> RefreshedStream?)? = null,
+    private val maxConcurrentDownloadsProvider: () -> Int = { 2 },
+    private val autoRetryEnabledProvider: () -> Boolean = { true },
+    private val wifiOnlyProvider: () -> Boolean = { false },
 ) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -151,7 +157,7 @@ class KronoDownloadEngine(
             fileName = fileName,
             outputPath = outFile.absolutePath,
             requestedSegments = requestedSegments.coerceIn(1, 8),
-            status = DownloadStatus.PROBING,
+            status = DownloadStatus.QUEUED,
             customUserAgent = customUserAgent?.takeIf { it.isNotBlank() },
             fallbackUrl = fallbackUrl?.takeIf { it.isNotBlank() && it != url },
             fallbackUserAgent = fallbackUserAgent?.takeIf { it.isNotBlank() },
@@ -160,8 +166,8 @@ class KronoDownloadEngine(
         )
         _downloads.update { listOf(task) + it }
         saveManifestAsync()
+        dispatchQueuedTasks()
         notifyForegroundState()
-        launchTask(task.id)
         return task.id
     }
 
@@ -241,21 +247,24 @@ class KronoDownloadEngine(
     fun pause(taskId: String) {
         activeJobs.remove(taskId)?.cancel()
         updateTask(taskId) {
-            if (it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.PROBING) {
-                it.copy(status = DownloadStatus.PAUSED, speedBytesPerSec = 0L)
+            if (it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.PROBING || it.status == DownloadStatus.QUEUED) {
+                it.copy(status = DownloadStatus.PAUSED, speedBytesPerSec = 0L, errorMessage = null)
             } else {
                 it
             }
         }
         saveManifestAsync()
+        dispatchQueuedTasks()
         notifyForegroundState()
     }
 
     fun resume(taskId: String) {
         val task = _downloads.value.firstOrNull { it.id == taskId } ?: return
-        if (task.status == DownloadStatus.RUNNING || task.status == DownloadStatus.COMPLETED) return
-        updateTask(taskId) { it.copy(errorMessage = null) }
-        launchTask(taskId)
+        if (task.status == DownloadStatus.RUNNING || task.status == DownloadStatus.PROBING || task.status == DownloadStatus.COMPLETED) return
+        updateTask(taskId) { it.copy(status = DownloadStatus.QUEUED, errorMessage = null) }
+        saveManifestAsync()
+        dispatchQueuedTasks()
+        notifyForegroundState()
     }
 
     fun remove(taskId: String, deleteFile: Boolean = false) {
@@ -266,7 +275,43 @@ class KronoDownloadEngine(
         }
         _downloads.update { list -> list.filterNot { it.id == taskId } }
         saveManifestAsync()
+        dispatchQueuedTasks()
         notifyForegroundState()
+    }
+
+    @Synchronized
+    private fun dispatchQueuedTasks() {
+        val maxConcurrent = maxConcurrentDownloadsProvider().coerceIn(1, 5)
+        if (wifiOnlyProvider() && !isOnWifi()) {
+            _downloads.update { list ->
+                list.map { item ->
+                    if (item.status == DownloadStatus.QUEUED) {
+                        item.copy(errorMessage = "En attente du Wi-Fi…")
+                    } else {
+                        item
+                    }
+                }
+            }
+            return
+        }
+        while (activeJobs.size < maxConcurrent) {
+            val next = _downloads.value
+                .lastOrNull { it.status == DownloadStatus.QUEUED && !activeJobs.containsKey(it.id) }
+                ?: break
+            updateTask(next.id) { it.copy(status = DownloadStatus.PROBING, errorMessage = null) }
+            launchTask(next.id)
+        }
+    }
+
+    private fun isOnWifi(): Boolean {
+        return runCatching {
+            val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return@runCatching true
+            val network = cm.activeNetwork ?: return@runCatching false
+            val caps = cm.getNetworkCapabilities(network) ?: return@runCatching false
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+        }.getOrDefault(true)
     }
 
     private fun launchTask(taskId: String) {
@@ -439,6 +484,7 @@ class KronoDownloadEngine(
                 saveManifestAsync()
             } finally {
                 activeJobs.remove(taskId)
+                dispatchQueuedTasks()
                 notifyForegroundState()
             }
         }
@@ -744,7 +790,7 @@ class KronoDownloadEngine(
                 // Network drop / timeout / cell switch: save progress & auto-retry seamlessly!
                 updateSegmentProgress(taskId, segment.index, writtenForSegment)
                 saveManifestAsync()
-                if (attempt >= retryDelaysMs.size) {
+                if (!autoRetryEnabledProvider() || attempt >= retryDelaysMs.size) {
                     throw io
                 }
                 val waitMs = retryDelaysMs[attempt]

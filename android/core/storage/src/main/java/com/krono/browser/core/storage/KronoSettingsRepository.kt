@@ -61,6 +61,10 @@ data class KronoSettings(
     val autoFreezeRestoredTabs: Boolean = true,
     val voiceOrbEnabled: Boolean = true,
     val izyAutoBypassEnabled: Boolean = true,
+    val maxConcurrentDownloads: Int = 2,
+    val defaultDownloadSegments: Int = 8,
+    val autoRetryOnNetworkDrop: Boolean = true,
+    val wifiOnlyDownloads: Boolean = false,
 )
 
 class KronoSettingsRepository(appContext: Context) {
@@ -100,6 +104,10 @@ class KronoSettingsRepository(appContext: Context) {
             autoFreezeRestoredTabs = prefs.getBoolean(KEY_AUTO_FREEZE, true),
             voiceOrbEnabled = prefs.getBoolean(KEY_VOICE_ORB, true),
             izyAutoBypassEnabled = prefs.getBoolean(KEY_IZY_AUTO_BYPASS, true),
+            maxConcurrentDownloads = prefs.getInt(KEY_MAX_CONCURRENT_DL, 2).coerceIn(1, 5),
+            defaultDownloadSegments = prefs.getInt(KEY_DEFAULT_DL_SEGMENTS, 8).coerceIn(1, 8),
+            autoRetryOnNetworkDrop = prefs.getBoolean(KEY_AUTO_RETRY_DL, true),
+            wifiOnlyDownloads = prefs.getBoolean(KEY_WIFI_ONLY_DL, false),
         )
     }
 
@@ -116,6 +124,10 @@ class KronoSettingsRepository(appContext: Context) {
             .putBoolean(KEY_AUTO_FREEZE, s.autoFreezeRestoredTabs)
             .putBoolean(KEY_VOICE_ORB, s.voiceOrbEnabled)
             .putBoolean(KEY_IZY_AUTO_BYPASS, s.izyAutoBypassEnabled)
+            .putInt(KEY_MAX_CONCURRENT_DL, s.maxConcurrentDownloads.coerceIn(1, 5))
+            .putInt(KEY_DEFAULT_DL_SEGMENTS, s.defaultDownloadSegments.coerceIn(1, 8))
+            .putBoolean(KEY_AUTO_RETRY_DL, s.autoRetryOnNetworkDrop)
+            .putBoolean(KEY_WIFI_ONLY_DL, s.wifiOnlyDownloads)
             .apply()
     }
 
@@ -132,5 +144,9 @@ class KronoSettingsRepository(appContext: Context) {
         private const val KEY_AUTO_FREEZE = "auto_freeze"
         private const val KEY_VOICE_ORB = "voice_orb_enabled"
         private const val KEY_IZY_AUTO_BYPASS = "izy_auto_bypass"
+        private const val KEY_MAX_CONCURRENT_DL = "max_concurrent_downloads"
+        private const val KEY_DEFAULT_DL_SEGMENTS = "default_download_segments"
+        private const val KEY_AUTO_RETRY_DL = "auto_retry_downloads"
+        private const val KEY_WIFI_ONLY_DL = "wifi_only_downloads"
     }
 }

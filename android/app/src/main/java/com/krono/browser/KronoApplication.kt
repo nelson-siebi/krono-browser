@@ -110,6 +110,9 @@ class KronoApplication : Application() {
                     userAgent = refreshed.second,
                 )
             },
+            maxConcurrentDownloadsProvider = { settingsRepository.settings.value.maxConcurrentDownloads },
+            autoRetryEnabledProvider = { settingsRepository.settings.value.autoRetryOnNetworkDrop },
+            wifiOnlyProvider = { settingsRepository.settings.value.wifiOnlyDownloads },
         )
     }
 

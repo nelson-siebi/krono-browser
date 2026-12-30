@@ -123,10 +123,11 @@ fun DownloadsSheetContent(
     onRemove: (id: String, deleteFile: Boolean) -> Unit,
     onOpenFile: (DownloadTaskItem) -> Unit = {},
     onShareFile: (DownloadTaskItem) -> Unit = {},
+    defaultSegments: Int = 8,
     modifier: Modifier = Modifier,
 ) {
     var urlInput by remember { mutableStateOf("") }
-    var segments by remember { mutableStateOf(8) }
+    var segments by remember(defaultSegments) { mutableStateOf(defaultSegments.coerceIn(1, 8)) }
     var pendingDelete by remember { mutableStateOf<DownloadTaskItem?>(null) }
     var deleteFromDevice by remember { mutableStateOf(true) }
     var previewingItem by remember { mutableStateOf<DownloadTaskItem?>(null) }
@@ -169,9 +170,10 @@ fun DownloadsSheetContent(
             DownloadSortMode.ACTIVE_FIRST -> catFiltered.sortedBy {
                 when (it.status) {
                     DownloadStatus.RUNNING, DownloadStatus.PROBING -> 0
-                    DownloadStatus.PAUSED -> 1
-                    DownloadStatus.FAILED -> 2
-                    DownloadStatus.COMPLETED -> 3
+                    DownloadStatus.QUEUED -> 1
+                    DownloadStatus.PAUSED -> 2
+                    DownloadStatus.FAILED -> 3
+                    DownloadStatus.COMPLETED -> 4
                 }
             }
             DownloadSortMode.NAME_ASC -> catFiltered.sortedBy { it.fileName.lowercase() }
@@ -534,6 +536,7 @@ private fun DownloadItemRow(
     }
     val statusColor = when (item.status) {
         DownloadStatus.RUNNING -> KronoColors.SignalEmerald
+        DownloadStatus.QUEUED -> Color(0xFF38BDF8)
         DownloadStatus.COMPLETED -> KronoColors.InkSecondary
         DownloadStatus.PAUSED, DownloadStatus.PROBING -> KronoColors.ChronoAmber
         DownloadStatus.FAILED -> KronoColors.AlertTerracotta
@@ -658,6 +661,15 @@ private fun DownloadItemRow(
                         val sizeStr = formatBytes(item.totalBytes.coerceAtLeast(item.downloadedBytes))
                         val typeLabel = ext.uppercase().ifBlank { "FICHIER" }
                         "$sizeStr · $typeLabel"
+                    } else if (item.status == DownloadStatus.QUEUED) {
+                        val sizeInfo = if (item.totalBytes > 0L) {
+                            " · ${formatBytes(item.downloadedBytes)} / ${formatBytes(item.totalBytes)}"
+                        } else if (item.downloadedBytes > 0L) {
+                            " · ${formatBytes(item.downloadedBytes)}"
+                        } else {
+                            ""
+                        }
+                        "En file d'attente$sizeInfo"
                     } else {
                         val etaText = if (item.status == DownloadStatus.RUNNING && item.etaSeconds >= 0L) {
                             " · ${formatEtaShort(item.etaSeconds)}"
@@ -666,12 +678,22 @@ private fun DownloadItemRow(
                         }
                         val statePart = when (item.status) {
                             DownloadStatus.RUNNING -> speedStr
+                            DownloadStatus.QUEUED -> "En file d'attente"
                             DownloadStatus.PAUSED -> "En pause"
                             DownloadStatus.PROBING -> "Connexion…"
                             DownloadStatus.FAILED -> "Interrompu"
                             DownloadStatus.COMPLETED -> "Terminé"
                         }
-                        "$pct% · $statePart$etaText"
+                        val sizePart = if (item.totalBytes > 0L) {
+                            "${formatBytes(item.downloadedBytes)} / ${formatBytes(item.totalBytes)}"
+                        } else {
+                            formatBytes(item.downloadedBytes)
+                        }
+                        if (item.totalBytes > 0L) {
+                            "$pct% · $sizePart · $statePart$etaText"
+                        } else {
+                            "$sizePart · $statePart$etaText"
+                        }
                     },
                     style = KronoType.MonoData.copy(fontSize = 11.sp),
                     color = statusColor,
@@ -681,7 +703,7 @@ private fun DownloadItemRow(
             }
 
             // RIGHT: Pause/Resume if active + Chrome-style 3-dot menu (⋮)
-            if (item.status == DownloadStatus.RUNNING) {
+            if (item.status == DownloadStatus.RUNNING || item.status == DownloadStatus.QUEUED) {
                 IconButton(onClick = onPause, modifier = Modifier.size(34.dp)) {
                     Icon(
                         imageVector = Icons.Filled.Pause,
@@ -757,7 +779,7 @@ private fun DownloadItemRow(
                                 onShareFile()
                             },
                         )
-                    } else if (item.status == DownloadStatus.RUNNING) {
+                    } else if (item.status == DownloadStatus.RUNNING || item.status == DownloadStatus.QUEUED) {
                         DropdownMenuItem(
                             text = { Text("Mettre en pause", color = KronoColors.InkPrimary, fontSize = 14.sp) },
                             leadingIcon = {

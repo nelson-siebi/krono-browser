@@ -660,6 +660,7 @@ private fun KronoBrowserShell(
             ) {
                 DownloadsSheetContent(
                     downloads = downloads,
+                    defaultSegments = settings.defaultDownloadSegments,
                     onStartDownload = { url, segs ->
                         onEnsureNotificationPermission()
                         dlEngine.enqueue(url, segs)

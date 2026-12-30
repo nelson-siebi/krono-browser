@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -163,6 +164,7 @@ fun AdvancedSettingsPage(
     val pageTitle = when (activeGroup) {
         "APPEARANCE" -> "Apparence & Accueil"
         "NAVIGATION" -> "Moteur & Navigation"
+        "DOWNLOADS" -> "Téléchargements (IDM)"
         "PERFORMANCE" -> "Tâches Longues & Batterie"
         "PRIVACY" -> "Confidentialité & Données"
         "ABOUT" -> "Mises à jour & À propos"
@@ -171,6 +173,7 @@ fun AdvancedSettingsPage(
     val pageSubtitle = when (activeGroup) {
         "APPEARANCE" -> "Thème, styles visuels d'accueil & Bulle IA Vocale"
         "NAVIGATION" -> "Moteur de recherche, Mode PC & options avancées"
+        "DOWNLOADS" -> "File d'attente, segments, Wi-Fi & reprise automatique"
         "PERFORMANCE" -> "Gestion RAM, gel d'onglets & optimisation Doze"
         "PRIVACY" -> "Anti-pistage, nettoyage par site & cache global"
         "ABOUT" -> "Krono Browser par Nelsius Studio"
@@ -256,6 +259,13 @@ fun AdvancedSettingsPage(
                         icon = Icons.Rounded.TravelExplore,
                         accent = Color(0xFF06B6D4),
                         onClick = { activeGroup = "NAVIGATION" },
+                    )
+                    SettingsGroupCard(
+                        title = "Téléchargements (IDM)",
+                        subtitle = "${settings.maxConcurrentDownloads} simultanés / ×${settings.defaultDownloadSegments} seg${if (settings.wifiOnlyDownloads) " / Wi-Fi seul" else ""}",
+                        icon = Icons.Rounded.Download,
+                        accent = KronoColors.SignalEmerald,
+                        onClick = { activeGroup = "DOWNLOADS" },
                     )
                     SettingsGroupCard(
                         title = "Tâches Longues & Batterie",
@@ -429,6 +439,102 @@ fun AdvancedSettingsPage(
                         subtitle = "Active les outils avancés (extensions, tâches longues, debug)",
                         checked = settings.developerMode,
                         onCheckedChange = { v -> onUpdateSettings { it.copy(developerMode = v) } },
+                    )
+                }
+
+                "DOWNLOADS" -> {
+                    KronoSectionHeader(title = "Téléchargements simultanés")
+                    Text(
+                        text = "Nombre maximal de téléchargements actifs en même temps. Les suivants attendent proprement en file d'attente.",
+                        fontSize = 12.sp,
+                        color = KronoColors.InkSecondary,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf(1, 2, 3, 4, 5).forEach { count ->
+                            val selected = settings.maxConcurrentDownloads == count
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(KronoRadii.Pill))
+                                    .background(if (selected) KronoColors.SignalEmeraldDim else KronoColors.Surface)
+                                    .border(
+                                        1.dp,
+                                        if (selected) KronoColors.SignalEmerald else KronoColors.Hairline,
+                                        RoundedCornerShape(KronoRadii.Pill),
+                                    )
+                                    .clickable { onUpdateSettings { it.copy(maxConcurrentDownloads = count) } }
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "$count",
+                                    fontSize = 14.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) KronoColors.SignalEmerald else KronoColors.InkPrimary,
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(4.dp))
+                    KronoSectionHeader(title = "Segments IDM par défaut")
+                    Text(
+                        text = "Accélère les gros fichiers directs en découpant la requête en plusieurs flux parallèles.",
+                        fontSize = 12.sp,
+                        color = KronoColors.InkSecondary,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf(1, 2, 4, 8).forEach { segs ->
+                            val selected = settings.defaultDownloadSegments == segs
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(KronoRadii.Pill))
+                                    .background(if (selected) KronoColors.ChronoAmberDim else KronoColors.Surface)
+                                    .border(
+                                        1.dp,
+                                        if (selected) KronoColors.ChronoAmber else KronoColors.Hairline,
+                                        RoundedCornerShape(KronoRadii.Pill),
+                                    )
+                                    .clickable { onUpdateSettings { it.copy(defaultDownloadSegments = segs) } }
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "×$segs",
+                                    fontSize = 13.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) KronoColors.ChronoAmber else KronoColors.InkPrimary,
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(4.dp))
+                    KronoSectionHeader(title = "Réseau & Fiabilité")
+                    SettingToggleRow(
+                        title = "Reprise auto sur coupure réseau",
+                        subtitle = "Relance automatiquement un téléchargement interrompu jusqu'à 8 fois",
+                        checked = settings.autoRetryOnNetworkDrop,
+                        onCheckedChange = { v -> onUpdateSettings { it.copy(autoRetryOnNetworkDrop = v) } },
+                    )
+                    SettingToggleRow(
+                        title = "Télécharger uniquement en Wi-Fi",
+                        subtitle = "Met les nouveaux téléchargements en file d'attente sur données mobiles",
+                        checked = settings.wifiOnlyDownloads,
+                        onCheckedChange = { v -> onUpdateSettings { it.copy(wifiOnlyDownloads = v) } },
+                    )
+                    SettingToggleRow(
+                        title = "Contournement auto IzyDownloader (YouTube)",
+                        subtitle = "Renouvelle automatiquement les liens YouTube expirés sans interrompre le téléchargement",
+                        checked = settings.izyAutoBypassEnabled,
+                        onCheckedChange = { v -> onUpdateSettings { it.copy(izyAutoBypassEnabled = v) } },
                     )
                 }
 
