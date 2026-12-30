@@ -7,18 +7,8 @@
     "frontendDist": "../ui"
   },
   "app": {
-    "windows": [
-      {
-        "title": "Krono Browser",
-        "width": 1360,
-        "height": 860,
-        "minWidth": 960,
-        "minHeight": 620,
-        "center": true,
-        "resizable": true,
-        "backgroundColor": "#0e0f11"
-      }
-    ],
+    "withGlobalTauri": true,
+    "windows": [],
     "security": {
       "csp": null
     }
@@ -31,7 +21,7 @@
     "category": "Network",
     "homepage": "https://github.com/nelson-siebi/krono-browser",
     "shortDescription": "Navigateur modulaire pour tâches longues, téléchargeur IDM 8 segments, PDF et DevTools.",
-    "longDescription": "Krono Browser Desktop par Nelsius Studio : espaces de travail, écran partagé, palette de commandes Ctrl+K, téléchargements segmentés en Rust, lecteur PDF intégré, outils sécurité/réseau et DevTools.",
+    "longDescription": "Krono Browser Desktop par Nelsius Studio : multi-webviews natives par onglet, espaces de travail, écran partagé, palette de commandes Ctrl+K, téléchargements segmentés en Rust, lecteur PDF intégré, outils sécurité/réseau et DevTools.",
     "fileAssociations": [
       {
         "ext": ["html", "htm", "xhtml"],

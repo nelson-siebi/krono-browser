@@ -1,10 +1,158 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use krono_downloader::ffi::plan_segments_json_string;
+use serde::Serialize;
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::process::Command;
 use std::time::Duration;
+use tauri::{
+    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Url, WebviewBuilder, WebviewUrl,
+};
+
+const MAIN_WINDOW_LABEL: &str = "main";
+const CHROME_WEBVIEW_LABEL: &str = "chrome";
+
+#[derive(Clone, Serialize)]
+struct TabNavPayload {
+    tab_id: String,
+    url: String,
+}
+
+fn tab_label(tab_id: &str) -> String {
+    let clean: String = tab_id
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .collect();
+    format!("tab-{clean}")
+}
+
+#[tauri::command]
+fn tab_open_or_navigate(
+    app: AppHandle,
+    tab_id: String,
+    url: String,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    user_agent: Option<String>,
+) -> Result<(), String> {
+    let parsed = Url::parse(url.trim()).map_err(|e| format!("URL invalide : {e}"))?;
+    let label = tab_label(&tab_id);
+    let pos = LogicalPosition::new(x.max(0.0), y.max(0.0));
+    let size = LogicalSize::new(width.max(120.0), height.max(120.0));
+
+    if let Some(existing) = app.get_webview(&label) {
+        existing
+            .set_position(pos)
+            .map_err(|e| format!("set_position : {e}"))?;
+        existing
+            .set_size(size)
+            .map_err(|e| format!("set_size : {e}"))?;
+        existing
+            .navigate(parsed)
+            .map_err(|e| format!("navigate : {e}"))?;
+        existing.show().map_err(|e| format!("show : {e}"))?;
+        return Ok(());
+    }
+
+    let window = app
+        .get_window(MAIN_WINDOW_LABEL)
+        .ok_or_else(|| "Fenêtre principale introuvable".to_string())?;
+
+    let emit_app = app.clone();
+    let emit_tab_id = tab_id.clone();
+
+    let mut builder = WebviewBuilder::new(&label, WebviewUrl::External(parsed)).on_navigation(
+        move |nav_url| {
+            let _ = emit_app.emit_to(
+                CHROME_WEBVIEW_LABEL,
+                "krono:tab-nav",
+                TabNavPayload {
+                    tab_id: emit_tab_id.clone(),
+                    url: nav_url.to_string(),
+                },
+            );
+            true
+        },
+    );
+
+    if let Some(ua) = user_agent.filter(|u| !u.trim().is_empty()) {
+        builder = builder.user_agent(&ua);
+    }
+
+    window
+        .add_child(builder, pos, size)
+        .map_err(|e| format!("Création webview onglet échouée : {e}"))?;
+
+    Ok(())
+}
+
+#[tauri::command]
+fn tab_set_bounds(
+    app: AppHandle,
+    tab_id: String,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+) -> Result<(), String> {
+    let label = tab_label(&tab_id);
+    if let Some(wv) = app.get_webview(&label) {
+        wv.set_position(LogicalPosition::new(x.max(0.0), y.max(0.0)))
+            .map_err(|e| e.to_string())?;
+        wv.set_size(LogicalSize::new(width.max(120.0), height.max(120.0)))
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn tab_show(app: AppHandle, tab_id: String) -> Result<(), String> {
+    let label = tab_label(&tab_id);
+    if let Some(wv) = app.get_webview(&label) {
+        wv.show().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn tab_hide(app: AppHandle, tab_id: String) -> Result<(), String> {
+    let label = tab_label(&tab_id);
+    if let Some(wv) = app.get_webview(&label) {
+        wv.hide().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn tab_hide_all(app: AppHandle) -> Result<(), String> {
+    for (label, wv) in app.webviews() {
+        if label != CHROME_WEBVIEW_LABEL {
+            let _ = wv.hide();
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn tab_close(app: AppHandle, tab_id: String) -> Result<(), String> {
+    let label = tab_label(&tab_id);
+    if let Some(wv) = app.get_webview(&label) {
+        wv.close().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn tab_eval(app: AppHandle, tab_id: String, script: String) -> Result<(), String> {
+    let label = tab_label(&tab_id);
+    if let Some(wv) = app.get_webview(&label) {
+        wv.eval(&script).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
 
 #[tauri::command]
 fn plan_download_segments(total_bytes: u64, segments: usize) -> String {
@@ -111,7 +259,37 @@ fn probe_http_headers(url: String) -> Result<String, String> {
 
 fn main() {
     tauri::Builder::default()
+        .setup(|app| {
+            let window = tauri::window::WindowBuilder::new(app, MAIN_WINDOW_LABEL)
+                .title("Krono Browser")
+                .inner_size(1360.0, 860.0)
+                .min_inner_size(960.0, 620.0)
+                .center()
+                .resizable(true)
+                .build()?;
+
+            let chrome = WebviewBuilder::new(
+                CHROME_WEBVIEW_LABEL,
+                WebviewUrl::App("index.html".into()),
+            )
+            .auto_resize();
+
+            window.add_child(
+                chrome,
+                LogicalPosition::new(0.0, 0.0),
+                LogicalSize::new(1360.0, 860.0),
+            )?;
+
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
+            tab_open_or_navigate,
+            tab_set_bounds,
+            tab_show,
+            tab_hide,
+            tab_hide_all,
+            tab_close,
+            tab_eval,
             plan_download_segments,
             get_launch_target,
             is_private_launch,
