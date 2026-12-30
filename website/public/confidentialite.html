@@ -4,86 +4,97 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Politique de confidentialité — Krono Browser | Nelsius Studio</title>
-  <meta name="description" content="Politique de confidentialité de Krono Browser (Nelsius Studio) : 0 pistage, stockage local sur votre appareil, clés API IA locales et effacement par site." />
-  <link rel="icon" type="image/png" href="/assets/favicon.png?v=5" />
+  <meta name="description" content="Politique de confidentialité de Krono Browser : zéro pistage, stockage local, clés API IA locales et effacement par site." />
+  <link rel="icon" type="image/png" href="/assets/favicon.png?v=6" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=5" />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=6" />
 </head>
 <body>
-  <header class="nav">
-    <div class="nav-inner">
+  <header class="site-header">
+    <div class="container nav-bar">
       <a href="/" class="brand">
-        <img src="/assets/krono-logo.png?v=5" alt="Logo Krono Browser" width="32" height="32" />
+        <img src="/assets/krono-logo.png?v=6" alt="Krono Browser" width="28" height="28" />
         <span>Krono</span>
-        <span class="brand-sub">par Nelsius Studio</span>
+        <span class="brand-sep">/</span>
+        <span class="brand-sub">Nelsius Studio</span>
       </a>
       <nav class="nav-links" aria-label="Navigation principale">
         <a href="/">Accueil</a>
         <a href="/telecharger">Télécharger</a>
         <a href="/versions">Versions</a>
         <a href="/docs">Documentation</a>
-        <a href="/studio">Nelsius Studio</a>
+        <a href="/studio">Studio</a>
       </nav>
-      <div class="nav-cta">
-        <a href="/telecharger" class="btn btn-brand btn-sm">Télécharger</a>
-        <button id="menuToggle" class="menu-toggle" aria-label="Ouvrir le menu" aria-expanded="false"><span class="bar"></span><span class="bar"></span></button>
+      <div class="nav-actions">
+        <a href="/telecharger" class="btn btn-amber btn-sm">Télécharger APK</a>
+        <button id="menuToggle" class="menu-toggle" type="button" aria-label="Ouvrir le menu" aria-expanded="false">
+          <span class="bar"></span>
+          <span class="bar"></span>
+        </button>
       </div>
     </div>
     <nav id="mobileDrawer" class="mobile-drawer" aria-label="Menu mobile">
       <a href="/">Accueil</a>
       <a href="/telecharger">Télécharger (Android &amp; PC)</a>
-      <a href="/versions">Historique des versions</a>
+      <a href="/versions">Versions</a>
       <a href="/docs">Documentation</a>
       <a href="/studio">Nelsius Studio</a>
       <a href="/confidentialite" class="active">Confidentialité</a>
     </nav>
   </header>
 
-  <main class="hero">
-    <div class="container" style="max-width:820px;">
-      <div class="eyebrow">Transparence &amp; Vie Privée</div>
-      <h1 class="hero-title" style="font-size:clamp(30px,4.8vw,50px);">
-        Politique de <em>confidentialité</em>
-      </h1>
-      <p class="hero-lead">
-        Krono Browser est conçu selon un principe simple : vos données de navigation vous appartiennent et restent sur votre appareil.
-      </p>
+  <main>
+    <section class="page-head">
+      <div class="container">
+        <h1 class="page-title">Politique de confidentialité</h1>
+        <p class="page-lead">
+          Vos données de navigation vous appartiennent et restent stockées localement sur votre appareil.
+        </p>
+      </div>
+    </section>
 
-      <article class="doc-article">
-        <section>
-          <h2>1. Aucune télémétrie ni revente de données</h2>
-          <p>Nelsius Studio ne collecte ni votre historique de navigation, ni vos onglets ouverts, ni vos mots de passe, ni vos fichiers téléchargés.</p>
-        </section>
-        <section>
-          <h2>2. Stockage local &amp; effacement par site</h2>
-          <p>Vos onglets, favoris, historique et paramètres sont enregistrés localement sur votre téléphone ou ordinateur. Vous pouvez effacer les cookies et le cache d'un site précis ou de tous les sites à tout moment depuis <strong>Paramètres → Confidentialité</strong>.</p>
-        </section>
-        <section>
-          <h2>3. Assistant IA &amp; clés API (BYOK)</h2>
-          <p>Les clés API ou adresses de serveur Google Colab / Ollama que vous saisissez dans l'Assistant IA restent stockées uniquement sur votre appareil et ne transitent que directement entre votre navigateur et le fournisseur IA que vous avez choisi.</p>
-        </section>
-        <section>
-          <h2>4. IzyDownloader &amp; Mises à jour GitHub</h2>
-          <p>Lorsque vous analysez une vidéo dans IzyDownloader, seule l'URL demandée est transmise à l'API <code>izydownloader.yellowbooster.site</code> pour extraire les flux HD. Les vérifications de mise à jour interrogent uniquement l'API publique GitHub Releases de <code>nelson-siebi/krono-browser</code>.</p>
-        </section>
-      </article>
-    </div>
+    <section class="page-body">
+      <div class="container">
+        <article class="doc-article" style="max-width:74ch;">
+          <section>
+            <h2>Aucune télémétrie ni revente de données</h2>
+            <p>Nelsius Studio ne collecte ni votre historique de navigation, ni vos onglets ouverts, ni vos mots de passe, ni vos fichiers téléchargés.</p>
+          </section>
+          <section>
+            <h2>Stockage local et effacement par site</h2>
+            <p>Vos onglets, favoris, historique et paramètres sont enregistrés localement sur votre téléphone ou ordinateur. Vous pouvez effacer les cookies et le cache d'un site précis ou de tous les sites à tout moment depuis <strong>Paramètres → Confidentialité</strong>.</p>
+          </section>
+          <section>
+            <h2>Assistant IA et clés API (BYOK)</h2>
+            <p>Les clés API ou adresses de serveur Google Colab / Ollama que vous saisissez restent stockées uniquement sur votre appareil et transitent directement entre votre navigateur et le fournisseur IA choisi.</p>
+          </section>
+          <section>
+            <h2>IzyDownloader et mises à jour GitHub</h2>
+            <p>Lorsque vous analysez une vidéo dans IzyDownloader, seule l'URL demandée est transmise à <code>izydownloader.yellowbooster.site</code> pour extraire les flux HD. Les vérifications de mise à jour interrogent uniquement l'API publique GitHub Releases de <code>nelson-siebi/krono-browser</code>.</p>
+          </section>
+        </article>
+      </div>
+    </section>
   </main>
 
-  <footer class="footer">
+  <footer class="site-footer">
     <div class="container footer-inner">
-      <div>© 2026 <strong>Krono Browser</strong> — Développé par <strong>Nelsius Studio</strong>.</div>
+      <div class="footer-brand">
+        <img src="/assets/krono-logo.png?v=6" alt="Krono" width="22" height="22" />
+        <span><strong>Krono Browser</strong> — Nelsius Studio</span>
+      </div>
       <div class="footer-links">
         <a href="/">Accueil</a>
         <a href="/telecharger">Télécharger</a>
         <a href="/versions">Versions</a>
         <a href="/docs">Documentation</a>
-        <a href="/studio">Nelsius Studio</a>
+        <a href="/studio">Studio</a>
       </div>
     </div>
   </footer>
-  <script src="/app.js?v=5"></script>
+
+  <script src="/app.js?v=6" defer></script>
 </body>
 </html>

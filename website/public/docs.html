@@ -3,73 +3,78 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Documentation Krono Browser — IA Colab, Extensions .xpi, IDM &amp; DevTools | Nelsius Studio</title>
-  <meta name="description" content="Documentation officielle de Krono Browser par Nelsius Studio : connecter une IA hébergée sur Google Colab ou Ollama, installer des extensions Firefox .xpi, gérer la confidentialité par site et utiliser le mode Développeur PC." />
-  <link rel="icon" type="image/png" href="/assets/favicon.png?v=5" />
+  <title>Documentation — Krono Browser | Nelsius Studio</title>
+  <meta name="description" content="Documentation officielle de Krono Browser : connecter une IA hébergée sur Google Colab ou Ollama, installer des extensions Firefox .xpi, gérer la confidentialité par site et utiliser les DevTools PC." />
+  <link rel="icon" type="image/png" href="/assets/favicon.png?v=6" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=5" />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=6" />
 </head>
 <body>
-  <header class="nav">
-    <div class="nav-inner">
+  <header class="site-header">
+    <div class="container nav-bar">
       <a href="/" class="brand">
-        <img src="/assets/krono-logo.png?v=5" alt="Logo Krono Browser" width="32" height="32" />
+        <img src="/assets/krono-logo.png?v=6" alt="Krono Browser" width="28" height="28" />
         <span>Krono</span>
-        <span class="brand-sub">par Nelsius Studio</span>
+        <span class="brand-sep">/</span>
+        <span class="brand-sub">Nelsius Studio</span>
       </a>
       <nav class="nav-links" aria-label="Navigation principale">
         <a href="/">Accueil</a>
         <a href="/telecharger">Télécharger</a>
         <a href="/versions">Versions</a>
         <a href="/docs" class="active">Documentation</a>
-        <a href="/studio">Nelsius Studio</a>
+        <a href="/studio">Studio</a>
       </nav>
-      <div class="nav-cta">
-        <span class="version-tag" data-release-version>v1.0.0</span>
-        <a href="/download/android-arm64" class="btn btn-brand btn-sm">Télécharger</a>
-        <button id="menuToggle" class="menu-toggle" aria-label="Ouvrir le menu" aria-expanded="false"><span class="bar"></span><span class="bar"></span></button>
+      <div class="nav-actions">
+        <span class="version-chip" data-release-version>v1.5.4</span>
+        <a href="/download/android-arm64" class="btn btn-amber btn-sm">Télécharger APK</a>
+        <button id="menuToggle" class="menu-toggle" type="button" aria-label="Ouvrir le menu" aria-expanded="false">
+          <span class="bar"></span>
+          <span class="bar"></span>
+        </button>
       </div>
     </div>
     <nav id="mobileDrawer" class="mobile-drawer" aria-label="Menu mobile">
       <a href="/">Accueil</a>
       <a href="/telecharger">Télécharger (Android &amp; PC)</a>
-      <a href="/versions">Historique des versions</a>
+      <a href="/versions">Versions</a>
       <a href="/docs" class="active">Documentation</a>
       <a href="/studio">Nelsius Studio</a>
       <a href="/confidentialite">Confidentialité</a>
     </nav>
   </header>
 
-  <main class="hero">
-    <div class="container">
-      <div class="eyebrow">Documentation officielle</div>
-      <h1 class="hero-title" style="font-size:clamp(32px,5vw,56px);">
-        Maîtrisez <em>Krono Browser</em> de A à Z.
-      </h1>
-      <p class="hero-lead">
-        Guide complet pour les utilisateurs quotidiens et les développeurs : tâches longues, confidentialité par site, IA universelle (y compris sur Google Colab), extensions <code>.xpi</code> et DevTools PC.
-      </p>
+  <main>
+    <section class="page-head">
+      <div class="container">
+        <h1 class="page-title">Documentation Krono Browser</h1>
+        <p class="page-lead">
+          Guide technique pour les tâches longues, la confidentialité par site, l'IA modulaire (y compris Google Colab et Ollama), les extensions <code>.xpi</code> et les DevTools PC.
+        </p>
+      </div>
+    </section>
 
-      <div class="doc-grid">
-        <aside class="doc-toc">
-          <a href="#ai-colab">1. IA Universelle &amp; Google Colab</a>
-          <a href="#extensions">2. Extensions Firefox (.xpi)</a>
-          <a href="#downloads">3. IDM 8 segments &amp; IzyDownloader</a>
-          <a href="#privacy">4. Confidentialité par site &amp; Fond</a>
-          <a href="#desktop">5. Version PC &amp; DevTools (F12)</a>
-          <a href="#updates">6. Mises à jour automatiques</a>
+    <section class="page-body">
+      <div class="container doc-grid">
+        <aside class="doc-toc" aria-label="Sommaire">
+          <a href="#ai-colab">IA universelle &amp; Colab</a>
+          <a href="#extensions">Extensions Firefox (.xpi)</a>
+          <a href="#downloads">IDM 8 segments &amp; IzyDownloader</a>
+          <a href="#privacy">Confidentialité &amp; multi-compte</a>
+          <a href="#desktop">Version PC &amp; DevTools</a>
+          <a href="#updates">Mises à jour automatiques</a>
         </aside>
 
         <article class="doc-article">
           <section id="ai-colab">
-            <h2>1. Connecter n'importe quelle IA (y compris Google Colab)</h2>
+            <h2>Connecter n'importe quelle IA (y compris Google Colab)</h2>
             <p>
-              L'Assistant IA de Krono est 100 % optionnel (0 Mo de RAM tant que vous ne l'ouvrez pas) et fonctionne avec <strong>Gemini</strong>, <strong>OpenAI / Groq / DeepSeek / OpenRouter</strong>, <strong>Anthropic Claude</strong> ou votre propre serveur hébergé sur <strong>Google Colab</strong> ou <strong>Ollama</strong>.
+              L'assistant IA de Krono reste désactivé (0 Mo de RAM) tant que vous ne l'ouvrez pas. Il fonctionne avec <strong>Gemini</strong>, <strong>OpenAI / Groq / DeepSeek / OpenRouter</strong>, <strong>Anthropic Claude</strong> ou votre propre serveur hébergé sur <strong>Google Colab</strong> ou <strong>Ollama</strong>.
             </p>
             <p>
-              Il peut également lire vos <strong>sessions / onglets ouverts</strong> (option activable d'un clic) pour résumer, retrouver une information ou vous aider à préparer des champs de formulaire.
+              Avec la mémoire de conversation et la lecture de page activées, la pilule IA peut résumer vos onglets ouverts, remplir des champs de formulaire et traduire le contenu en français.
             </p>
             <pre># Exposer une IA sur Google Colab vers Krono Browser :
 # 1. Lancez un serveur compatible OpenAI (/v1/chat/completions) sur le port 8000
@@ -78,62 +83,66 @@
 #    Fournisseur : Colab / Ollama
 #    Endpoint    : https://votre-tunnel.trycloudflare.com/v1/chat/completions
 #    Modèle      : llama3.2 (ou le nom de votre modèle)
-#    Appuyez sur "Tester" pour vérifier la connexion en direct !</pre>
+#    Appuyez sur "Tester" pour vérifier la connexion en direct.</pre>
           </section>
 
           <section id="extensions">
-            <h2>2. Extensions Firefox (.xpi) sans rien coder en dur</h2>
+            <h2>Extensions Firefox (.xpi)</h2>
             <p>
-              Krono s'appuie directement sur le <code>WebExtensionController</code> natif de GeckoView. Aucune extension n'est codée en dur : vous pouvez installer n'importe quelle extension standard Firefox (<code>.xpi</code>) pour modifier l'interface d'un site, bloquer les publicités, configurer un proxy/VPN ou injecter vos propres scripts.
+              Krono s'appuie directement sur le <code>WebExtensionController</code> natif de GeckoView. Aucune extension n'est figée dans le code : installez des fichiers <code>.xpi</code> standards pour modifier une page, bloquer les publicités, configurer un proxy ou injecter vos propres scripts.
             </p>
           </section>
 
           <section id="downloads">
-            <h2>3. Téléchargeur IDM 8 segments &amp; IzyDownloader HD</h2>
+            <h2>Téléchargeur IDM 8 segments &amp; IzyDownloader HD</h2>
             <ul>
-              <li><strong>Détection automatique :</strong> sur YouTube, TikTok, Instagram Reels, Facebook ou X, une pilule flottante vous propose de prévisualiser et télécharger en MP4 HD ou MP3.</li>
-              <li><strong>Arrière-plan garanti :</strong> un Foreground Service Android affiche la barre de progression et le temps restant estimé (ETA) dans la barre de notification, même écran éteint.</li>
-              <li><strong>Gestion propre :</strong> vraies vignettes vidéo/image à gauche, menu 3 points (Lire, Partager, Copier le lien, Supprimer avec confirmation).</li>
+              <li><strong>Détection automatique :</strong> sur YouTube, TikTok, Instagram Reels, Facebook ou X, prévisualisez et téléchargez en MP4 HD ou MP3.</li>
+              <li><strong>Résistance aux coupures :</strong> découpage HTTP Range (jusqu'à 8 flux), chunks CDN de 4 Mo, file d'attente configurable et rafraîchissement d'URL signée.</li>
+              <li><strong>Arrière-plan garanti :</strong> un Foreground Service Android maintient la progression et l'ETA dans la notification, même écran éteint.</li>
             </ul>
           </section>
 
           <section id="privacy">
-            <h2>4. Confidentialité par site &amp; Fond d'accueil</h2>
+            <h2>Confidentialité par site &amp; Session 2 isolée</h2>
             <p>
-              Depuis <strong>Paramètres → Confidentialité &amp; Données des sites</strong>, effacez les cookies, le cache et le stockage d'un <strong>site précis</strong> (ex. <code>youtube.com</code>) ou de tous les sites avec confirmation. Choisissez aussi votre <strong>fond d'écran d'accueil</strong>, votre thème et votre profil (<em>Essentiel</em> ou <em>Développeur</em>) dès la première ouverture.
+              Depuis <strong>Paramètres → Confidentialité &amp; Données des sites</strong>, effacez cookies, cache et stockage pour un domaine précis ou globalement. Utilisez la <strong>Session 2</strong> (basée sur <code>contextId</code> GeckoView) ou la navigation privée pour séparer vos comptes.
             </p>
           </section>
 
           <section id="desktop">
-            <h2>5. Version PC &amp; DevTools (F12)</h2>
+            <h2>Version PC &amp; DevTools (F12)</h2>
             <p>
-              Sur Windows et Linux, Krono Desktop inclut une barre de menus native, un indicateur de vitesse de connexion en direct (<code>Mbps</code> / <code>ms</code>), une Console JavaScript, un moniteur Network (export <code>cURL</code>), un inspecteur Elements et un simulateur d'écran mobile (<code>Ctrl+Shift+M</code>).
+              Sur Windows et Linux, Krono Desktop inclut une barre de menus native, une mesure en direct du débit réseau (<code>Mbps</code> / <code>ms</code>), une Console JavaScript, un moniteur Network (export <code>cURL</code>), un inspecteur Elements et un simulateur mobile (<code>Ctrl+Shift+M</code>).
             </p>
           </section>
 
           <section id="updates">
-            <h2>6. Mises à jour automatiques sans conflit</h2>
+            <h2>Mises à jour automatiques</h2>
             <p>
-              Toutes les releases officielles Android sont signées avec la clé persistante <strong>Nelsius Studio</strong>. Dès qu'une nouvelle version paraît, Krono vous avertit dans l'app : un tap télécharge et met à jour sans perdre vos données.
+              Les releases Android officielles sont signées avec la clé persistante <strong>Nelsius Studio</strong>. Krono vérifie les nouvelles versions sur GitHub Releases et propose une mise à jour en place sans perte de données.
             </p>
           </section>
         </article>
       </div>
-    </div>
+    </section>
   </main>
 
-  <footer class="footer">
+  <footer class="site-footer">
     <div class="container footer-inner">
-      <div>© 2026 <strong>Krono Browser</strong> — Développé par <strong>Nelsius Studio</strong>.</div>
+      <div class="footer-brand">
+        <img src="/assets/krono-logo.png?v=6" alt="Krono" width="22" height="22" />
+        <span><strong>Krono Browser</strong> — Nelsius Studio</span>
+      </div>
       <div class="footer-links">
         <a href="/">Accueil</a>
         <a href="/telecharger">Télécharger</a>
         <a href="/versions">Versions</a>
-        <a href="/studio">Nelsius Studio</a>
+        <a href="/studio">Studio</a>
         <a href="/confidentialite">Confidentialité</a>
       </div>
     </div>
   </footer>
-  <script src="/app.js?v=5"></script>
+
+  <script src="/app.js?v=6" defer></script>
 </body>
 </html>

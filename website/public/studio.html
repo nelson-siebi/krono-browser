@@ -3,88 +3,100 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Nelsius Studio — Créateur de Krono Browser, NelsiusPay &amp; IzyDownloader</title>
+  <title>Nelsius Studio — Krono Browser, NelsiusPay &amp; IzyDownloader</title>
   <meta name="description" content="Découvrez Nelsius Studio : studio d'ingénierie logicielle à l'origine de Krono Browser, NelsiusPay et IzyDownloader." />
-  <link rel="icon" type="image/png" href="/assets/favicon.png?v=5" />
+  <link rel="icon" type="image/png" href="/assets/favicon.png?v=6" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=5" />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=6" />
 </head>
 <body>
-  <header class="nav">
-    <div class="nav-inner">
+  <header class="site-header">
+    <div class="container nav-bar">
       <a href="/" class="brand">
-        <img src="/assets/krono-logo.png?v=5" alt="Logo Krono Browser" width="32" height="32" />
+        <img src="/assets/krono-logo.png?v=6" alt="Krono Browser" width="28" height="28" />
         <span>Krono</span>
-        <span class="brand-sub">par Nelsius Studio</span>
+        <span class="brand-sep">/</span>
+        <span class="brand-sub">Nelsius Studio</span>
       </a>
       <nav class="nav-links" aria-label="Navigation principale">
         <a href="/">Accueil</a>
         <a href="/telecharger">Télécharger</a>
         <a href="/versions">Versions</a>
         <a href="/docs">Documentation</a>
-        <a href="/studio" class="active">Nelsius Studio</a>
+        <a href="/studio" class="active">Studio</a>
       </nav>
-      <div class="nav-cta">
-        <a href="/telecharger" class="btn btn-brand btn-sm">Télécharger</a>
-        <button id="menuToggle" class="menu-toggle" aria-label="Ouvrir le menu" aria-expanded="false"><span class="bar"></span><span class="bar"></span></button>
+      <div class="nav-actions">
+        <a href="/telecharger" class="btn btn-amber btn-sm">Télécharger APK</a>
+        <button id="menuToggle" class="menu-toggle" type="button" aria-label="Ouvrir le menu" aria-expanded="false">
+          <span class="bar"></span>
+          <span class="bar"></span>
+        </button>
       </div>
     </div>
     <nav id="mobileDrawer" class="mobile-drawer" aria-label="Menu mobile">
       <a href="/">Accueil</a>
       <a href="/telecharger">Télécharger (Android &amp; PC)</a>
-      <a href="/versions">Historique des versions</a>
+      <a href="/versions">Versions</a>
       <a href="/docs">Documentation</a>
       <a href="/studio" class="active">Nelsius Studio</a>
       <a href="/confidentialite">Confidentialité</a>
     </nav>
   </header>
 
-  <main class="hero">
-    <div class="container">
-      <div class="eyebrow">À propos du studio</div>
-      <h1 class="hero-title" style="font-size:clamp(32px,5.2vw,60px);">
-        Nelsius Studio conçoit des logiciels <em>utiles, rapides et durables</em>.
-      </h1>
-      <p class="hero-lead">
-        Notre objectif est simple : créer des produits web, mobiles et desktop pensés pour les usages réels — connexions instables, tâches longues, paiements numériques et productivité sans friction.
-      </p>
+  <main>
+    <section class="page-head">
+      <div class="container">
+        <h1 class="page-title">Nelsius Studio</h1>
+        <p class="page-lead">
+          Nous concevons des logiciels web, mobiles et desktop pensés pour les usages réels : connexions instables, tâches longues, paiements numériques et outils techniques sans friction.
+        </p>
+      </div>
+    </section>
 
-      <table class="dl-table">
-        <tbody>
-          <tr>
-            <td>
-              <div class="dl-plat">Krono Browser</div>
-              <div class="dl-desc">Navigateur Android &amp; PC modulaire : tâches longues, gel RAM, téléchargeur IDM 8 segments, IA universelle et DevTools.</div>
-            </td>
-            <td class="dl-size" data-release-version>v1.0.0</td>
-            <td class="dl-action"><a href="/telecharger" class="btn btn-brand btn-sm">Télécharger</a></td>
-          </tr>
-          <tr>
-            <td>
-              <div class="dl-plat">NelsiusPay</div>
-              <div class="dl-desc">Solution de paiement numérique moderne, épinglée nativement dans Krono Browser.</div>
-            </td>
-            <td class="dl-size">nelsiuspay.com</td>
-            <td class="dl-action"><a href="https://nelsiuspay.com" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">Ouvrir →</a></td>
-          </tr>
-          <tr>
-            <td>
-              <div class="dl-plat">IzyDownloader</div>
-              <div class="dl-desc">Moteur universel d'extraction et de téléchargement vidéo/audio HD intégré nativement dans Krono.</div>
-            </td>
-            <td class="dl-size">API v2.0</td>
-            <td class="dl-action"><a href="https://izydownloader.yellowbooster.site" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">Ouvrir →</a></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <section class="page-body">
+      <div class="container">
+        <div class="table-wrap">
+          <table class="dl-table">
+            <tbody>
+              <tr>
+                <td>
+                  <div class="dl-plat">Krono Browser</div>
+                  <div class="dl-desc">Navigateur Android &amp; PC modulaire : tâches longues, gel RAM à 0 Mo, téléchargeur IDM 8 segments, extensions .xpi, IA optionnelle et DevTools.</div>
+                </td>
+                <td class="dl-size" data-release-version>v1.5.4</td>
+                <td><a href="/telecharger" class="btn btn-amber btn-sm">Télécharger</a></td>
+              </tr>
+              <tr>
+                <td>
+                  <div class="dl-plat">NelsiusPay</div>
+                  <div class="dl-desc">Solution de paiement numérique moderne, épinglée nativement dans Krono Browser.</div>
+                </td>
+                <td class="dl-size">nelsiuspay.com</td>
+                <td><a href="https://nelsiuspay.com" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Ouvrir</a></td>
+              </tr>
+              <tr>
+                <td>
+                  <div class="dl-plat">IzyDownloader</div>
+                  <div class="dl-desc">Moteur d'extraction et de téléchargement vidéo/audio HD intégré nativement dans Krono.</div>
+                </td>
+                <td class="dl-size">API v2.0</td>
+                <td><a href="https://izydownloader.yellowbooster.site" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Ouvrir</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
   </main>
 
-  <footer class="footer">
+  <footer class="site-footer">
     <div class="container footer-inner">
-      <div>© 2026 <strong>Nelsius Studio</strong> — Tous droits réservés.</div>
+      <div class="footer-brand">
+        <img src="/assets/krono-logo.png?v=6" alt="Krono" width="22" height="22" />
+        <span><strong>Nelsius Studio</strong> — Tous droits réservés</span>
+      </div>
       <div class="footer-links">
         <a href="/">Accueil</a>
         <a href="/telecharger">Télécharger</a>
@@ -95,6 +107,7 @@
       </div>
     </div>
   </footer>
-  <script src="/app.js?v=5"></script>
+
+  <script src="/app.js?v=6" defer></script>
 </body>
 </html>
