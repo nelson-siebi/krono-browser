@@ -4,120 +4,133 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Télécharger Krono Browser (Android APK &amp; PC) — Nelsius Studio</title>
-  <meta name="description" content="Téléchargez la dernière version officielle de Krono Browser pour Android (ARM64 / ARMv7) et PC (Windows / Linux). APK signé avec mises à jour automatiques intégrées." />
-  <link rel="icon" type="image/png" href="/assets/favicon.png?v=5" />
+  <meta name="description" content="Téléchargez la dernière version officielle de Krono Browser pour Android (ARM64 / ARMv7) et PC (Windows / Linux). APK signé avec mises à jour intégrées." />
+  <link rel="icon" type="image/png" href="/assets/favicon.png?v=6" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=5" />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=6" />
 </head>
 <body>
-  <header class="nav">
-    <div class="nav-inner">
+  <header class="site-header">
+    <div class="container nav-bar">
       <a href="/" class="brand">
-        <img src="/assets/krono-logo.png?v=5" alt="Logo Krono Browser" width="32" height="32" />
+        <img src="/assets/krono-logo.png?v=6" alt="Krono Browser" width="28" height="28" />
         <span>Krono</span>
-        <span class="brand-sub">par Nelsius Studio</span>
+        <span class="brand-sep">/</span>
+        <span class="brand-sub">Nelsius Studio</span>
       </a>
       <nav class="nav-links" aria-label="Navigation principale">
         <a href="/">Accueil</a>
         <a href="/telecharger" class="active">Télécharger</a>
         <a href="/versions">Versions</a>
         <a href="/docs">Documentation</a>
-        <a href="/studio">Nelsius Studio</a>
+        <a href="/studio">Studio</a>
       </nav>
-      <div class="nav-cta">
-        <span class="version-tag" data-release-version>v1.0.0</span>
-        <a href="/download/android-arm64" class="btn btn-brand btn-sm">APK Android</a>
-        <button id="menuToggle" class="menu-toggle" aria-label="Ouvrir le menu" aria-expanded="false"><span class="bar"></span><span class="bar"></span></button>
+      <div class="nav-actions">
+        <span class="version-chip" data-release-version>v1.5.4</span>
+        <a href="/download/android-arm64" class="btn btn-amber btn-sm">Télécharger APK</a>
+        <button id="menuToggle" class="menu-toggle" type="button" aria-label="Ouvrir le menu" aria-expanded="false">
+          <span class="bar"></span>
+          <span class="bar"></span>
+        </button>
       </div>
     </div>
     <nav id="mobileDrawer" class="mobile-drawer" aria-label="Menu mobile">
       <a href="/">Accueil</a>
       <a href="/telecharger" class="active">Télécharger (Android &amp; PC)</a>
-      <a href="/versions">Historique des versions</a>
+      <a href="/versions">Versions</a>
       <a href="/docs">Documentation</a>
       <a href="/studio">Nelsius Studio</a>
       <a href="/confidentialite">Confidentialité</a>
     </nav>
   </header>
 
-  <main class="hero">
-    <div class="container">
-      <div class="eyebrow">Centre de téléchargement officiel</div>
-      <h1 class="hero-title" style="font-size:clamp(32px,5vw,56px);">
-        Télécharger Krono <em data-release-version>v1.0.0</em>
-      </h1>
-      <p class="hero-lead" id="releaseNotes">
-        Tous les liens pointent directement vers la dernière release compilée et signée automatiquement par GitHub Actions.
-      </p>
-
-      <table class="dl-table">
-        <tbody>
-          <tr>
-            <td>
-              <div class="dl-plat">Android ARM64 (Recommandé)</div>
-              <div class="dl-desc">Pour 95 % des smartphones Android récents (Android 8.0+). Signature persistante et mises à jour intégrées dans l'app.</div>
-            </td>
-            <td class="dl-size" data-arm64-size>~100 Mo</td>
-            <td class="dl-action">
-              <a href="/download/android-arm64" class="btn btn-brand btn-sm">Télécharger .apk</a>
-            </td>
-          </tr>
-          <tr>
-            <td>
-              <div class="dl-plat">Android 32-bit (ARMv7)</div>
-              <div class="dl-desc">Pour téléphones Android plus anciens ou entrée de gamme 32 bits.</div>
-            </td>
-            <td class="dl-size" data-armv7-size>~96 Mo</td>
-            <td class="dl-action">
-              <a href="/download/android-armv7" class="btn btn-ghost btn-sm">Télécharger .apk</a>
-            </td>
-          </tr>
-          <tr>
-            <td>
-              <div class="dl-plat">Krono Desktop — Windows</div>
-              <div class="dl-desc">Moteur Rust + menus natifs, mesure de vitesse réseau, DevTools Console/Network &amp; simulateur mobile.</div>
-            </td>
-            <td class="dl-size">Tauri v2</td>
-            <td class="dl-action">
-              <a href="/download/windows" class="btn btn-ghost btn-sm">Builds Windows</a>
-            </td>
-          </tr>
-          <tr>
-            <td>
-              <div class="dl-plat">Krono Desktop — Linux</div>
-              <div class="dl-desc">AppImage / .deb léger avec moteur IDM 8 segments et DevTools complets.</div>
-            </td>
-            <td class="dl-size">Tauri v2</td>
-            <td class="dl-action">
-              <a href="/download/linux" class="btn btn-ghost btn-sm">Builds Linux</a>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-
-      <div style="margin-top:36px;padding-top:24px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;">
-        <div style="color:var(--ink-muted);font-size:14px;max-width:660px;">
-          <strong>Mises à jour sans conflit :</strong> une fois installé, Krono vérifie automatiquement les nouvelles releases et se met à jour en place sans perdre vos onglets, favoris ni téléchargements.
-        </div>
-        <a href="/versions" class="btn btn-ghost btn-sm">Voir toutes les anciennes versions →</a>
+  <main>
+    <section class="page-head">
+      <div class="container">
+        <h1 class="page-title">Télécharger Krono <span class="tnum" data-release-version>v1.5.4</span></h1>
+        <p class="page-lead" id="releaseNotes">
+          Tous les liens pointent directement vers la dernière release compilée et signée automatiquement par GitHub Actions.
+        </p>
       </div>
-    </div>
+    </section>
+
+    <section class="page-body">
+      <div class="container">
+        <div class="table-wrap">
+          <table class="dl-table">
+            <tbody>
+              <tr>
+                <td>
+                  <div class="dl-plat">Android ARM64 (recommandé)</div>
+                  <div class="dl-desc">Pour la majorité des smartphones Android récents (Android 8.0+). Signature persistante et mises à jour en un tap dans l'application.</div>
+                </td>
+                <td class="dl-size" data-arm64-size>~100 Mo</td>
+                <td>
+                  <a href="/download/android-arm64" class="btn btn-amber btn-sm">Télécharger .apk</a>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <div class="dl-plat">Android 32-bit (ARMv7)</div>
+                  <div class="dl-desc">Pour les téléphones Android plus anciens ou d'entrée de gamme en architecture 32 bits.</div>
+                </td>
+                <td class="dl-size" data-armv7-size>~96 Mo</td>
+                <td>
+                  <a href="/download/android-armv7" class="btn btn-outline btn-sm">Télécharger .apk</a>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <div class="dl-plat">Krono Desktop — Windows</div>
+                  <div class="dl-desc">Build Tauri v2 (Rust) avec menus natifs, débit réseau en direct, DevTools Console/Network et simulateur mobile.</div>
+                </td>
+                <td class="dl-size">Tauri v2</td>
+                <td>
+                  <a href="/download/windows" class="btn btn-outline btn-sm">Builds Windows</a>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <div class="dl-plat">Krono Desktop — Linux</div>
+                  <div class="dl-desc">Paquets AppImage et .deb légers intégrant le moteur de téléchargement 8 segments et les DevTools complets.</div>
+                </td>
+                <td class="dl-size">Tauri v2</td>
+                <td>
+                  <a href="/download/linux" class="btn btn-outline btn-sm">Builds Linux</a>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="note-strip">
+          <p>
+            <strong>Mises à jour sans perte :</strong> les APK officiels utilisent la clé persistante Nelsius Studio. Vous pouvez mettre à jour par-dessus l'ancienne version sans perdre vos onglets, favoris ni téléchargements.
+          </p>
+          <a href="/versions" class="btn btn-outline btn-sm">Historique des versions</a>
+        </div>
+      </div>
+    </section>
   </main>
 
-  <footer class="footer">
+  <footer class="site-footer">
     <div class="container footer-inner">
-      <div>© 2026 <strong>Krono Browser</strong> — Développé par <strong>Nelsius Studio</strong>.</div>
+      <div class="footer-brand">
+        <img src="/assets/krono-logo.png?v=6" alt="Krono" width="22" height="22" />
+        <span><strong>Krono Browser</strong> — Nelsius Studio</span>
+      </div>
       <div class="footer-links">
         <a href="/">Accueil</a>
         <a href="/versions">Versions</a>
         <a href="/docs">Documentation</a>
-        <a href="/studio">Nelsius Studio</a>
+        <a href="/studio">Studio</a>
         <a href="/confidentialite">Confidentialité</a>
       </div>
     </div>
   </footer>
-  <script src="/app.js?v=5"></script>
+
+  <script src="/app.js?v=6" defer></script>
 </body>
 </html>
