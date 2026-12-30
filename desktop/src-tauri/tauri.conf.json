@@ -9,12 +9,14 @@
   "app": {
     "windows": [
       {
-        "title": "Krono Browser — Nelsius Studio",
-        "width": 1280,
-        "height": 820,
-        "minWidth": 900,
-        "minHeight": 600,
-        "resizable": true
+        "title": "Krono Browser",
+        "width": 1360,
+        "height": 860,
+        "minWidth": 960,
+        "minHeight": 620,
+        "center": true,
+        "resizable": true,
+        "backgroundColor": "#0e0f11"
       }
     ],
     "security": {
@@ -24,12 +26,35 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "publisher": "Nelsius Studio",
+    "copyright": "© 2026 Nelsius Studio — MPL-2.0",
+    "category": "Network",
+    "homepage": "https://github.com/nelson-siebi/krono-browser",
+    "shortDescription": "Navigateur modulaire pour tâches longues, téléchargeur IDM 8 segments et DevTools.",
+    "longDescription": "Krono Browser Desktop par Nelsius Studio : onglets avec gel et tâches longues, barre latérale modulaire (favoris, historique, téléchargements segmentés en Rust, notes rapides), simulateur mobile et outils développeur intégrés.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.ico",
       "icons/icon.png"
-    ]
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installMode": "both",
+        "languages": ["French", "English"],
+        "displayLanguageSelector": false,
+        "compression": "lzma"
+      }
+    },
+    "linux": {
+      "deb": {
+        "section": "web",
+        "priority": "optional"
+      }
+    }
   }
 }

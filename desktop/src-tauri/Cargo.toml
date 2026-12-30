@@ -1,8 +1,9 @@
 [package]
 name = "krono-desktop-tauri"
-version = "0.1.0"
+version = "1.5.4"
 edition = "2021"
-description = "Krono Browser Desktop Tauri v2 native shell"
+authors = ["Nelsius Studio"]
+description = "Krono Browser Desktop — Navigateur modulaire Tauri v2 (tâches longues, IDM Rust, DevTools)"
 license = "MPL-2.0"
 
 [build-dependencies]
