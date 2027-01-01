@@ -64,6 +64,8 @@ data class AiPageState(
     val isStartPage: Boolean = false,
     val networkStatus: String = "En ligne",
     val isVpnActive: Boolean = false,
+    val isCaptivePortal: Boolean = false,
+    val recentDiagnosticErrors: String = "",
 )
 
 data class AiMessage(
@@ -206,6 +208,7 @@ class KronoAiManager(
         if (pageState != null) {
             sb.append("État réseau : ${pageState.networkStatus}")
             if (pageState.isVpnActive) sb.append(" (VPN actif — certains sites/YouTube peuvent ralentir ou bloquer)")
+            if (pageState.isCaptivePortal) sb.append(" (PORTAIL CAPTIF Wi-Fi détecté — authentification réseau requise !)")
             sb.append("\n")
             when {
                 pageState.isStartPage || pageState.url.isNullOrBlank() ->
@@ -216,6 +219,11 @@ class KronoAiManager(
                     sb.append("Page potentiellement BLANCHE ou bloquée (${pageState.url}, titre vide, chargement terminé). Préviens l'utilisateur honnêtement et propose d'actualiser ou de vérifier le réseau/VPN.\n")
                 else ->
                     sb.append("Page active : ${pageState.title} (${pageState.url}, chargée à ${pageState.progress}%)\n")
+            }
+            if (pageState.recentDiagnosticErrors.isNotBlank()) {
+                sb.append("Erreurs/alertes récentes de Krono (utilise-les pour diagnostiquer un souci) :\n")
+                sb.append(pageState.recentDiagnosticErrors.trim())
+                sb.append("\n")
             }
         } else if (!activeTabUrl.isNullOrBlank()) {
             sb.append("Onglet actif : ${activeTabTitle ?: "Sans titre"} ($activeTabUrl)\n")
@@ -324,9 +332,10 @@ class KronoAiManager(
             append("3. RÉFLEXION & ASR : la transcription vocale peut déformer des mots (ex: 'collab' = Google Colab, 'izy' = IzyDownloader). ")
             append("Comprends les mots français simples comme 'guitare', 'recette', 'météo', etc. Si un mot est trop court ou ambigu sans action claire, demande une précision brève ou propose une recherche Google plutôt que d'inventer.\n")
             append("4. FORMAT : réponds UNIQUEMENT avec un objet JSON valide (sans markdown ```json) :\n")
-            append("""{"understoodIntent":"reformulation claire et fidèle","spokenStart":"phrase courte dite immédiatement en français (vide si simple question)","steps":[{"type":"navigate|wait|fill|click|scroll|auto_scroll|stop_scroll|find|back","target":"url ou champ ou bouton","value":"valeur ou pixels","spokenNote":"courte narration"}],"spokenEnd":"réponse ou conclusion claire et honnête en français"}""")
-            append("\n5. Si c'est une question générale ou une discussion sans action web, mets steps:[] et réponds naturellement dans spokenEnd.\n")
-            append("6. Ne valide jamais un paiement réel sans demander.\n\n")
+            append("""{"understoodIntent":"reformulation claire et fidèle","spokenStart":"phrase courte dite immédiatement en français (vide si simple question)","steps":[{"type":"navigate|wait|fill|click|scroll|auto_scroll|stop_scroll|find|back|reload|new_tab|freeze_others|pin_tab|split_screen","target":"url ou champ ou bouton","value":"valeur ou pixels","spokenNote":"courte narration"}],"spokenEnd":"réponse ou conclusion claire et honnête en français"}""")
+            append("\n5. ACTIONS KRONO INTERNES : tu peux aussi entretenir le navigateur — 'freeze_others' gèle les onglets secondaires pour libérer la RAM, 'pin_tab' épingle/désépingle l'onglet actif en tâche longue, 'new_tab' ouvre un nouvel onglet (target=url optionnelle), 'reload' recharge la page active, 'split_screen' active/quitte l'écran partagé.\n")
+            append("6. Si c'est une question générale ou une discussion sans action web, mets steps:[] et réponds naturellement dans spokenEnd.\n")
+            append("7. Ne valide jamais un paiement réel sans demander.\n\n")
             append(describePageState(pageState, activeTabTitle, activeTabUrl))
             if (openTabs.isNotEmpty()) {
                 append("Onglets ouverts : ${openTabs.take(6).joinToString { "${it.title} (${it.url})" }}\n")
@@ -342,18 +351,12 @@ class KronoAiManager(
                     history = priorHistory,
                     systemInstruction = systemPrompt,
                 ).trim()
-                val jsonStr = raw
-                    .removePrefix("```json")
-                    .removePrefix("```")
-                    .removeSuffix("```")
-                    .trim()
-                val startIdx = jsonStr.indexOf('{')
-                val endIdx = jsonStr.lastIndexOf('}')
-                if (startIdx < 0 || endIdx <= startIdx) {
-                    onLog("WARN", "Agent vocal : JSON introuvable dans la réponse IA")
+                val extractedJson = extractFirstJsonObject(raw)
+                if (extractedJson == null) {
+                    onLog("WARN", "Agent vocal : JSON introuvable (${raw.take(90).replace('\n', ' ')})")
                     return@runCatching null
                 }
-                val obj = JSONObject(jsonStr.substring(startIdx, endIdx + 1))
+                val obj = JSONObject(extractedJson)
                 val stepsJson = obj.optJSONArray("steps") ?: JSONArray()
                 val steps = buildList {
                     for (i in 0 until stepsJson.length()) {
@@ -386,6 +389,42 @@ class KronoAiManager(
                 onLog("ERROR", "Agent vocal échoué : ${err.message ?: "erreur inconnue"}")
             }.getOrNull()
         }
+    }
+
+    private fun extractFirstJsonObject(raw: String): String? {
+        val cleaned = raw
+            .replace(Regex("```(?:json)?", RegexOption.IGNORE_CASE), "")
+            .trim()
+        val start = cleaned.indexOf('{')
+        if (start < 0) return null
+        var depth = 0
+        var inString = false
+        var escapeNext = false
+        for (i in start until cleaned.length) {
+            val c = cleaned[i]
+            if (escapeNext) {
+                escapeNext = false
+                continue
+            }
+            if (c == '\\' && inString) {
+                escapeNext = true
+                continue
+            }
+            if (c == '"') {
+                inString = !inString
+                continue
+            }
+            if (!inString) {
+                if (c == '{') depth++
+                else if (c == '}') {
+                    depth--
+                    if (depth == 0) {
+                        return cleaned.substring(start, i + 1)
+                    }
+                }
+            }
+        }
+        return null
     }
 
     private fun dispatchPrompt(

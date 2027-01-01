@@ -845,6 +845,11 @@ private fun KronoBrowserShell(
                                     isStartPage = focusedTab == null || focusedTab.isStartPage,
                                     networkStatus = KronoDiagnosticLogger.detectNetworkSummary(context),
                                     isVpnActive = KronoDiagnosticLogger.isVpnActive(context),
+                                    isCaptivePortal = KronoDiagnosticLogger.isCaptivePortal(context),
+                                    recentDiagnosticErrors = KronoDiagnosticLogger.entries.value
+                                        .filter { it.level == "WARN" || it.level == "ERROR" }
+                                        .takeLast(5)
+                                        .joinToString("\n") { it.formatLine() },
                                 ),
                             )
                         },

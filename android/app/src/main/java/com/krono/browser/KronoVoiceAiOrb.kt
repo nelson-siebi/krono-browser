@@ -412,7 +412,13 @@ fun KronoVoiceAiOrbOverlay(
                 if (step.target.isNotBlank()) {
                     statusCaption = "Ouverture de ${step.target}…"
                     engineManager.loadInputInFocusedTab(step.target)
-                    delay(2400L)
+                    delay(350L)
+                    var waited = 0L
+                    while (waited < 6500L && engineManager.state.value.focusedTab?.isLoading == true) {
+                        delay(250L)
+                        waited += 250L
+                    }
+                    delay(250L)
                 }
             }
             "wait" -> {
@@ -450,7 +456,45 @@ fun KronoVoiceAiOrbOverlay(
             }
             "back" -> {
                 engineManager.goBackFocusedTab()
-                delay(800L)
+                delay(600L)
+            }
+            "reload" -> {
+                statusCaption = "Actualisation de la page…"
+                engineManager.reloadFocusedTab()
+                delay(350L)
+                var waited = 0L
+                while (waited < 6500L && engineManager.state.value.focusedTab?.isLoading == true) {
+                    delay(250L)
+                    waited += 250L
+                }
+            }
+            "new_tab" -> {
+                val url = step.target.trim().takeIf { it.isNotBlank() }
+                statusCaption = if (url != null) "Nouvel onglet : $url…" else "Ouverture d’un nouvel onglet…"
+                engineManager.createTab(url = url, select = true)
+                delay(450L)
+            }
+            "freeze_others" -> {
+                val count = engineManager.freezeAllNonPinnedBackgroundTabs()
+                val msg = if (count > 0) "$count onglet(s) secondaire(s) gelé(s) pour libérer la RAM." else "Aucun onglet secondaire à geler."
+                statusCaption = msg
+                speak(msg, queue = true)
+                delay(500L)
+            }
+            "pin_tab" -> {
+                val focused = engineManager.state.value.focusedTab
+                if (focused != null) {
+                    engineManager.togglePinLongTask(focused.id)
+                    val msg = if (!focused.isPinned) "Onglet épinglé en tâche longue." else "Épinglage retiré."
+                    statusCaption = msg
+                    speak(msg, queue = true)
+                }
+                delay(400L)
+            }
+            "split_screen" -> {
+                statusCaption = "Bascule de l’écran partagé…"
+                engineManager.toggleSplitScreen()
+                delay(450L)
             }
         }
     }
@@ -560,6 +604,11 @@ fun KronoVoiceAiOrbOverlay(
                 isStartPage = focusedTab == null || focusedTab.isStartPage,
                 networkStatus = KronoDiagnosticLogger.detectNetworkSummary(context),
                 isVpnActive = KronoDiagnosticLogger.isVpnActive(context),
+                isCaptivePortal = KronoDiagnosticLogger.isCaptivePortal(context),
+                recentDiagnosticErrors = KronoDiagnosticLogger.entries.value
+                    .filter { it.level == "WARN" || it.level == "ERROR" }
+                    .takeLast(5)
+                    .joinToString("\n") { it.formatLine() },
             )
             if (pageState.isLoading && pageState.progress < 70 && !pageState.isStartPage) {
                 statusCaption = "Page en chargement (${pageState.progress}%) — analyse prudente…"
