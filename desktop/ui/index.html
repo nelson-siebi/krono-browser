@@ -431,15 +431,15 @@
       color: var(--ink-muted); user-select: none;
     }
     /* Chrome/Opera-grade Desktop UI polish */
-    .tabstrip { height: 36px; padding: 4px 8px 0; gap: 4px; }
+    .tabbar { height: 36px; padding: 4px 8px 0; gap: 4px; }
     .tab { height: 32px; border-radius: 8px 8px 0 0; font-size: 12px; padding: 0 10px; border: none; }
-    .tab.active { box-shadow: 0 -1px 0 var(--border), -1px 0 0 var(--border), 1px 0 0 var(--border); }
+    .tab.active { box-shadow: 0 -1px 0 var(--line), -1px 0 0 var(--line), 1px 0 0 var(--line); }
     .toolbar { height: 42px; padding: 0 10px; gap: 6px; }
-    .address-wrap { height: 30px; border-radius: 999px; padding: 0 12px; }
+    .omnibox { height: 30px; border-radius: 999px; padding: 0 12px; }
     .nav-btn { width: 28px; height: 28px; border-radius: 50%; }
     .rail { width: 46px; }
     .rail-btn { width: 34px; height: 34px; border-radius: 8px; }
-    .status { height: 24px; font-size: 11px; }
+    .statusbar { height: 24px; font-size: 11px; }
   </style>
 </head>
 <body>
@@ -524,7 +524,7 @@
           <button class="dd-item" type="button" onclick="openSidePanel('security'); closeAppMenu();"><span>Sécurité / Réseau</span><span class="kbd">Kali</span></button>
           <div class="dd-sep"></div>
           <button class="dd-item" type="button" onclick="openDefaultApps(); closeAppMenu();"><span>Définir par défaut…</span><span class="kbd">OS</span></button>
-          <button class="dd-item" type="button" onclick="openSidePanel('settings'); closeAppMenu();"><span>Paramètres &amp; backup</span><span class="kbd">v1.5.6</span></button>
+          <button class="dd-item" type="button" onclick="openSidePanel('settings'); closeAppMenu();"><span>Paramètres &amp; backup</span><span class="kbd">v1.5.7</span></button>
         </div>
       </div>
     </div>
@@ -648,7 +648,7 @@
 
     <footer class="statusbar">
       <span id="statusText">Prêt</span>
-      <span id="statusMeta">Général · 1 actif · v1.5.6</span>
+      <span id="statusMeta">Général · 1 actif · v1.5.7</span>
     </footer>
   </div>
 
@@ -763,7 +763,7 @@
       devToolsOpen: false,
       devTab: "console",
       logs: [
-        { level: "info", text: "Krono Desktop v1.5.6 initialisé — Nelsius Studio" },
+        { level: "info", text: "Krono Desktop v1.5.7 initialisé — Nelsius Studio" },
         { level: "info", text: "Ctrl+K : palette de commandes · Ctrl+J : IDM · F12 : DevTools" }
       ],
       network: []
@@ -911,7 +911,7 @@
 
       const pinned = state.tabs.filter(t => t.pinned).length;
       const frozen = state.tabs.filter(t => t.frozen).length;
-      document.getElementById("statusMeta").textContent = `${getActiveWs().name} · ${state.tabs.length - frozen} actif(s) · ${pinned} épinglé(s) · ${frozen} gelé(s) · v1.5.6`;
+      document.getElementById("statusMeta").textContent = `${getActiveWs().name} · ${state.tabs.length - frozen} actif(s) · ${pinned} épinglé(s) · ${frozen} gelé(s) · v1.5.7`;
 
       renderTabs();
       renderSpeedDial();
@@ -948,10 +948,21 @@
 
     function submitAddress(e) { e.preventDefault(); openUrl(document.getElementById("addressInput").value); }
     function submitHeroSearch(e) { e.preventDefault(); const i = document.getElementById("heroInput"); openUrl(i.value); i.value = ""; }
-    function goBack() { const t = getActiveTab(); if (!t.back.length) return; t.fwd.push(t.url); t.url = t.back.pop(); t.title = t.url ? domainOf(t.url) : "Accueil"; render(); }
-    function goForward() { const t = getActiveTab(); if (!t.fwd.length) return; t.back.push(t.url); t.url = t.fwd.pop(); t.title = t.url ? domainOf(t.url) : "Accueil"; render(); }
+    function goBack() { const t = getActiveTab(); if (!t.back.length) return; t.fwd.push(t.url); t.url = t.back.pop(); t.mounted = false; t.title = t.url ? domainOf(t.url) : "Accueil"; render(); }
+    function goForward() { const t = getActiveTab(); if (!t.fwd.length) return; t.back.push(t.url); t.url = t.fwd.pop(); t.mounted = false; t.title = t.url ? domainOf(t.url) : "Accueil"; render(); }
     function goHome() { const t = getActiveTab(); if (t.url) { t.back.push(t.url); t.fwd = []; } t.url = ""; t.isPdf = false; t.title = "Accueil"; render(); }
-    function reloadTab() { const t = getActiveTab(); if (!t.url) return; const el = t.isPdf ? document.getElementById("pdfFrame") : document.getElementById("webFrame"); el.setAttribute("src", t.url); flashLoadBar(); }
+    function reloadTab() {
+      const t = getActiveTab();
+      if (!t.url) return;
+      if (isNativeUrl(t.url) && window.__TAURI__?.core?.invoke) {
+        t.mounted = false;
+        syncNativeWebviews(true);
+      } else {
+        const el = t.isPdf ? document.getElementById("pdfFrame") : document.getElementById("webFrame");
+        el.setAttribute("src", t.url);
+      }
+      flashLoadBar();
+    }
     function newTab(wsId = state.activeWsId) {
       const id = Date.now() + Math.floor(Math.random() * 100);
       state.tabs.push({ id, wsId, title: "Accueil", url: "", pinned: false, frozen: false, isPdf: false, back: [], fwd: [] });
@@ -1075,7 +1086,7 @@
 
     function exportBackup() {
       const blob = new Blob([JSON.stringify({
-        version: "1.5.6",
+        version: "1.5.7",
         workspaces: state.workspaces,
         bookmarks: state.bookmarks,
         notes: state.notes,
@@ -1296,7 +1307,7 @@
           <button class="sp-btn" style="width:100%;margin-bottom:6px" type="button" onclick="checkDesktopUpdates()">Vérifier les mises à jour</button>
           <div id="updateStatus" class="sp-row-sub" style="margin-bottom:12px;line-height:1.5">${esc(state.updateStatus || "Vérifie la dernière release GitHub (Windows / Linux).")}</div>
           <div class="sp-section-label">À propos</div>
-          <div class="sp-row-sub" style="line-height:1.6">Krono Browser Desktop v1.5.6<br/>Nelsius Studio · Tauri v2 + Rust</div>
+          <div class="sp-row-sub" style="line-height:1.6">Krono Browser Desktop v1.5.7<br/>Nelsius Studio · Tauri v2 + Rust</div>
         `;
         document.getElementById("themeSel").addEventListener("change", e => { state.theme = e.target.value; applyTheme(); persist(); });
         document.getElementById("searchSel").addEventListener("change", e => { state.searchEngine = e.target.value; persist(); });
@@ -1304,7 +1315,7 @@
     }
 
     async function checkDesktopUpdates() {
-      const CURRENT = "1.5.6";
+      const CURRENT = "1.5.7";
       state.updateStatus = "Vérification en cours…";
       renderSidePanel();
       try {

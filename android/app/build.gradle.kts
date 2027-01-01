@@ -12,8 +12,8 @@ android {
         applicationId = "com.krono.browser"
         minSdk = 26
         targetSdk = 35
-        versionCode = 29
-        versionName = "1.5.6"
+        versionCode = 30
+        versionName = "1.5.7"
     }
 
     signingConfigs {

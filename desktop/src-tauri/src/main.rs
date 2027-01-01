@@ -244,7 +244,7 @@ fn probe_http_headers(url: String) -> Result<String, String> {
     let _ = stream.set_write_timeout(Some(Duration::from_secs(4)));
 
     let req = format!(
-        "HEAD {path} HTTP/1.1\r\nHost: {host_port}\r\nUser-Agent: KronoBrowser/1.5.6\r\nConnection: close\r\n\r\n"
+        "HEAD {path} HTTP/1.1\r\nHost: {host_port}\r\nUser-Agent: KronoBrowser/1.5.7\r\nConnection: close\r\n\r\n"
     );
     stream
         .write_all(req.as_bytes())
