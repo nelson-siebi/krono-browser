@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="fr" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
@@ -371,6 +371,7 @@
     .dial-del:hover { color: var(--danger); }
     .dial-add { border-style: dashed; color: var(--ink-muted); }
 
+    .native-placeholder { display: none; flex: 1; align-items: center; justify-content: center; color: var(--ink-muted); font-family: var(--mono); font-size: 11.5px; }
     iframe.webframe, embed.pdfframe { width: 100%; height: 100%; border: none; background: #fff; display: none; flex: 1; }
 
     /* DevTools */
@@ -438,14 +439,14 @@
         <img src="krono-logo.png" alt="Krono" />
       </div>
       <button class="ws-pill" id="wsBadge" type="button" onclick="openSidePanel('workspaces')" title="Changer d'espace de travail">
-        <span id="wsBadgeText">Général</span>
+        <span id="wsBadgeText">GÃ©nÃ©ral</span>
       </button>
       <div class="tabs-scroll" id="tabStrip" role="tablist" aria-label="Onglets ouverts"></div>
       <button class="new-tab-btn" type="button" onclick="newTab()" title="Nouvel onglet (Ctrl+T)" aria-label="Nouvel onglet">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
       </button>
       <div class="tabbar-right">
-        <button class="net-badge" id="netBadge" type="button" onclick="checkConnection()" title="État réseau">
+        <button class="net-badge" id="netBadge" type="button" onclick="checkConnection()" title="Ã‰tat rÃ©seau">
           <span class="net-dot"></span>
           <span id="netStatus">En ligne</span>
         </button>
@@ -454,10 +455,10 @@
 
     <div class="toolbar">
       <div class="load-bar" id="loadBar"></div>
-      <button class="nav-btn" id="btnBack" type="button" onclick="goBack()" title="Précédent (Alt+←)" aria-label="Précédent">
+      <button class="nav-btn" id="btnBack" type="button" onclick="goBack()" title="PrÃ©cÃ©dent (Alt+â†)" aria-label="PrÃ©cÃ©dent">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
       </button>
-      <button class="nav-btn" id="btnFwd" type="button" onclick="goForward()" title="Suivant (Alt+→)" aria-label="Suivant">
+      <button class="nav-btn" id="btnFwd" type="button" onclick="goForward()" title="Suivant (Alt+â†’)" aria-label="Suivant">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
       </button>
       <button class="nav-btn" type="button" onclick="reloadTab()" title="Recharger (Ctrl+R)" aria-label="Recharger">
@@ -469,7 +470,7 @@
 
       <form class="omnibox" onsubmit="submitAddress(event)">
         <svg class="omni-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input id="addressInput" type="text" placeholder="Rechercher, ouvrir une URL ou un PDF…" autocomplete="off" spellcheck="false" />
+        <input id="addressInput" type="text" placeholder="Rechercher, ouvrir une URL ou un PDFâ€¦" autocomplete="off" spellcheck="false" />
         <button class="star-btn" id="btnBookmark" type="button" onclick="toggleBookmarkCurrent()" title="Favori (Ctrl+D)" aria-label="Favori">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
         </button>
@@ -479,13 +480,13 @@
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
         <span>Ctrl+K</span>
       </button>
-      <button class="pill-btn" id="btnSplit" type="button" onclick="toggleSplitView()" title="Écran partagé">
+      <button class="pill-btn" id="btnSplit" type="button" onclick="toggleSplitView()" title="Ã‰cran partagÃ©">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
         <span>Split</span>
       </button>
-      <button class="pill-btn" id="btnPin" type="button" onclick="toggleLongTask()" title="Épingler en tâche longue">
+      <button class="pill-btn" id="btnPin" type="button" onclick="toggleLongTask()" title="Ã‰pingler en tÃ¢che longue">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-        <span>Tâche</span>
+        <span>TÃ¢che</span>
       </button>
       <button class="pill-btn" id="btnMobile" type="button" onclick="toggleMobileMode()" title="Simulateur mobile (Ctrl+Shift+M)">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
@@ -501,25 +502,25 @@
         <div class="dropdown" id="appMenu">
           <button class="dd-item" type="button" onclick="newTab(); closeAppMenu();"><span>Nouvel onglet</span><span class="kbd">Ctrl+T</span></button>
           <button class="dd-item" type="button" onclick="openPalette(); closeAppMenu();"><span>Palette de commandes</span><span class="kbd">Ctrl+K</span></button>
-          <button class="dd-item" type="button" onclick="openPdfPicker(); closeAppMenu();"><span>Ouvrir un PDF local…</span><span class="kbd">.pdf</span></button>
-          <button class="dd-item" type="button" onclick="toggleSplitView(); closeAppMenu();"><span>Écran partagé</span><span class="kbd">Split</span></button>
+          <button class="dd-item" type="button" onclick="openPdfPicker(); closeAppMenu();"><span>Ouvrir un PDF localâ€¦</span><span class="kbd">.pdf</span></button>
+          <button class="dd-item" type="button" onclick="toggleSplitView(); closeAppMenu();"><span>Ã‰cran partagÃ©</span><span class="kbd">Split</span></button>
           <button class="dd-item" type="button" onclick="freezeOtherTabs(); closeAppMenu();"><span>Geler les autres onglets</span><span class="kbd">0 Mo</span></button>
           <div class="dd-sep"></div>
           <button class="dd-item" type="button" onclick="openSidePanel('workspaces'); closeAppMenu();"><span>Espaces de travail</span><span class="kbd">WS</span></button>
           <button class="dd-item" type="button" onclick="openSidePanel('bookmarks'); closeAppMenu();"><span>Favoris &amp; import</span><span class="kbd">Ctrl+Shift+B</span></button>
           <button class="dd-item" type="button" onclick="openSidePanel('history'); closeAppMenu();"><span>Historique</span><span class="kbd">Ctrl+H</span></button>
-          <button class="dd-item" type="button" onclick="openSidePanel('downloads'); closeAppMenu();"><span>Téléchargements IDM</span><span class="kbd">Ctrl+J</span></button>
+          <button class="dd-item" type="button" onclick="openSidePanel('downloads'); closeAppMenu();"><span>TÃ©lÃ©chargements IDM</span><span class="kbd">Ctrl+J</span></button>
           <button class="dd-item" type="button" onclick="openSidePanel('vault'); closeAppMenu();"><span>Coffre mots de passe</span><span class="kbd">AES-GCM</span></button>
-          <button class="dd-item" type="button" onclick="openSidePanel('security'); closeAppMenu();"><span>Sécurité / Réseau</span><span class="kbd">Kali</span></button>
+          <button class="dd-item" type="button" onclick="openSidePanel('security'); closeAppMenu();"><span>SÃ©curitÃ© / RÃ©seau</span><span class="kbd">Kali</span></button>
           <div class="dd-sep"></div>
-          <button class="dd-item" type="button" onclick="openDefaultApps(); closeAppMenu();"><span>Définir par défaut…</span><span class="kbd">OS</span></button>
-          <button class="dd-item" type="button" onclick="openSidePanel('settings'); closeAppMenu();"><span>Paramètres &amp; backup</span><span class="kbd">v1.5.5</span></button>
+          <button class="dd-item" type="button" onclick="openDefaultApps(); closeAppMenu();"><span>DÃ©finir par dÃ©fautâ€¦</span><span class="kbd">OS</span></button>
+          <button class="dd-item" type="button" onclick="openSidePanel('settings'); closeAppMenu();"><span>ParamÃ¨tres &amp; backup</span><span class="kbd">v1.5.5</span></button>
         </div>
       </div>
     </div>
 
     <div class="main">
-      <nav class="rail" aria-label="Outils latéraux">
+      <nav class="rail" aria-label="Outils latÃ©raux">
         <div class="rail-group">
           <button class="rail-btn" data-panel="workspaces" type="button" onclick="toggleSidePanel('workspaces')" title="Espaces & onglets" aria-label="Espaces">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
@@ -530,21 +531,21 @@
           <button class="rail-btn" data-panel="history" type="button" onclick="toggleSidePanel('history')" title="Historique (Ctrl+H)" aria-label="Historique">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
           </button>
-          <button class="rail-btn" data-panel="downloads" type="button" onclick="toggleSidePanel('downloads')" title="Téléchargements IDM (Ctrl+J)" aria-label="Téléchargements">
+          <button class="rail-btn" data-panel="downloads" type="button" onclick="toggleSidePanel('downloads')" title="TÃ©lÃ©chargements IDM (Ctrl+J)" aria-label="TÃ©lÃ©chargements">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           </button>
         </div>
         <div class="rail-group">
-          <button class="rail-btn" data-panel="atelier" type="button" onclick="toggleSidePanel('atelier')" title="Atelier (Coffre, Sécurité, Notes)" aria-label="Atelier">
+          <button class="rail-btn" data-panel="atelier" type="button" onclick="toggleSidePanel('atelier')" title="Atelier (Coffre, SÃ©curitÃ©, Notes)" aria-label="Atelier">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3 7h7l-5.5 4 2 7L12 16l-6.5 4 2-7L2 9h7z"/></svg>
           </button>
-          <button class="rail-btn" data-panel="settings" type="button" onclick="toggleSidePanel('settings')" title="Paramètres & navigateur par défaut" aria-label="Paramètres">
+          <button class="rail-btn" data-panel="settings" type="button" onclick="toggleSidePanel('settings')" title="ParamÃ¨tres & navigateur par dÃ©faut" aria-label="ParamÃ¨tres">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           </button>
         </div>
       </nav>
 
-      <aside class="side-panel" id="sidePanel" aria-label="Panneau latéral">
+      <aside class="side-panel" id="sidePanel" aria-label="Panneau latÃ©ral">
         <div class="sp-head">
           <span class="sp-title" id="spTitle">Espaces</span>
           <button class="nav-btn" type="button" onclick="closeSidePanel()" aria-label="Fermer">
@@ -556,7 +557,7 @@
 
       <section class="viewport-wrap">
         <div class="context-bar" id="contextBar">
-          <span id="contextBarText">Affichage intégré — certains sites bloquent iframe via X-Frame-Options.</span>
+          <span id="contextBarText">Affichage intÃ©grÃ© â€” certains sites bloquent iframe via X-Frame-Options.</span>
           <div style="display:flex;gap:6px">
             <button class="mini-btn" type="button" onclick="window.print()">Imprimer / PDF</button>
             <button class="mini-btn" type="button" onclick="openExternalCurrent()">Ouvrir hors cadre</button>
@@ -566,9 +567,9 @@
         <div class="device-bar" id="deviceBar">
           <span>Format</span>
           <select id="devicePreset" onchange="applyDevicePreset()">
-            <option value="390x844">Smartphone (390 × 844)</option>
-            <option value="412x915">Grand mobile (412 × 915)</option>
-            <option value="768x1024">Tablette (768 × 1024)</option>
+            <option value="390x844">Smartphone (390 Ã— 844)</option>
+            <option value="412x915">Grand mobile (412 Ã— 915)</option>
+            <option value="768x1024">Tablette (768 Ã— 1024)</option>
           </select>
           <button class="mini-btn" type="button" onclick="rotateDevice()">Pivoter</button>
           <button class="mini-btn" type="button" onclick="toggleMobileMode()">Quitter</button>
@@ -584,22 +585,23 @@
                 </div>
                 <div class="start-clock">
                   <div class="start-time" id="startTime">--:--</div>
-                  <div class="start-date" id="startDate">—</div>
+                  <div class="start-date" id="startDate">â€”</div>
                 </div>
               </div>
 
               <form class="hero-search" onsubmit="submitHeroSearch(event)">
-                <input id="heroInput" type="text" placeholder="Rechercher ou ouvrir une URL…" autocomplete="off" />
+                <input id="heroInput" type="text" placeholder="Rechercher ou ouvrir une URLâ€¦" autocomplete="off" />
                 <button type="submit">Aller</button>
               </form>
 
               <div class="dial-header">
-                <span>Accès rapides</span>
+                <span>AccÃ¨s rapides</span>
                 <button class="mini-btn" type="button" onclick="openPdfPicker()">Ouvrir un PDF local</button>
               </div>
               <div class="speed-dial" id="speedDial"></div>
             </div>
 
+            <div class="native-placeholder" id="nativePlaceholder">Webview native Tauri v2 active</div>
             <iframe id="webFrame" class="webframe" title="Contenu web" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
             <embed id="pdfFrame" class="pdfframe" type="application/pdf" />
           </div>
@@ -608,14 +610,14 @@
             <form class="split-bar" onsubmit="submitSplitUrl(event)">
               <input id="splitInput" type="text" placeholder="URL secondaire (ex: https://fr.wikipedia.org)" autocomplete="off" />
               <button class="mini-btn" type="submit">Aller</button>
-              <button class="mini-btn" type="button" onclick="toggleSplitView()">×</button>
+              <button class="mini-btn" type="button" onclick="toggleSplitView()">Ã—</button>
             </form>
-            <iframe id="splitFrame" class="webframe" style="display:block" title="Écran partagé" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+            <iframe id="splitFrame" class="webframe" style="display:block" title="Ã‰cran partagÃ©" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
           </div>
         </div>
       </section>
 
-      <aside class="devtools" id="devTools" aria-label="Outils développeur">
+      <aside class="devtools" id="devTools" aria-label="Outils dÃ©veloppeur">
         <div class="dt-head">
           <div class="dt-tabs">
             <button class="dt-tab active" data-panel="console" type="button" onclick="switchDevTab('console')">Console</button>
@@ -635,15 +637,15 @@
     </div>
 
     <footer class="statusbar">
-      <span id="statusText">Prêt</span>
-      <span id="statusMeta">Général · 1 actif · v1.5.5</span>
+      <span id="statusText">PrÃªt</span>
+      <span id="statusMeta">GÃ©nÃ©ral Â· 1 actif Â· v1.5.5</span>
     </footer>
   </div>
 
   <!-- Command Palette (Ctrl+K) -->
   <div class="palette-backdrop" id="paletteBackdrop" onclick="if(event.target===this) closePalette()">
     <div class="palette" role="dialog" aria-label="Palette de commandes">
-      <input id="paletteInput" type="text" placeholder="Rechercher un onglet, favori, espace ou action…" autocomplete="off" />
+      <input id="paletteInput" type="text" placeholder="Rechercher un onglet, favori, espace ou actionâ€¦" autocomplete="off" />
       <div class="palette-list" id="paletteList"></div>
     </div>
   </div>
@@ -654,9 +656,47 @@
   <input id="importBackupInput" type="file" accept="application/json,.json" style="display:none" />
 
   <script>
+    const IS_TAURI = Boolean(window.__TAURI__?.core?.invoke);
+    const tauriInvoke = (cmd, args = {}) => window.__TAURI__.core.invoke(cmd, args);
+    function stageRect() {
+      const r = document.getElementById("viewportStage").getBoundingClientRect();
+      return { x: r.left, y: r.top, width: Math.max(120, r.width), height: Math.max(120, r.height) };
+    }
+    function isNativeUrl(url) { return IS_TAURI && Boolean(url) && !url.startsWith("blob:"); }
+    async function syncNativeWebviews(forceNavigate = false) {
+      if (!IS_TAURI) return;
+      const tab = getActiveTab();
+      try {
+        await tauriInvoke("tab_hide_all");
+        if (state.overlayOpen) return;
+        if (isNativeUrl(tab.url)) {
+          const rect = stageRect();
+          if (!tab.mounted || forceNavigate) {
+            await tauriInvoke("tab_open_or_navigate", {
+              tabId: String(tab.id), url: tab.url,
+              x: rect.x, y: rect.y, width: rect.width, height: rect.height, userAgent: null
+            });
+            tab.mounted = true;
+          } else {
+            await tauriInvoke("tab_set_bounds", { tabId: String(tab.id), x: rect.x, y: rect.y, width: rect.width, height: rect.height });
+            await tauriInvoke("tab_show", { tabId: String(tab.id) });
+          }
+        }
+      } catch (err) { logConsole("err", "Webview native : " + err); }
+    }
+    function scheduleBoundsSync() {
+      if (!IS_TAURI || state.overlayOpen) return;
+      requestAnimationFrame(() => {
+        const tab = getActiveTab();
+        if (isNativeUrl(tab.url) && tab.mounted) {
+          const r = stageRect();
+          tauriInvoke("tab_set_bounds", { tabId: String(tab.id), x: r.x, y: r.y, width: r.width, height: r.height }).catch(() => {});
+        }
+      });
+    }
     const STORAGE_KEY = "krono_desktop_state_v160";
     const DEFAULT_WORKSPACES = [
-      { id: "general", name: "Général" },
+      { id: "general", name: "GÃ©nÃ©ral" },
       { id: "dev", name: "Dev" },
       { id: "colab", name: "Colab / IA" }
     ];
@@ -674,7 +714,7 @@
       brave: { label: "Brave Search", template: "https://search.brave.com/search?q=" }
     };
     const UA_PRESETS = {
-      desktop: "Desktop (par défaut)",
+      desktop: "Desktop (par dÃ©faut)",
       android: "Android Mobile",
       iphone: "iPhone Safari",
       kali: "Kali / curl audit"
@@ -713,8 +753,8 @@
       devToolsOpen: false,
       devTab: "console",
       logs: [
-        { level: "info", text: "Krono Desktop v1.5.5 initialisé — Nelsius Studio" },
-        { level: "info", text: "Ctrl+K : palette de commandes · Ctrl+J : IDM · F12 : DevTools" }
+        { level: "info", text: "Krono Desktop v1.5.5 initialisÃ© â€” Nelsius Studio" },
+        { level: "info", text: "Ctrl+K : palette de commandes Â· Ctrl+J : IDM Â· F12 : DevTools" }
       ],
       network: []
     };
@@ -760,7 +800,7 @@
     }
     function applyTheme() { document.documentElement.setAttribute("data-theme", state.theme); }
     function setStatus(msg) { document.getElementById("statusText").textContent = msg; }
-    function copyText(txt) { navigator.clipboard?.writeText(txt).then(() => setStatus("Copié dans le presse-papiers")); }
+    function copyText(txt) { navigator.clipboard?.writeText(txt).then(() => setStatus("CopiÃ© dans le presse-papiers")); }
 
     function updateClock() {
       const now = new Date();
@@ -790,7 +830,7 @@
       return (SEARCH_ENGINES[state.searchEngine] || SEARCH_ENGINES.google).template + encodeURIComponent(s);
     }
 
-    /* ── Render ──────────────────────────────────────────────────────────── */
+    /* â”€â”€ Render â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
     function renderTabs() {
       const list = wsTabs();
       document.getElementById("tabStrip").innerHTML = list.map(t => {
@@ -811,7 +851,7 @@
     function renderSpeedDial() {
       const cards = state.bookmarks.map(b => `
         <div class="dial-card" onclick="openUrl('${esc(b.url)}')">
-          <button class="dial-del" type="button" onclick="event.stopPropagation(); removeBookmark('${esc(b.id)}')" title="Supprimer">×</button>
+          <button class="dial-del" type="button" onclick="event.stopPropagation(); removeBookmark('${esc(b.id)}')" title="Supprimer">Ã—</button>
           <div class="dial-mono">${esc(b.code || initialsOf(b.title))}</div>
           <div class="dial-label">${esc(b.title)}</div>
         </div>`).join("");
@@ -829,7 +869,7 @@
 
       const wsBadge = document.getElementById("wsBadge");
       wsBadge.classList.toggle("private", state.privateMode);
-      document.getElementById("wsBadgeText").textContent = state.privateMode ? "Privé" : getActiveWs().name;
+      document.getElementById("wsBadgeText").textContent = state.privateMode ? "PrivÃ©" : getActiveWs().name;
 
       document.getElementById("addressInput").value = tab.url.startsWith("blob:") ? tab.title : tab.url;
       document.getElementById("btnBack").disabled = !tab.back.length;
@@ -843,27 +883,32 @@
       const pdf = document.getElementById("pdfFrame");
       const ctx = document.getElementById("contextBar");
 
+      const nativePh = document.getElementById("nativePlaceholder");
       if (!tab.url) {
-        start.style.display = "block"; frame.style.display = "none"; pdf.style.display = "none"; ctx.classList.remove("visible");
+        start.style.display = "block"; frame.style.display = "none"; pdf.style.display = "none"; if (nativePh) nativePh.style.display = "none"; ctx.classList.remove("visible");
+      } else if (isNativeUrl(tab.url)) {
+        start.style.display = "none"; frame.style.display = "none"; pdf.style.display = "none"; if (nativePh) nativePh.style.display = "flex"; ctx.classList.remove("visible");
       } else if (tab.isPdf || /\.pdf($|\?)/i.test(tab.url)) {
-        start.style.display = "none"; frame.style.display = "none"; pdf.style.display = "block"; ctx.classList.add("visible");
+        start.style.display = "none"; frame.style.display = "none"; if (nativePh) nativePh.style.display = "none"; pdf.style.display = "block"; ctx.classList.add("visible");
         document.getElementById("contextBarText").textContent = "Lecteur PDF intégré — zoom, impression et téléchargement disponibles.";
         if (pdf.getAttribute("src") !== tab.url) pdf.setAttribute("src", tab.url);
       } else {
-        start.style.display = "none"; pdf.style.display = "none"; frame.style.display = "block"; ctx.classList.add("visible");
+        start.style.display = "none"; pdf.style.display = "none"; if (nativePh) nativePh.style.display = "none"; frame.style.display = "block"; ctx.classList.add("visible");
         document.getElementById("contextBarText").textContent = "Affichage intégré — certains sites bloquent iframe via X-Frame-Options.";
         if (frame.getAttribute("src") !== tab.url) frame.setAttribute("src", tab.url);
       }
+      syncNativeWebviews(false);
 
       const pinned = state.tabs.filter(t => t.pinned).length;
       const frozen = state.tabs.filter(t => t.frozen).length;
-      document.getElementById("statusMeta").textContent = `${getActiveWs().name} · ${state.tabs.length - frozen} actif(s) · ${pinned} épinglé(s) · ${frozen} gelé(s) · v1.5.5`;
+      document.getElementById("statusMeta").textContent = `${getActiveWs().name} Â· ${state.tabs.length - frozen} actif(s) Â· ${pinned} Ã©pinglÃ©(s) Â· ${frozen} gelÃ©(s) Â· v1.5.5`;
 
       renderTabs();
       renderSpeedDial();
       if (state.sidePanel) renderSidePanel();
       if (state.devToolsOpen) renderDevTools();
       persist();
+      syncNativeWebviews(true);
     }
 
     function openUrl(raw, push = true, isPdf = false) {
@@ -882,11 +927,11 @@
       state.network.unshift({ method: "GET", url, time: new Date().toLocaleTimeString("fr-FR") });
       if (state.trackerBlock && /(doubleclick|google-analytics|facebook\.net|adservice)/i.test(url)) {
         state.blockedCount += 1;
-        setStatus("Traqueur détecté (compteur incrémenté)");
+        setStatus("Traqueur dÃ©tectÃ© (compteur incrÃ©mentÃ©)");
       } else {
         setStatus(`Chargement : ${tab.title}`);
       }
-      logConsole("info", `Navigation → ${url}`);
+      logConsole("info", `Navigation â†’ ${url}`);
       flashLoadBar();
       render();
     }
@@ -912,17 +957,17 @@
       if (state.activeId === id) state.activeId = (list[Math.min(idx, list.length - 1)] || state.tabs[0]).id;
       render();
     }
-    function toggleLongTask() { const t = getActiveTab(); t.pinned = !t.pinned; setStatus(t.pinned ? "Épinglé en tâche longue" : "Épinglage retiré"); render(); }
+    function toggleLongTask() { const t = getActiveTab(); t.pinned = !t.pinned; setStatus(t.pinned ? "Ã‰pinglÃ© en tÃ¢che longue" : "Ã‰pinglage retirÃ©"); render(); }
     function freezeOtherTabs() {
       let c = 0;
       state.tabs.forEach(t => { if (t.id !== state.activeId && !t.pinned && t.url && !t.frozen) { t.frozen = true; c++; } });
-      setStatus(c ? `${c} onglet(s) gelé(s) à 0 Mo` : "Aucun autre onglet à geler");
+      setStatus(c ? `${c} onglet(s) gelÃ©(s) Ã  0 Mo` : "Aucun autre onglet Ã  geler");
       render();
     }
     function freezeWorkspace(wsId) {
       let c = 0;
       state.tabs.forEach(t => { if (t.wsId === wsId && t.id !== state.activeId && !t.pinned && t.url && !t.frozen) { t.frozen = true; c++; } });
-      setStatus(`Espace gelé : ${c} onglet(s) à 0 Mo`);
+      setStatus(`Espace gelÃ© : ${c} onglet(s) Ã  0 Mo`);
       render();
     }
     function switchWorkspace(wsId) {
@@ -950,9 +995,9 @@
 
     async function openDefaultApps() {
       if (window.__TAURI__?.core?.invoke) {
-        try { await window.__TAURI__.core.invoke("open_default_apps_settings"); setStatus("Paramètres Applications par défaut ouverts"); return; } catch (e) { setStatus(String(e)); return; }
+        try { await window.__TAURI__.core.invoke("open_default_apps_settings"); setStatus("ParamÃ¨tres Applications par dÃ©faut ouverts"); return; } catch (e) { setStatus(String(e)); return; }
       }
-      setStatus("Disponible dans l'app installée (Windows / Ubuntu / Kali).");
+      setStatus("Disponible dans l'app installÃ©e (Windows / Ubuntu / Kali).");
     }
 
     function openPdfPicker() { document.getElementById("pdfFileInput").click(); }
@@ -968,7 +1013,7 @@
       e.target.value = "";
     });
 
-    /* ── Split View ──────────────────────────────────────────────────────── */
+    /* â”€â”€ Split View â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
     function toggleSplitView() {
       state.splitOpen = !state.splitOpen;
       document.getElementById("splitPane").classList.toggle("open", state.splitOpen);
@@ -980,13 +1025,13 @@
       if (url) document.getElementById("splitFrame").setAttribute("src", url);
     }
 
-    /* ── Bookmarks & Import/Export ───────────────────────────────────────── */
+    /* â”€â”€ Bookmarks & Import/Export â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
     function toggleBookmarkCurrent() {
       const tab = getActiveTab();
       if (!tab.url || tab.url.startsWith("blob:")) { addBookmarkPrompt(); return; }
       const idx = state.bookmarks.findIndex(b => b.url === tab.url);
-      if (idx >= 0) { state.bookmarks.splice(idx, 1); setStatus("Favori retiré"); }
-      else { state.bookmarks.push({ id: "b" + Date.now(), title: tab.title, url: tab.url, code: initialsOf(tab.title) }); setStatus("Ajouté aux favoris"); }
+      if (idx >= 0) { state.bookmarks.splice(idx, 1); setStatus("Favori retirÃ©"); }
+      else { state.bookmarks.push({ id: "b" + Date.now(), title: tab.title, url: tab.url, code: initialsOf(tab.title) }); setStatus("AjoutÃ© aux favoris"); }
       render();
     }
     function addBookmarkPrompt() {
@@ -1013,7 +1058,7 @@
         state.bookmarks.push({ id: "imp_" + Date.now() + "_" + added, title, url: href, code: initialsOf(title) });
         added++;
       });
-      setStatus(`${added} favori(s) importé(s)`);
+      setStatus(`${added} favori(s) importÃ©(s)`);
       render();
       e.target.value = "";
     });
@@ -1031,7 +1076,7 @@
       a.href = URL.createObjectURL(blob);
       a.download = "krono-backup.json";
       a.click();
-      setStatus("Sauvegarde krono-backup.json exportée");
+      setStatus("Sauvegarde krono-backup.json exportÃ©e");
     }
     document.getElementById("importBackupInput").addEventListener("change", async e => {
       const f = e.target.files?.[0];
@@ -1043,13 +1088,13 @@
         if (typeof data.notes === "string") state.notes = data.notes;
         if (data.theme === "light" || data.theme === "dark") { state.theme = data.theme; applyTheme(); }
         if (data.searchEngine && SEARCH_ENGINES[data.searchEngine]) state.searchEngine = data.searchEngine;
-        setStatus("Sauvegarde restaurée");
+        setStatus("Sauvegarde restaurÃ©e");
         render();
       } catch { setStatus("Fichier JSON invalide"); }
       e.target.value = "";
     });
 
-    /* ── Encrypted Local Vault (WebCrypto PBKDF2 + AES-GCM) ──────────────── */
+    /* â”€â”€ Encrypted Local Vault (WebCrypto PBKDF2 + AES-GCM) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
     async function deriveKey(password, salt) {
       const enc = new TextEncoder();
       const base = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveKey"]);
@@ -1080,16 +1125,16 @@
         vaultKeyCache = pw;
         state.vaultEncrypted = await encryptVault([], pw);
         persist();
-        setStatus("Coffre créé et chiffré (AES-GCM)");
+        setStatus("Coffre crÃ©Ã© et chiffrÃ© (AES-GCM)");
         renderSidePanel();
         return;
       }
       try {
         state.vaultUnlocked = await decryptVault(state.vaultEncrypted, pw);
         vaultKeyCache = pw;
-        setStatus("Coffre déverrouillé");
+        setStatus("Coffre dÃ©verrouillÃ©");
         renderSidePanel();
-      } catch { setStatus("Mot de passe maître incorrect"); }
+      } catch { setStatus("Mot de passe maÃ®tre incorrect"); }
     }
     async function addVaultEntry() {
       const site = document.getElementById("vSite")?.value.trim();
@@ -1110,17 +1155,17 @@
     }
     function lockVault() { state.vaultUnlocked = null; vaultKeyCache = null; renderSidePanel(); }
 
-    /* ── Side Panels ─────────────────────────────────────────────────────── */
+    /* â”€â”€ Side Panels â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
     const PANEL_TITLES = {
       workspaces: "Espaces & onglets",
       bookmarks: "Favoris & import",
       history: "Historique",
-      downloads: "Téléchargements IDM",
+      downloads: "TÃ©lÃ©chargements IDM",
       atelier: "Atelier Krono",
       vault: "Coffre mots de passe",
-      security: "Sécurité & réseau",
+      security: "SÃ©curitÃ© & rÃ©seau",
       notes: "Notes rapides",
-      settings: "Paramètres"
+      settings: "ParamÃ¨tres"
     };
     function toggleSidePanel(p) { if (state.sidePanel === p) closeSidePanel(); else openSidePanel(p); }
     function openSidePanel(p) {
@@ -1155,8 +1200,8 @@
           }).join("")}
           <div class="sp-section-label">Onglets de ${esc(getActiveWs().name)}</div>
           ${wsTabs().map(t => `<div class="sp-row" onclick="selectTab(${t.id})">
-            <div class="sp-row-info"><div class="sp-row-title">${esc(t.title)}</div><div class="sp-row-sub">${t.pinned ? "Tâche longue" : (t.frozen ? "Gelé · 0 Mo" : (t.url || "krono://start"))}</div></div>
-            <button class="mini-btn" type="button" onclick="event.stopPropagation(); closeTab(${t.id})">×</button>
+            <div class="sp-row-info"><div class="sp-row-title">${esc(t.title)}</div><div class="sp-row-sub">${t.pinned ? "TÃ¢che longue" : (t.frozen ? "GelÃ© Â· 0 Mo" : (t.url || "krono://start"))}</div></div>
+            <button class="mini-btn" type="button" onclick="event.stopPropagation(); closeTab(${t.id})">Ã—</button>
           </div>`).join("")}
         `;
       } else if (state.sidePanel === "bookmarks") {
@@ -1167,14 +1212,14 @@
           </div>
           ${state.bookmarks.length ? state.bookmarks.map(b => `<div class="sp-row" onclick="openUrl('${esc(b.url)}')">
             <div class="sp-row-info"><div class="sp-row-title">${esc(b.title)}</div><div class="sp-row-sub">${esc(b.url)}</div></div>
-            <button class="mini-btn" type="button" onclick="event.stopPropagation(); removeBookmark('${esc(b.id)}')">×</button>
+            <button class="mini-btn" type="button" onclick="event.stopPropagation(); removeBookmark('${esc(b.id)}')">Ã—</button>
           </div>`).join("") : `<div class="empty-msg">Aucun favori.</div>`}
         `;
       } else if (state.sidePanel === "history") {
         body.innerHTML = `
           ${state.history.length ? `<button class="sp-btn" style="width:100%;margin-bottom:10px" type="button" onclick="state.history=[]; persist(); renderSidePanel();">Effacer l'historique</button>` : ""}
           ${state.history.length ? state.history.map(h => `<div class="sp-row" onclick="openUrl('${esc(h.url)}')">
-            <div class="sp-row-info"><div class="sp-row-title">${esc(h.title)}</div><div class="sp-row-sub">${esc(new Date(h.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }))} · ${esc(h.url)}</div></div>
+            <div class="sp-row-info"><div class="sp-row-title">${esc(h.title)}</div><div class="sp-row-sub">${esc(new Date(h.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }))} Â· ${esc(h.url)}</div></div>
           </div>`).join("") : `<div class="empty-msg">Historique vide.</div>`}
         `;
       } else if (state.sidePanel === "downloads") {
@@ -1187,40 +1232,40 @@
         `;
       } else if (state.sidePanel === "atelier") {
         body.innerHTML = `
-          <div class="sp-row-sub" style="margin-bottom:12px;line-height:1.5">Outils avancés regroupés ici pour garder la barre latérale épurée.</div>
+          <div class="sp-row-sub" style="margin-bottom:12px;line-height:1.5">Outils avancÃ©s regroupÃ©s ici pour garder la barre latÃ©rale Ã©purÃ©e.</div>
           <div class="sp-row" style="margin-bottom:8px" onclick="openSidePanel('vault')">
-            <div class="sp-row-info"><div class="sp-row-title">Coffre mots de passe</div><div class="sp-row-sub">Stockage local chiffré AES-GCM</div></div>
+            <div class="sp-row-info"><div class="sp-row-title">Coffre mots de passe</div><div class="sp-row-sub">Stockage local chiffrÃ© AES-GCM</div></div>
           </div>
           <div class="sp-row" style="margin-bottom:8px" onclick="openSidePanel('security')">
-            <div class="sp-row-info"><div class="sp-row-title">Sécurité & réseau</div><div class="sp-row-sub">Traqueurs, en-têtes HTTP, User-Agent, proxy</div></div>
+            <div class="sp-row-info"><div class="sp-row-title">SÃ©curitÃ© & rÃ©seau</div><div class="sp-row-sub">Traqueurs, en-tÃªtes HTTP, User-Agent, proxy</div></div>
           </div>
           <div class="sp-row" style="margin-bottom:8px" onclick="openSidePanel('notes')">
             <div class="sp-row-info"><div class="sp-row-title">Notes rapides</div><div class="sp-row-sub">Commandes, URL, extraits locaux</div></div>
           </div>
           <div class="sp-section-label">Astuce</div>
-          <div class="sp-row-sub" style="line-height:1.5">Utilise <strong>Ctrl+K</strong> pour accéder instantanément à n’importe quel outil ou onglet.</div>
+          <div class="sp-row-sub" style="line-height:1.5">Utilise <strong>Ctrl+K</strong> pour accÃ©der instantanÃ©ment Ã  nâ€™importe quel outil ou onglet.</div>
         `;
       } else if (state.sidePanel === "vault") {
         if (!state.vaultUnlocked) {
           body.innerHTML = `
-            <div class="sp-row-sub" style="margin-bottom:12px;line-height:1.5">${state.vaultEncrypted ? "Saisissez votre mot de passe maître pour déchiffrer le coffre local (AES-GCM)." : "Créez un mot de passe maître pour initialiser votre coffre chiffré local."}</div>
-            <div class="field"><label for="vaultMasterPw">Mot de passe maître</label><input id="vaultMasterPw" class="sp-input" type="password" placeholder="••••••••" /></div>
-            <button class="sp-btn sp-btn-amber" style="width:100%" type="button" onclick="unlockVault()">${state.vaultEncrypted ? "Déverrouiller" : "Créer le coffre"}</button>
+            <div class="sp-row-sub" style="margin-bottom:12px;line-height:1.5">${state.vaultEncrypted ? "Saisissez votre mot de passe maÃ®tre pour dÃ©chiffrer le coffre local (AES-GCM)." : "CrÃ©ez un mot de passe maÃ®tre pour initialiser votre coffre chiffrÃ© local."}</div>
+            <div class="field"><label for="vaultMasterPw">Mot de passe maÃ®tre</label><input id="vaultMasterPw" class="sp-input" type="password" placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢" /></div>
+            <button class="sp-btn sp-btn-amber" style="width:100%" type="button" onclick="unlockVault()">${state.vaultEncrypted ? "DÃ©verrouiller" : "CrÃ©er le coffre"}</button>
           `;
         } else {
           body.innerHTML = `
             <div class="sp-btn-row"><button class="sp-btn" type="button" onclick="lockVault()">Verrouiller</button></div>
             <div class="field"><input id="vSite" class="sp-input" placeholder="Site (ex: github.com)" style="margin-bottom:6px" /><input id="vUser" class="sp-input" placeholder="Identifiant" style="margin-bottom:6px" /><input id="vPass" class="sp-input" type="password" placeholder="Mot de passe" style="margin-bottom:6px" /><button class="sp-btn sp-btn-amber" style="width:100%" type="button" onclick="addVaultEntry()">Enregistrer</button></div>
-            <div class="sp-section-label">Entrées (${state.vaultUnlocked.length})</div>
-            ${state.vaultUnlocked.map(v => `<div class="sp-row"><div class="sp-row-info"><div class="sp-row-title">${esc(v.site)}</div><div class="sp-row-sub">${esc(v.user || "—")}</div></div><button class="mini-btn" type="button" onclick="copyText('${esc(v.pass)}')">Copier</button><button class="mini-btn" type="button" onclick="deleteVaultEntry('${esc(v.id)}')">×</button></div>`).join("")}
+            <div class="sp-section-label">EntrÃ©es (${state.vaultUnlocked.length})</div>
+            ${state.vaultUnlocked.map(v => `<div class="sp-row"><div class="sp-row-info"><div class="sp-row-title">${esc(v.site)}</div><div class="sp-row-sub">${esc(v.user || "â€”")}</div></div><button class="mini-btn" type="button" onclick="copyText('${esc(v.pass)}')">Copier</button><button class="mini-btn" type="button" onclick="deleteVaultEntry('${esc(v.id)}')">Ã—</button></div>`).join("")}
           `;
         }
       } else if (state.sidePanel === "security") {
         body.innerHTML = `
           <div class="field"><label for="uaSel">Profil User-Agent</label><select id="uaSel" class="sp-select">${Object.entries(UA_PRESETS).map(([k, v]) => `<option value="${k}" ${state.uaPreset === k ? "selected" : ""}>${v}</option>`).join("")}</select></div>
           <div class="field"><label for="proxyIn">Proxy SOCKS5 / HTTP (CLI)</label><input id="proxyIn" class="sp-input" placeholder="socks5://127.0.0.1:9050 ou http://127.0.0.1:8080" value="${esc(state.proxyUrl)}" /></div>
-          <div class="sp-row" style="margin-bottom:8px" onclick="state.trackerBlock=!state.trackerBlock; persist(); renderSidePanel();"><div class="sp-row-info"><div class="sp-row-title">Bloqueur de traqueurs</div><div class="sp-row-sub">${state.trackerBlock ? "Actif" : "Désactivé"} · ${state.blockedCount} bloqué(s)</div></div></div>
-          <div class="sp-section-label">Inspection d'en-têtes HTTP</div>
+          <div class="sp-row" style="margin-bottom:8px" onclick="state.trackerBlock=!state.trackerBlock; persist(); renderSidePanel();"><div class="sp-row-info"><div class="sp-row-title">Bloqueur de traqueurs</div><div class="sp-row-sub">${state.trackerBlock ? "Actif" : "DÃ©sactivÃ©"} Â· ${state.blockedCount} bloquÃ©(s)</div></div></div>
+          <div class="sp-section-label">Inspection d'en-tÃªtes HTTP</div>
           <div class="field"><input id="hdrUrl" class="sp-input" placeholder="http://example.com" value="${esc(getActiveTab().url.startsWith("http://") ? getActiveTab().url : "http://example.com")}" /></div>
           <button class="sp-btn sp-btn-amber" style="width:100%" type="button" onclick="inspectHeaders()">Inspecter HEAD (TCP)</button>
           ${state.lastHeaders ? `<pre class="pre-box">${esc(state.lastHeaders)}</pre>` : ""}
@@ -1228,20 +1273,20 @@
         document.getElementById("uaSel").addEventListener("change", e => { state.uaPreset = e.target.value; persist(); });
         document.getElementById("proxyIn").addEventListener("change", e => { state.proxyUrl = e.target.value.trim(); persist(); });
       } else if (state.sidePanel === "notes") {
-        body.innerHTML = `<div class="field"><label for="quickNotes">Notes locales</label><textarea id="quickNotes" class="sp-textarea" placeholder="Commandes, URL, extraits…">${esc(state.notes)}</textarea></div>`;
+        body.innerHTML = `<div class="field"><label for="quickNotes">Notes locales</label><textarea id="quickNotes" class="sp-textarea" placeholder="Commandes, URL, extraitsâ€¦">${esc(state.notes)}</textarea></div>`;
         document.getElementById("quickNotes").addEventListener("input", e => { state.notes = e.target.value; persist(); });
       } else if (state.sidePanel === "settings") {
         body.innerHTML = `
-          <button class="sp-btn sp-btn-amber" style="width:100%;margin-bottom:14px" type="button" onclick="openDefaultApps()">Définir comme navigateur par défaut</button>
+          <button class="sp-btn sp-btn-amber" style="width:100%;margin-bottom:14px" type="button" onclick="openDefaultApps()">DÃ©finir comme navigateur par dÃ©faut</button>
           <div class="field"><label for="themeSel">Apparence</label><select id="themeSel" class="sp-select"><option value="dark" ${state.theme === "dark" ? "selected" : ""}>Carbon Graphite (sombre)</option><option value="light" ${state.theme === "light" ? "selected" : ""}>Ardoise claire</option></select></div>
           <div class="field"><label for="searchSel">Moteur de recherche</label><select id="searchSel" class="sp-select">${Object.entries(SEARCH_ENGINES).map(([k, v]) => `<option value="${k}" ${state.searchEngine === k ? "selected" : ""}>${v.label}</option>`).join("")}</select></div>
           <div class="sp-section-label">Sauvegarde / Synchronisation portable</div>
           <div class="sp-btn-row"><button class="sp-btn" type="button" onclick="exportBackup()">Exporter JSON</button><button class="sp-btn" type="button" onclick="document.getElementById('importBackupInput').click()">Importer JSON</button></div>
-          <div class="sp-section-label">Mises à jour</div>
-          <button class="sp-btn" style="width:100%;margin-bottom:6px" type="button" onclick="checkDesktopUpdates()">Vérifier les mises à jour</button>
-          <div id="updateStatus" class="sp-row-sub" style="margin-bottom:12px;line-height:1.5">${esc(state.updateStatus || "Vérifie la dernière release GitHub (Windows / Linux).")}</div>
-          <div class="sp-section-label">À propos</div>
-          <div class="sp-row-sub" style="line-height:1.6">Krono Browser Desktop v1.5.5<br/>Nelsius Studio · Tauri v2 + Rust</div>
+          <div class="sp-section-label">Mises Ã  jour</div>
+          <button class="sp-btn" style="width:100%;margin-bottom:6px" type="button" onclick="checkDesktopUpdates()">VÃ©rifier les mises Ã  jour</button>
+          <div id="updateStatus" class="sp-row-sub" style="margin-bottom:12px;line-height:1.5">${esc(state.updateStatus || "VÃ©rifie la derniÃ¨re release GitHub (Windows / Linux).")}</div>
+          <div class="sp-section-label">Ã€ propos</div>
+          <div class="sp-row-sub" style="line-height:1.6">Krono Browser Desktop v1.5.5<br/>Nelsius Studio Â· Tauri v2 + Rust</div>
         `;
         document.getElementById("themeSel").addEventListener("change", e => { state.theme = e.target.value; applyTheme(); persist(); });
         document.getElementById("searchSel").addEventListener("change", e => { state.searchEngine = e.target.value; persist(); });
@@ -1250,7 +1295,7 @@
 
     async function checkDesktopUpdates() {
       const CURRENT = "1.5.5";
-      state.updateStatus = "Vérification en cours…";
+      state.updateStatus = "VÃ©rification en coursâ€¦";
       renderSidePanel();
       try {
         const res = await fetch("https://api.github.com/repos/nelson-siebi/krono-browser/releases/latest", {
@@ -1278,16 +1323,16 @@
             return isWin ? (n.endsWith(".exe") || n.endsWith(".msi")) : (n.endsWith(".deb") || n.endsWith(".appimage"));
           });
           const targetUrl = match?.browser_download_url || data.html_url || "https://github.com/nelson-siebi/krono-browser/releases";
-          state.updateStatus = `Nouvelle version ${tag} disponible ! Ouverture du téléchargement…`;
+          state.updateStatus = `Nouvelle version ${tag} disponible ! Ouverture du tÃ©lÃ©chargementâ€¦`;
           renderSidePanel();
           newTab();
           openUrl(targetUrl);
         } else {
-          state.updateStatus = `Krono Desktop v${CURRENT} est déjà à jour.`;
+          state.updateStatus = `Krono Desktop v${CURRENT} est dÃ©jÃ  Ã  jour.`;
           renderSidePanel();
         }
       } catch (err) {
-        state.updateStatus = `Impossible de vérifier : ${err?.message || "hors ligne"}`;
+        state.updateStatus = `Impossible de vÃ©rifier : ${err?.message || "hors ligne"}`;
         renderSidePanel();
       }
     }
@@ -1299,7 +1344,7 @@
         try { state.lastHeaders = await window.__TAURI__.core.invoke("probe_http_headers", { url }); }
         catch (err) { state.lastHeaders = String(err); }
       } else {
-        state.lastHeaders = "L'inspection TCP directe nécessite l'app Krono Desktop (Tauri Rust).";
+        state.lastHeaders = "L'inspection TCP directe nÃ©cessite l'app Krono Desktop (Tauri Rust).";
       }
       renderSidePanel();
     }
@@ -1319,23 +1364,23 @@
       } catch (err) { logConsole("err", String(err)); }
     }
 
-    /* ── Command Palette (Ctrl+K) ────────────────────────────────────────── */
+    /* â”€â”€ Command Palette (Ctrl+K) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
     function paletteEntries() {
       const actions = [
         { label: "Nouvel onglet", meta: "Ctrl+T", run: () => newTab() },
         { label: "Nouvel espace de travail", meta: "Workspace", run: () => createWorkspace() },
-        { label: "Basculer l'écran partagé", meta: "Split", run: () => toggleSplitView() },
+        { label: "Basculer l'Ã©cran partagÃ©", meta: "Split", run: () => toggleSplitView() },
         { label: "Geler les autres onglets (0 Mo)", meta: "RAM", run: () => freezeOtherTabs() },
-        { label: "Ouvrir un PDF local…", meta: ".pdf", run: () => openPdfPicker() },
-        { label: "Importer des favoris Chrome/Firefox…", meta: ".html", run: () => document.getElementById("importBookmarksInput").click() },
+        { label: "Ouvrir un PDF localâ€¦", meta: ".pdf", run: () => openPdfPicker() },
+        { label: "Importer des favoris Chrome/Firefoxâ€¦", meta: ".html", run: () => document.getElementById("importBookmarksInput").click() },
         { label: "Ouvrir le coffre de mots de passe", meta: "AES-GCM", run: () => openSidePanel("vault") },
-        { label: "Sécurité & inspection HTTP", meta: "Kali/Dev", run: () => openSidePanel("security") },
-        { label: "Définir comme navigateur par défaut…", meta: "OS", run: () => openDefaultApps() },
+        { label: "SÃ©curitÃ© & inspection HTTP", meta: "Kali/Dev", run: () => openSidePanel("security") },
+        { label: "DÃ©finir comme navigateur par dÃ©fautâ€¦", meta: "OS", run: () => openDefaultApps() },
         { label: "Simulateur mobile", meta: "Ctrl+Shift+M", run: () => toggleMobileMode() },
         { label: "DevTools", meta: "F12", run: () => toggleDevTools("console") }
       ];
-      const tabs = state.tabs.map(t => ({ label: `Onglet · ${t.title}`, meta: t.frozen ? "Gelé" : (t.url || "Accueil"), run: () => { state.activeWsId = t.wsId; selectTab(t.id); } }));
-      const bms = state.bookmarks.map(b => ({ label: `Favori · ${b.title}`, meta: domainOf(b.url), run: () => openUrl(b.url) }));
+      const tabs = state.tabs.map(t => ({ label: `Onglet Â· ${t.title}`, meta: t.frozen ? "GelÃ©" : (t.url || "Accueil"), run: () => { state.activeWsId = t.wsId; selectTab(t.id); } }));
+      const bms = state.bookmarks.map(b => ({ label: `Favori Â· ${b.title}`, meta: domainOf(b.url), run: () => openUrl(b.url) }));
       return [...actions, ...tabs, ...bms];
     }
     let palResults = [];
@@ -1350,7 +1395,7 @@
       palResults = paletteEntries().filter(item => !term || item.label.toLowerCase().includes(term) || item.meta.toLowerCase().includes(term)).slice(0, 20);
       document.getElementById("paletteList").innerHTML = palResults.length
         ? palResults.map((item, i) => `<button class="pal-item ${i === 0 ? "selected" : ""}" type="button" onclick="runPalette(${i})"><span>${esc(item.label)}</span><span class="pal-meta">${esc(item.meta)}</span></button>`).join("")
-        : `<div class="empty-msg">Aucun résultat.</div>`;
+        : `<div class="empty-msg">Aucun rÃ©sultat.</div>`;
     }
     function runPalette(idx) { const item = palResults[idx]; closePalette(); if (item) item.run(); }
     document.getElementById("paletteInput").addEventListener("input", e => renderPalette(e.target.value));
@@ -1358,7 +1403,7 @@
       if (e.key === "Enter" && palResults.length) { e.preventDefault(); runPalette(0); }
     });
 
-    /* ── Mobile Simulator & DevTools ─────────────────────────────────────── */
+    /* â”€â”€ Mobile Simulator & DevTools â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
     function toggleMobileMode() { state.mobileMode = !state.mobileMode; document.getElementById("deviceBar").classList.toggle("visible", state.mobileMode); document.getElementById("btnMobile").classList.toggle("active", state.mobileMode); applyDevicePreset(); }
     function rotateDevice() { state.rotated = !state.rotated; applyDevicePreset(); }
     function applyDevicePreset() {
@@ -1384,7 +1429,7 @@
       if (state.devTab === "console") {
         body.innerHTML = state.logs.map((l, i) => `<div class="log-row ${l.level}"><span>${esc(l.text)}</span><button class="mini-btn" type="button" onclick="copyText(state.logs[${i}].text)">Copier</button></div>`).join("");
       } else if (state.devTab === "network") {
-        body.innerHTML = state.network.length ? `<table class="net-table"><thead><tr><th>M</th><th>URL</th><th>Heure</th><th></th></tr></thead><tbody>${state.network.map((r, i) => `<tr><td>${esc(r.method)}</td><td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.url)}</td><td class="st-ok">${esc(r.time)}</td><td><button class="mini-btn" type="button" onclick="copyText('curl -i ' + JSON.stringify(state.network[${i}].url))">cURL</button></td></tr>`).join("")}</tbody></table>` : `<div class="empty-msg">Aucune requête.</div>`;
+        body.innerHTML = state.network.length ? `<table class="net-table"><thead><tr><th>M</th><th>URL</th><th>Heure</th><th></th></tr></thead><tbody>${state.network.map((r, i) => `<tr><td>${esc(r.method)}</td><td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.url)}</td><td class="st-ok">${esc(r.time)}</td><td><button class="mini-btn" type="button" onclick="copyText('curl -i ' + JSON.stringify(state.network[${i}].url))">cURL</button></td></tr>`).join("")}</tbody></table>` : `<div class="empty-msg">Aucune requÃªte.</div>`;
       } else {
         const t = getActiveTab();
         body.innerHTML = `<pre class="pre-box">${esc(`<!-- ${t.url || "krono://start"} -->\n<viewport width="${document.getElementById("viewportStage").clientWidth}px" mode="${state.mobileMode ? "mobile" : "desktop"}" ws="${getActiveWs().name}" />`)}</pre>`;
@@ -1393,8 +1438,8 @@
     function logConsole(level, text) { state.logs.unshift({ level, text }); if (state.devToolsOpen) renderDevTools(); }
     function execConsole(e) {
       e.preventDefault(); const inp = document.getElementById("dtCmd"); const expr = inp.value.trim(); if (!expr) return; inp.value = "";
-      try { logConsole("info", `> ${expr} ⇒ ${String(Function('"use strict";return (' + expr + ')')())}`); }
-      catch (err) { logConsole("err", `> ${expr} ✕ ${err.message}`); }
+      try { logConsole("info", `> ${expr} â‡’ ${String(Function('"use strict";return (' + expr + ')')())}`); }
+      catch (err) { logConsole("err", `> ${expr} âœ• ${err.message}`); }
     }
 
     function toggleAppMenu(e) { e.stopPropagation(); document.getElementById("appMenu").classList.toggle("open"); }
@@ -1431,6 +1476,19 @@
       } catch {}
     }
 
+    window.addEventListener("resize", scheduleBoundsSync);
+    if ("ResizeObserver" in window) { new ResizeObserver(scheduleBoundsSync).observe(document.getElementById("viewportStage")); }
+    if (IS_TAURI && window.__TAURI__?.event?.listen) {
+      window.__TAURI__.event.listen("krono:tab-nav", ev => {
+        const p = ev.payload || {};
+        const tab = state.tabs.find(t => String(t.id) === String(p.tab_id));
+        if (tab && p.url && tab.url !== p.url) {
+          tab.url = p.url; tab.title = domainOf(p.url);
+          if (tab.id === state.activeId) document.getElementById("addressInput").value = p.url;
+          renderTabs(); persist();
+        }
+      });
+    }
     applyTheme(); updateClock(); setInterval(updateClock, 30000); checkConnection(); render(); bootstrapTauriLaunch();
   </script>
 </body>
