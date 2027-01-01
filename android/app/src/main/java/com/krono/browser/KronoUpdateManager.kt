@@ -30,6 +30,7 @@ data class KronoReleaseInfo(
     val apkFileName: String,
     val apkSizeBytes: Long,
     val htmlUrl: String,
+    val sha256Hex: String? = null,
 )
 
 data class KronoUpdateState(
@@ -55,6 +56,17 @@ class KronoUpdateManager(private val appContext: Context) {
 
     private val _state = MutableStateFlow(KronoUpdateState(currentVersion = currentVer))
     val state: StateFlow<KronoUpdateState> = _state.asStateFlow()
+
+    @Volatile
+    private var pendingInstallApkPath: String? = null
+
+    fun resumePendingInstallIfPermitted(context: Context) {
+        val pending = pendingInstallApkPath ?: return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()) {
+            pendingInstallApkPath = null
+            installDownloadedApk(context, pending)
+        }
+    }
 
     fun dismissBanner() {
         _state.update { it.copy(bannerDismissed = true) }
@@ -135,10 +147,13 @@ class KronoUpdateManager(private val appContext: Context) {
 
     fun installDownloadedApk(context: Context, apkPath: String) {
         val file = File(apkPath)
-        if (!file.exists() || !isValidApkFile(file, _state.value.availableUpdate?.apkSizeBytes ?: 0L)) {
+        val expectedBytes = _state.value.availableUpdate?.apkSizeBytes ?: 0L
+        val expectedSha256 = _state.value.availableUpdate?.sha256Hex
+        if (!file.exists() || !isValidApkFile(file, expectedBytes, expectedSha256)) {
+            pendingInstallApkPath = null
             Toast.makeText(
                 context,
-                "Fichier APK incomplet ou corrompu. Relance le téléchargement.",
+                "Fichier APK incomplet ou corrompu (vérification d’intégrité échouée). Relance le téléchargement.",
                 Toast.LENGTH_LONG,
             ).show()
             _state.update { it.copy(readyToInstallApkPath = null) }
@@ -146,9 +161,10 @@ class KronoUpdateManager(private val appContext: Context) {
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+            pendingInstallApkPath = apkPath
             Toast.makeText(
                 context,
-                "Autorise Krono à installer des mises à jour, puis reviens appuyer sur Installer.",
+                "Autorise Krono à installer des mises à jour : l’installation reprendra automatiquement au retour.",
                 Toast.LENGTH_LONG,
             ).show()
             val settingsIntent = Intent(
@@ -161,6 +177,7 @@ class KronoUpdateManager(private val appContext: Context) {
             return
         }
 
+        pendingInstallApkPath = null
         runCatching {
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
             val installIntent = Intent(Intent.ACTION_VIEW).apply {
@@ -174,10 +191,10 @@ class KronoUpdateManager(private val appContext: Context) {
         }
     }
 
-    private fun isValidApkFile(file: File, expectedBytes: Long): Boolean {
+    private fun isValidApkFile(file: File, expectedBytes: Long, expectedSha256: String?): Boolean {
         if (file.length() < 10L * 1024L * 1024L) return false
         if (expectedBytes > 0L && kotlin.math.abs(file.length() - expectedBytes) > 64 * 1024L) return false
-        return runCatching {
+        val validZipHeader = runCatching {
             file.inputStream().use { input ->
                 val header = ByteArray(4)
                 input.read(header) == 4 &&
@@ -187,7 +204,26 @@ class KronoUpdateManager(private val appContext: Context) {
                     header[3] == 0x04.toByte()
             }
         }.getOrDefault(false)
+        if (!validZipHeader) return false
+        if (!expectedSha256.isNullOrBlank()) {
+            val actualSha = computeSha256Hex(file) ?: return false
+            if (!actualSha.equals(expectedSha256.trim(), ignoreCase = true)) return false
+        }
+        return true
     }
+
+    private fun computeSha256Hex(file: File): String? = runCatching {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(16 * 1024)
+            while (true) {
+                val read = input.read(buf)
+                if (read <= 0) break
+                digest.update(buf, 0, read)
+            }
+        }
+        digest.digest().joinToString("") { "%02x".format(it) }
+    }.getOrNull()
 
     private fun fetchLatestRelease(): KronoReleaseInfo? {
         val conn = (URL(LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {
@@ -209,6 +245,7 @@ class KronoUpdateManager(private val appContext: Context) {
             var chosenUrl: String? = null
             var chosenName: String? = null
             var chosenSize = 0L
+            var chosenSha256: String? = null
 
             // First pass: exact CPU ABI match
             for (i in 0 until assets.length()) {
@@ -219,6 +256,7 @@ class KronoUpdateManager(private val appContext: Context) {
                     chosenUrl = url
                     chosenName = name
                     chosenSize = asset.optLong("size", 0L)
+                    chosenSha256 = extractSha256FromDigest(asset.optString("digest"))
                     break
                 }
             }
@@ -232,6 +270,7 @@ class KronoUpdateManager(private val appContext: Context) {
                         chosenUrl = url
                         chosenName = name
                         chosenSize = asset.optLong("size", 0L)
+                        chosenSha256 = extractSha256FromDigest(asset.optString("digest"))
                         break
                     }
                 }
@@ -247,10 +286,18 @@ class KronoUpdateManager(private val appContext: Context) {
                 apkFileName = chosenName,
                 apkSizeBytes = chosenSize,
                 htmlUrl = json.optString("html_url", "https://github.com/nelson-siebi/krono-browser/releases"),
+                sha256Hex = chosenSha256,
             )
         } finally {
             conn.disconnect()
         }
+    }
+
+    private fun extractSha256FromDigest(rawDigest: String): String? {
+        val clean = rawDigest.trim()
+        if (!clean.startsWith("sha256:", ignoreCase = true)) return null
+        val hex = clean.substringAfter(':').trim()
+        return hex.takeIf { it.length == 64 && it.all { ch -> ch in '0'..'9' || ch in 'a'..'f' || ch in 'A'..'F' } }
     }
 
     companion object {

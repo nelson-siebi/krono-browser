@@ -1226,11 +1226,58 @@
           <div class="field"><label for="searchSel">Moteur de recherche</label><select id="searchSel" class="sp-select">${Object.entries(SEARCH_ENGINES).map(([k, v]) => `<option value="${k}" ${state.searchEngine === k ? "selected" : ""}>${v.label}</option>`).join("")}</select></div>
           <div class="sp-section-label">Sauvegarde / Synchronisation portable</div>
           <div class="sp-btn-row"><button class="sp-btn" type="button" onclick="exportBackup()">Exporter JSON</button><button class="sp-btn" type="button" onclick="document.getElementById('importBackupInput').click()">Importer JSON</button></div>
+          <div class="sp-section-label">Mises à jour</div>
+          <button class="sp-btn" style="width:100%;margin-bottom:6px" type="button" onclick="checkDesktopUpdates()">Vérifier les mises à jour</button>
+          <div id="updateStatus" class="sp-row-sub" style="margin-bottom:12px;line-height:1.5">${esc(state.updateStatus || "Vérifie la dernière release GitHub (Windows / Linux).")}</div>
           <div class="sp-section-label">À propos</div>
           <div class="sp-row-sub" style="line-height:1.6">Krono Browser Desktop v1.5.4<br/>Nelsius Studio · Tauri v2 + Rust</div>
         `;
         document.getElementById("themeSel").addEventListener("change", e => { state.theme = e.target.value; applyTheme(); persist(); });
         document.getElementById("searchSel").addEventListener("change", e => { state.searchEngine = e.target.value; persist(); });
+      }
+    }
+
+    async function checkDesktopUpdates() {
+      const CURRENT = "1.5.4";
+      state.updateStatus = "Vérification en cours…";
+      renderSidePanel();
+      try {
+        const res = await fetch("https://api.github.com/repos/nelson-siebi/krono-browser/releases/latest", {
+          headers: { "Accept": "application/vnd.github+json" },
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const tag = String(data.tag_name || "").trim();
+        const remoteVer = tag.replace(/^v/i, "");
+        const isNewer = (a, b) => {
+          const ap = a.split(".").map(n => parseInt(n, 10) || 0);
+          const bp = b.split(".").map(n => parseInt(n, 10) || 0);
+          for (let i = 0; i < Math.max(ap.length, bp.length); i++) {
+            if ((ap[i] || 0) > (bp[i] || 0)) return true;
+            if ((ap[i] || 0) < (bp[i] || 0)) return false;
+          }
+          return false;
+        };
+        if (remoteVer && isNewer(remoteVer, CURRENT)) {
+          const ua = (navigator.userAgent || "").toLowerCase();
+          const isWin = ua.includes("win");
+          const assets = Array.isArray(data.assets) ? data.assets : [];
+          const match = assets.find(a => {
+            const n = String(a.name || "").toLowerCase();
+            return isWin ? (n.endsWith(".exe") || n.endsWith(".msi")) : (n.endsWith(".deb") || n.endsWith(".appimage"));
+          });
+          const targetUrl = match?.browser_download_url || data.html_url || "https://github.com/nelson-siebi/krono-browser/releases";
+          state.updateStatus = `Nouvelle version ${tag} disponible ! Ouverture du téléchargement…`;
+          renderSidePanel();
+          newTab();
+          openUrl(targetUrl);
+        } else {
+          state.updateStatus = `Krono Desktop v${CURRENT} est déjà à jour.`;
+          renderSidePanel();
+        }
+      } catch (err) {
+        state.updateStatus = `Impossible de vérifier : ${err?.message || "hors ligne"}`;
+        renderSidePanel();
       }
     }
 

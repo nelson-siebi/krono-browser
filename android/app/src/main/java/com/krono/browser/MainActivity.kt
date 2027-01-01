@@ -357,6 +357,11 @@ open class MainActivity : ComponentActivity() {
         refreshLocalRuntimeState()
     }
 
+    override fun onResume() {
+        super.onResume()
+        (application as KronoApplication).updateManager.resumePendingInstallIfPermitted(this)
+    }
+
     override fun onStop() {
         super.onStop()
         engineManager.onHostForegroundChanged(false)
