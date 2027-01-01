@@ -18,7 +18,7 @@
     "targets": "all",
     "publisher": "Nelsius Studio",
     "copyright": "© 2026 Nelsius Studio — MPL-2.0",
-    "category": "Network",
+    "category": "Utility",
     "homepage": "https://github.com/nelson-siebi/krono-browser",
     "shortDescription": "Navigateur modulaire pour tâches longues, téléchargeur IDM 8 segments, PDF et DevTools.",
     "longDescription": "Krono Browser Desktop par Nelsius Studio : multi-webviews natives par onglet, espaces de travail, écran partagé, palette de commandes Ctrl+K, téléchargements segmentés en Rust, lecteur PDF intégré, outils sécurité/réseau et DevTools.",
