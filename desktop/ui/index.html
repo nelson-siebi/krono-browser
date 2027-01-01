@@ -533,17 +533,11 @@
           <button class="rail-btn" data-panel="downloads" type="button" onclick="toggleSidePanel('downloads')" title="Téléchargements IDM (Ctrl+J)" aria-label="Téléchargements">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           </button>
-          <button class="rail-btn" data-panel="vault" type="button" onclick="toggleSidePanel('vault')" title="Coffre mots de passe" aria-label="Coffre">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          </button>
-          <button class="rail-btn" data-panel="security" type="button" onclick="toggleSidePanel('security')" title="Sécurité & réseau (Kali/Dev)" aria-label="Sécurité">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          </button>
-          <button class="rail-btn" data-panel="notes" type="button" onclick="toggleSidePanel('notes')" title="Notes rapides" aria-label="Notes">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
-          </button>
         </div>
         <div class="rail-group">
+          <button class="rail-btn" data-panel="atelier" type="button" onclick="toggleSidePanel('atelier')" title="Atelier (Coffre, Sécurité, Notes)" aria-label="Atelier">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3 7h7l-5.5 4 2 7L12 16l-6.5 4 2-7L2 9h7z"/></svg>
+          </button>
           <button class="rail-btn" data-panel="settings" type="button" onclick="toggleSidePanel('settings')" title="Paramètres & navigateur par défaut" aria-label="Paramètres">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           </button>
@@ -1122,6 +1116,7 @@
       bookmarks: "Favoris & import",
       history: "Historique",
       downloads: "Téléchargements IDM",
+      atelier: "Atelier Krono",
       vault: "Coffre mots de passe",
       security: "Sécurité & réseau",
       notes: "Notes rapides",
@@ -1132,7 +1127,8 @@
       state.sidePanel = p;
       document.getElementById("sidePanel").classList.add("open");
       document.getElementById("spTitle").textContent = PANEL_TITLES[p] || p;
-      document.querySelectorAll(".rail-btn").forEach(b => b.classList.toggle("active", b.dataset.panel === p));
+      const railKey = ["vault", "security", "notes"].includes(p) ? "atelier" : p;
+      document.querySelectorAll(".rail-btn").forEach(b => b.classList.toggle("active", b.dataset.panel === railKey));
       renderSidePanel();
     }
     function closeSidePanel() {
@@ -1188,6 +1184,21 @@
           <div class="field"><label for="dlSegs">Flux HTTP Range</label><select id="dlSegs" class="sp-select"><option value="4">4 flux</option><option value="8" selected>8 flux</option><option value="12">12 flux</option></select></div>
           <button class="sp-btn sp-btn-amber" style="width:100%" type="button" onclick="planIdmSegments()">Calculer les segments Rust</button>
           ${planHtml}
+        `;
+      } else if (state.sidePanel === "atelier") {
+        body.innerHTML = `
+          <div class="sp-row-sub" style="margin-bottom:12px;line-height:1.5">Outils avancés regroupés ici pour garder la barre latérale épurée.</div>
+          <div class="sp-row" style="margin-bottom:8px" onclick="openSidePanel('vault')">
+            <div class="sp-row-info"><div class="sp-row-title">Coffre mots de passe</div><div class="sp-row-sub">Stockage local chiffré AES-GCM</div></div>
+          </div>
+          <div class="sp-row" style="margin-bottom:8px" onclick="openSidePanel('security')">
+            <div class="sp-row-info"><div class="sp-row-title">Sécurité & réseau</div><div class="sp-row-sub">Traqueurs, en-têtes HTTP, User-Agent, proxy</div></div>
+          </div>
+          <div class="sp-row" style="margin-bottom:8px" onclick="openSidePanel('notes')">
+            <div class="sp-row-info"><div class="sp-row-title">Notes rapides</div><div class="sp-row-sub">Commandes, URL, extraits locaux</div></div>
+          </div>
+          <div class="sp-section-label">Astuce</div>
+          <div class="sp-row-sub" style="line-height:1.5">Utilise <strong>Ctrl+K</strong> pour accéder instantanément à n’importe quel outil ou onglet.</div>
         `;
       } else if (state.sidePanel === "vault") {
         if (!state.vaultUnlocked) {
