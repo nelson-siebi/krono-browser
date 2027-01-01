@@ -1,6 +1,6 @@
 [package]
 name = "krono-desktop"
-version = "1.5.5"
+version = "1.5.6"
 edition = "2021"
 description = "Krono Browser Desktop (PC) host powered by shared Rust krono-downloader core"
 license = "MPL-2.0"
