@@ -98,6 +98,12 @@ data class WebExternalDownloadRequest(
     val suggestedFileName: String?,
 )
 
+data class ExternalUriRequest(
+    val id: String = UUID.randomUUID().toString(),
+    val uri: String,
+    val fallbackUrl: String? = null,
+)
+
 enum class DeviceUserAgentProfile(
     val label: String,
     val shortLabel: String,

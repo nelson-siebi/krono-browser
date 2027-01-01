@@ -85,10 +85,14 @@ class KronoEngineManager(
     private val _externalDownload = MutableStateFlow<WebExternalDownloadRequest?>(null)
     val externalDownload: StateFlow<WebExternalDownloadRequest?> = _externalDownload.asStateFlow()
 
+    private val _externalUriRequest = MutableStateFlow<ExternalUriRequest?>(null)
+    val externalUriRequest: StateFlow<ExternalUriRequest?> = _externalUriRequest.asStateFlow()
+
     private val _thumbnails = MutableStateFlow<Map<String, Bitmap>>(emptyMap())
     val thumbnails: StateFlow<Map<String, Bitmap>> = _thumbnails.asStateFlow()
 
     fun clearExternalDownload() { _externalDownload.value = null }
+    fun clearExternalUriRequest() { _externalUriRequest.value = null }
     fun clearFileUploadRequest() { _fileUploadRequest.value = null }
     fun clearPermissionRequest() { _permissionRequest.value = null }
     fun clearAndroidPermissionRequest() { _androidPermissionRequest.value = null }
@@ -861,6 +865,33 @@ class KronoEngineManager(
                     session: GeckoSession,
                     request: GeckoSession.NavigationDelegate.LoadRequest,
                 ): GeckoResult<AllowOrDeny> {
+                    val uriStr = request.uri.trim()
+                    val lower = uriStr.lowercase()
+                    if (lower.startsWith("krono://start")) {
+                        returnTabToStartPage(tabId)
+                        return GeckoResult.fromValue(AllowOrDeny.DENY)
+                    }
+                    if (lower.startsWith("krono://captive-portal")) {
+                        loadInputInTab(tabId, CAPTIVE_PORTAL_TRIGGER_URL)
+                        return GeckoResult.fromValue(AllowOrDeny.DENY)
+                    }
+                    val scheme = runCatching { android.net.Uri.parse(uriStr).scheme?.lowercase() }.getOrNull()
+                    if (scheme != null && scheme !in INTERNAL_ALLOWED_SCHEMES) {
+                        val fallbackUrl = if (scheme == "intent") {
+                            extractIntentFallbackUrl(uriStr)
+                        } else {
+                            null
+                        }
+                        com.krono.browser.core.storage.KronoDiagnosticLogger.info(
+                            "REDIRECT",
+                            "Schéma externe détecté ($scheme) — délégation système",
+                        )
+                        _externalUriRequest.value = ExternalUriRequest(
+                            uri = uriStr,
+                            fallbackUrl = fallbackUrl,
+                        )
+                        return GeckoResult.fromValue(AllowOrDeny.DENY)
+                    }
                     return GeckoResult.fromValue(AllowOrDeny.ALLOW)
                 }
 
@@ -901,7 +932,7 @@ class KronoEngineManager(
                     perms: MutableList<GeckoSession.PermissionDelegate.ContentPermission>,
                     hasUserGesture: Boolean,
                 ) {
-                    if (!url.isNullOrBlank()) {
+                    if (!url.isNullOrBlank() && !url.startsWith("data:text/html")) {
                         updateTab(tabId) { it.copy(url = url, isStartPage = false) }
                     }
                 }
@@ -918,9 +949,21 @@ class KronoEngineManager(
                     session: GeckoSession,
                     uri: String?,
                     error: WebRequestError,
-                ): GeckoResult<String>? {
+                ): GeckoResult<String> {
+                    val isOffline = com.krono.browser.core.storage.KronoDiagnosticLogger.isOffline(appContext)
+                    val isCaptive = com.krono.browser.core.storage.KronoDiagnosticLogger.isCaptivePortal(appContext)
+                    com.krono.browser.core.storage.KronoDiagnosticLogger.warn(
+                        "NAV_ERR",
+                        "Erreur ${error.code} sur ${uri ?: "url inconnue"} (offline=$isOffline, captive=$isCaptive)",
+                    )
                     updateTab(tabId) { it.copy(isLoading = false, progress = 0) }
-                    return null
+                    val errorDataUri = KronoErrorPages.buildErrorDataUri(
+                        failedUrl = uri ?: _state.value.tabs.firstOrNull { it.id == tabId }?.url,
+                        error = error,
+                        isOffline = isOffline,
+                        isCaptivePortal = isCaptive,
+                    )
+                    return GeckoResult.fromValue(errorDataUri)
                 }
             }
 
@@ -1035,8 +1078,13 @@ class KronoEngineManager(
 
             progressDelegate = object : GeckoSession.ProgressDelegate {
                 override fun onPageStart(session: GeckoSession, url: String) {
+                    val isErrorPage = url.startsWith("data:text/html")
                     updateTab(tabId) {
-                        it.copy(isLoading = true, progress = 18, url = url, isStartPage = false)
+                        if (isErrorPage) {
+                            it.copy(isLoading = false, progress = 0)
+                        } else {
+                            it.copy(isLoading = true, progress = 18, url = url, isStartPage = false)
+                        }
                     }
                 }
 
@@ -1048,7 +1096,12 @@ class KronoEngineManager(
                     updateTab(tabId) { it.copy(isLoading = false, progress = 100) }
                     if (success) {
                         val finished = _state.value.tabs.firstOrNull { it.id == tabId }
-                        if (finished != null && !finished.isStartPage && !finished.isPrivate && finished.url.isNotBlank()) {
+                        if (finished != null &&
+                            !finished.isStartPage &&
+                            !finished.isPrivate &&
+                            finished.url.isNotBlank() &&
+                            !finished.url.startsWith("data:text/html")
+                        ) {
                             storage?.recordHistoryVisit(finished.url, finished.title)
                         }
                         persistTabsSnapshot()
@@ -1292,6 +1345,26 @@ class KronoEngineManager(
 
     companion object {
         const val DEFAULT_TEST_SERVER_URL = "http://10.0.2.2:8765"
+        const val CAPTIVE_PORTAL_TRIGGER_URL = "http://connectivitycheck.gstatic.com/generate_204"
+        private val INTERNAL_ALLOWED_SCHEMES = setOf(
+            "http",
+            "https",
+            "about",
+            "data",
+            "blob",
+            "file",
+            "moz-extension",
+            "resource",
+            "chrome",
+            "javascript",
+        )
+
+        private fun extractIntentFallbackUrl(intentUri: String): String? = runCatching {
+            val parsed = android.content.Intent.parseUri(intentUri, android.content.Intent.URI_INTENT_SCHEME)
+            parsed.getStringExtra("browser_fallback_url")?.takeIf {
+                it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)
+            }
+        }.getOrNull()
 
         fun normalizeInputToUrl(
             rawInput: String,

@@ -56,6 +56,7 @@ import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material.icons.rounded.WifiLock
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -515,7 +516,40 @@ private fun KronoBrowserShell(
     val androidPermReq by engineManager.androidPermissionRequest.collectAsStateWithLifecycle()
     val webDialogReq by engineManager.dialogRequest.collectAsStateWithLifecycle()
     val externalDownloadReq by engineManager.externalDownload.collectAsStateWithLifecycle()
+    val externalUriReq by engineManager.externalUriRequest.collectAsStateWithLifecycle()
     val thumbnails by engineManager.thumbnails.collectAsStateWithLifecycle()
+
+    var isCaptivePortal by remember { mutableStateOf(KronoDiagnosticLogger.isCaptivePortal(context)) }
+    var captiveBannerDismissed by remember { mutableStateOf(false) }
+
+    DisposableEffect(context) {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+        val callback = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) {
+                val captive = KronoDiagnosticLogger.isCaptivePortal(context)
+                isCaptivePortal = captive
+                if (!captive) captiveBannerDismissed = false
+            }
+
+            override fun onCapabilitiesChanged(
+                network: android.net.Network,
+                networkCapabilities: android.net.NetworkCapabilities,
+            ) {
+                val captive = networkCapabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)
+                isCaptivePortal = captive
+                if (!captive) captiveBannerDismissed = false
+            }
+
+            override fun onLost(network: android.net.Network) {
+                isCaptivePortal = false
+                captiveBannerDismissed = false
+            }
+        }
+        runCatching { cm?.registerDefaultNetworkCallback(callback) }
+        onDispose {
+            runCatching { cm?.unregisterNetworkCallback(callback) }
+        }
+    }
 
     val dlEngine = remember { downloadEngineProvider() }
     val downloads by dlEngine.downloads.collectAsStateWithLifecycle()
@@ -547,6 +581,32 @@ private fun KronoBrowserShell(
             "Téléchargement lancé dans Téléchargements/Krono",
             Toast.LENGTH_SHORT,
         ).show()
+    }
+
+    LaunchedEffect(externalUriReq?.id) {
+        val req = externalUriReq ?: return@LaunchedEffect
+        engineManager.clearExternalUriRequest()
+        val launched = runCatching {
+            val intent = if (req.uri.startsWith("intent:", ignoreCase = true)) {
+                Intent.parseUri(req.uri, Intent.URI_INTENT_SCHEME)
+            } else {
+                Intent(Intent.ACTION_VIEW, Uri.parse(req.uri))
+            }.apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        }.isSuccess
+        if (!launched) {
+            if (!req.fallbackUrl.isNullOrBlank()) {
+                engineManager.loadInputInFocusedTab(req.fallbackUrl)
+            } else {
+                Toast.makeText(
+                    context,
+                    "Aucune application disponible pour ouvrir ce lien.",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
     }
 
     var bookmarks by remember { mutableStateOf(storageRepository.loadBookmarks()) }
@@ -879,6 +939,75 @@ private fun KronoBrowserShell(
                         color = KronoColors.ChronoAmber,
                         trackColor = KronoColors.SurfaceElevated,
                     )
+                }
+
+                // 2.1 Captive Portal Wi-Fi Banner (auto-detected via ConnectivityManager)
+                if (isCaptivePortal && !captiveBannerDismissed) {
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 10.dp, start = 14.dp, end = 14.dp)
+                            .fillMaxWidth()
+                            .shadow(10.dp, RoundedCornerShape(14.dp), clip = false)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(KronoColors.Surface)
+                            .border(1.dp, KronoColors.ChronoAmber.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.WifiLock,
+                            contentDescription = null,
+                            tint = KronoColors.ChronoAmber,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Portail Wi-Fi détecté",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = KronoColors.InkPrimary,
+                            )
+                            Text(
+                                text = "Authentifie-toi sur le réseau pour rétablir l’accès.",
+                                fontSize = 11.sp,
+                                color = KronoColors.InkSecondary,
+                                maxLines = 1,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(KronoColors.ChronoAmber)
+                                .clickable {
+                                    captiveBannerDismissed = true
+                                    engineManager.createTab(
+                                        url = KronoEngineManager.CAPTIVE_PORTAL_TRIGGER_URL,
+                                        select = true,
+                                    )
+                                }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                text = "Se connecter",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF111318),
+                            )
+                        }
+                        IconButton(
+                            onClick = { captiveBannerDismissed = true },
+                            modifier = Modifier.size(26.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Fermer",
+                                tint = KronoColors.InkMuted,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
                 }
 
                 // 2.5 Subtle Compact Glassmorphic Video Download Pill (YouTube / TikTok / Instagram / Facebook / X)
@@ -1960,7 +2089,20 @@ private fun GeckoViewHost(
     modifier: Modifier = Modifier,
 ) {
     var viewRef by remember { mutableStateOf<GeckoView?>(null) }
-    var pullProgress by remember { mutableFloatStateOf(0f) }
+    var rawPullProgress by remember { mutableFloatStateOf(0f) }
+    var isDraggingPull by remember { mutableStateOf(false) }
+    val pullProgress by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = rawPullProgress,
+        animationSpec = if (isDraggingPull) {
+            androidx.compose.animation.core.snap()
+        } else {
+            androidx.compose.animation.core.spring(
+                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+                stiffness = androidx.compose.animation.core.Spring.StiffnessMedium,
+            )
+        },
+        label = "pullRefreshProgress",
+    )
 
     DisposableEffect(engineManager) {
         onDispose {
@@ -1982,9 +2124,13 @@ private fun GeckoViewHost(
                     context = context,
                     geckoView = gecko,
                     isAtTop = { engineManager.isTabAtTop(tabId) },
-                    onPullProgress = { p -> pullProgress = p },
+                    onPullProgress = { p, dragging ->
+                        isDraggingPull = dragging
+                        rawPullProgress = p
+                    },
                     onRefresh = {
-                        pullProgress = 0f
+                        isDraggingPull = false
+                        rawPullProgress = 0f
                         engineManager.reloadFocusedTab()
                     },
                 ).apply {
@@ -2005,31 +2151,32 @@ private fun GeckoViewHost(
             },
         )
 
-        // Visual Pull-to-Refresh floating indicator
-        if (pullProgress > 0.08f) {
-            val yOffset = (pullProgress * 56f).dp
+        // Visual Pull-to-Refresh floating indicator with progressive cancel & threshold glow
+        if (pullProgress > 0.04f) {
+            val isArmed = pullProgress >= 1f
+            val yOffset = (pullProgress * 58f).dp
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .offset(y = yOffset)
+                    .offset(y = yOffset - 16.dp)
                     .size(40.dp)
                     .shadow(8.dp, CircleShape)
                     .clip(CircleShape)
-                    .background(KronoColors.Surface)
+                    .background(if (isArmed) KronoColors.ChronoAmberDim else KronoColors.Surface)
                     .border(
                         1.5.dp,
-                        if (pullProgress >= 1f) KronoColors.ChronoAmber else KronoColors.HairlineStrong,
+                        if (isArmed) KronoColors.ChronoAmber else KronoColors.HairlineStrong,
                         CircleShape,
                     ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Refresh,
-                    contentDescription = "Actualiser",
-                    tint = if (pullProgress >= 1f) KronoColors.ChronoAmber else KronoColors.InkPrimary,
+                    contentDescription = if (isArmed) "Relâcher pour actualiser" else "Tirer pour actualiser",
+                    tint = if (isArmed) KronoColors.ChronoAmber else KronoColors.InkPrimary.copy(alpha = pullProgress.coerceIn(0.35f, 1f)),
                     modifier = Modifier
                         .size(20.dp)
-                        .rotate(pullProgress * 300f),
+                        .rotate(pullProgress * 320f),
                 )
             }
         }
@@ -2040,14 +2187,16 @@ private class PullToRefreshGeckoContainer(
     context: Context,
     val geckoView: GeckoView,
     var isAtTop: () -> Boolean,
-    private val onPullProgress: (Float) -> Unit,
+    private val onPullProgress: (progress: Float, isDragging: Boolean) -> Unit,
     private val onRefresh: () -> Unit,
 ) : FrameLayout(context) {
 
     private var startX = 0f
     private var startY = 0f
     private var trackingPull = false
-    private val startSlopPx = 95f
+    private var pullEngaged = false
+    private var armedHapticFired = false
+    private val startSlopPx = 85f
     private val triggerThresholdPx = 285f
 
     init {
@@ -2057,6 +2206,8 @@ private class PullToRefreshGeckoContainer(
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                armedHapticFired = false
+                pullEngaged = false
                 if (ev.pointerCount == 1 && isAtTop()) {
                     startX = ev.rawX
                     startY = ev.rawY
@@ -2067,31 +2218,57 @@ private class PullToRefreshGeckoContainer(
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
                 trackingPull = false
-                onPullProgress(0f)
+                pullEngaged = false
+                armedHapticFired = false
+                onPullProgress(0f, false)
             }
             MotionEvent.ACTION_MOVE -> {
                 if (trackingPull) {
                     val dx = kotlin.math.abs(ev.rawX - startX)
                     val dy = ev.rawY - startY
-                    // Immediately cancel pull tracking if user scrolls up (dy < 0), moves horizontally, or page is not at top
-                    if (dy <= 0f || dx > 42f || !isAtTop()) {
+
+                    // Cancel if user scrolled away from top or swiped mostly horizontally before engaging pull
+                    if (!isAtTop() || (!pullEngaged && dx > 44f && dx > dy * 0.8f)) {
                         trackingPull = false
-                        onPullProgress(0f)
-                    } else if (dy > startSlopPx && dy > dx * 2.2f) {
+                        pullEngaged = false
+                        armedHapticFired = false
+                        onPullProgress(0f, false)
+                    } else if (dy <= 0f) {
+                        // Smoothly retract to 0 when sliding back above origin
+                        pullEngaged = false
+                        armedHapticFired = false
+                        onPullProgress(0f, true)
+                    } else if (dy > startSlopPx) {
+                        pullEngaged = true
                         val progress = ((dy - startSlopPx) / (triggerThresholdPx - startSlopPx)).coerceIn(0f, 1.15f)
-                        onPullProgress(progress)
+                        val isArmed = progress >= 1f
+                        if (isArmed && !armedHapticFired) {
+                            armedHapticFired = true
+                            performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                        } else if (!isArmed && armedHapticFired) {
+                            // User slid finger back up to cancel refresh
+                            armedHapticFired = false
+                            performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                        }
+                        onPullProgress(progress, true)
+                    } else if (pullEngaged) {
+                        // Sliding finger back up below startSlopPx visibly shrinks & cancels the indicator
+                        armedHapticFired = false
+                        onPullProgress(0f, true)
                     }
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 if (trackingPull) {
                     val dy = ev.rawY - startY
-                    val dx = kotlin.math.abs(ev.rawX - startX)
+                    val wasEngaged = pullEngaged
                     trackingPull = false
-                    if (ev.actionMasked == MotionEvent.ACTION_UP && dy > triggerThresholdPx && dy > dx * 2.2f && isAtTop()) {
+                    pullEngaged = false
+                    armedHapticFired = false
+                    if (ev.actionMasked == MotionEvent.ACTION_UP && wasEngaged && dy >= triggerThresholdPx && isAtTop()) {
                         onRefresh()
                     } else {
-                        onPullProgress(0f)
+                        onPullProgress(0f, false)
                     }
                 }
             }

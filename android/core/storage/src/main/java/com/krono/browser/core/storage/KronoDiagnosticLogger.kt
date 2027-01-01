@@ -115,6 +115,26 @@ object KronoDiagnosticLogger {
         }.getOrDefault(false)
     }
 
+    fun isCaptivePortal(context: Context): Boolean {
+        return runCatching {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return@runCatching false
+            val active = cm.activeNetwork ?: return@runCatching false
+            val caps = cm.getNetworkCapabilities(active) ?: return@runCatching false
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)
+        }.getOrDefault(false)
+    }
+
+    fun isOffline(context: Context): Boolean {
+        return runCatching {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return@runCatching false
+            val active = cm.activeNetwork ?: return@runCatching true
+            val caps = cm.getNetworkCapabilities(active) ?: return@runCatching true
+            !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        }.getOrDefault(false)
+    }
+
     fun detectNetworkSummary(context: Context): String {
         return runCatching {
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
@@ -129,8 +149,9 @@ object KronoDiagnosticLogger {
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Données mobiles"
                 else -> "En ligne"
             }
+            val captive = if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)) " · Portail captif" else ""
             val vpn = if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) " · VPN actif" else ""
-            "$base$vpn"
+            "$base$captive$vpn"
         }.getOrDefault("Réseau inconnu")
     }
 
