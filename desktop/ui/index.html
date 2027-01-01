@@ -430,6 +430,16 @@
       gap: 16px; font-family: var(--mono); font-size: 10.5px; font-variant-numeric: tabular-nums;
       color: var(--ink-muted); user-select: none;
     }
+    /* Chrome/Opera-grade Desktop UI polish */
+    .tabstrip { height: 36px; padding: 4px 8px 0; gap: 4px; }
+    .tab { height: 32px; border-radius: 8px 8px 0 0; font-size: 12px; padding: 0 10px; border: none; }
+    .tab.active { box-shadow: 0 -1px 0 var(--border), -1px 0 0 var(--border), 1px 0 0 var(--border); }
+    .toolbar { height: 42px; padding: 0 10px; gap: 6px; }
+    .address-wrap { height: 30px; border-radius: 999px; padding: 0 12px; }
+    .nav-btn { width: 28px; height: 28px; border-radius: 50%; }
+    .rail { width: 46px; }
+    .rail-btn { width: 34px; height: 34px; border-radius: 8px; }
+    .status { height: 24px; font-size: 11px; }
   </style>
 </head>
 <body>
@@ -908,7 +918,6 @@
       if (state.sidePanel) renderSidePanel();
       if (state.devToolsOpen) renderDevTools();
       persist();
-      syncNativeWebviews(true);
     }
 
     function openUrl(raw, push = true, isPdf = false) {
@@ -917,6 +926,7 @@
       const tab = getActiveTab();
       if (push && tab.url !== url) { tab.back.push(tab.url); tab.fwd = []; }
       tab.url = url; tab.isPdf = isPdf || /\.pdf($|\?)/i.test(url);
+      tab.mounted = false;
       tab.title = isPdf && url.startsWith("blob:") ? (raw._name || "Document PDF") : domainOf(url);
       tab.frozen = false;
 
