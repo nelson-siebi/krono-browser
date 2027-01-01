@@ -126,6 +126,7 @@ class KronoApplication : Application() {
                     else -> com.krono.browser.core.storage.KronoDiagnosticLogger.info("AI", msg)
                 }
             },
+            proxyProvider = { settingsRepository.settings.value.resolveJavaNetProxy() },
         )
     }
 

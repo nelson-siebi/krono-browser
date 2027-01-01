@@ -441,6 +441,77 @@ fun AdvancedSettingsPage(
                         checked = settings.developerMode,
                         onCheckedChange = { v -> onUpdateSettings { it.copy(developerMode = v) } },
                     )
+
+                    Spacer(Modifier.height(8.dp))
+                    KronoSectionHeader(title = "Réseau & Proxy (HTTP / SOCKS5)")
+                    Text(
+                        text = "Appliqué à Krono IA et aux requêtes directes. Pour router toutes les pages web GeckoView, utilise un VPN système.",
+                        fontSize = 11.5.sp,
+                        color = KronoColors.InkSecondary,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        com.krono.browser.core.storage.ProxyMode.entries.forEach { mode ->
+                            val selected = settings.proxyMode == mode
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(KronoRadii.Pill))
+                                    .background(if (selected) KronoColors.ChronoAmberDim else KronoColors.Surface)
+                                    .border(
+                                        1.dp,
+                                        if (selected) KronoColors.ChronoAmber else KronoColors.Hairline,
+                                        RoundedCornerShape(KronoRadii.Pill),
+                                    )
+                                    .clickable { onUpdateSettings { it.copy(proxyMode = mode) } }
+                                    .padding(vertical = 9.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = mode.label,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) KronoColors.ChronoAmber else KronoColors.InkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                    if (settings.proxyMode != com.krono.browser.core.storage.ProxyMode.SYSTEM) {
+                        var hostDraft by remember(settings.proxyHost) { mutableStateOf(settings.proxyHost) }
+                        var portDraft by remember(settings.proxyPort) { mutableStateOf(settings.proxyPort.toString()) }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            androidx.compose.material3.OutlinedTextField(
+                                value = hostDraft,
+                                onValueChange = {
+                                    hostDraft = it
+                                    onUpdateSettings { s -> s.copy(proxyHost = it.trim()) }
+                                },
+                                label = { Text("Hôte / IP") },
+                                singleLine = true,
+                                modifier = Modifier.weight(2f),
+                            )
+                            androidx.compose.material3.OutlinedTextField(
+                                value = portDraft,
+                                onValueChange = { raw ->
+                                    val digits = raw.filter { it.isDigit() }.take(5)
+                                    portDraft = digits
+                                    digits.toIntOrNull()?.takeIf { it in 1..65535 }?.let { p ->
+                                        onUpdateSettings { s -> s.copy(proxyPort = p) }
+                                    }
+                                },
+                                label = { Text("Port") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
                 }
 
                 "DOWNLOADS" -> {

@@ -114,6 +114,7 @@ data class AiUiState(
 class KronoAiManager(
     appContext: Context,
     private val onLog: (level: String, message: String) -> Unit = { _, _ -> },
+    private val proxyProvider: () -> java.net.Proxy? = { null },
 ) {
 
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -332,8 +333,8 @@ class KronoAiManager(
             append("3. RÉFLEXION & ASR : la transcription vocale peut déformer des mots (ex: 'collab' = Google Colab, 'izy' = IzyDownloader). ")
             append("Comprends les mots français simples comme 'guitare', 'recette', 'météo', etc. Si un mot est trop court ou ambigu sans action claire, demande une précision brève ou propose une recherche Google plutôt que d'inventer.\n")
             append("4. FORMAT : réponds UNIQUEMENT avec un objet JSON valide (sans markdown ```json) :\n")
-            append("""{"understoodIntent":"reformulation claire et fidèle","spokenStart":"phrase courte dite immédiatement en français (vide si simple question)","steps":[{"type":"navigate|wait|fill|click|scroll|auto_scroll|stop_scroll|find|back|reload|new_tab|freeze_others|pin_tab|split_screen","target":"url ou champ ou bouton","value":"valeur ou pixels","spokenNote":"courte narration"}],"spokenEnd":"réponse ou conclusion claire et honnête en français"}""")
-            append("\n5. ACTIONS KRONO INTERNES : tu peux aussi entretenir le navigateur — 'freeze_others' gèle les onglets secondaires pour libérer la RAM, 'pin_tab' épingle/désépingle l'onglet actif en tâche longue, 'new_tab' ouvre un nouvel onglet (target=url optionnelle), 'reload' recharge la page active, 'split_screen' active/quitte l'écran partagé.\n")
+            append("""{"understoodIntent":"reformulation claire et fidèle","spokenStart":"phrase courte dite immédiatement en français (vide si simple question)","steps":[{"type":"navigate|wait|fill|click|scroll|auto_scroll|stop_scroll|find|back|reload|new_tab|close_tab|freeze_others|pin_tab|split_screen|desktop_mode|private_tab|open_downloads|open_history|open_extensions|open_settings|open_izy|open_tabs|translate_page|share_page|save_pdf","target":"url ou champ ou bouton","value":"valeur ou pixels","spokenNote":"courte narration"}],"spokenEnd":"réponse ou conclusion claire et honnête en français"}""")
+            append("\n5. ACTIONS KRONO INTERNES : tu peux piloter TOUT Krono — 'freeze_others' (geler les onglets secondaires), 'pin_tab' (Mode Tâche Longue), 'new_tab' (target=url optionnelle), 'close_tab' (fermer l'onglet actif), 'reload', 'split_screen', 'desktop_mode' (basculer Mode PC/Mobile), 'private_tab' (ouvrir un onglet privé), 'open_downloads', 'open_history', 'open_extensions', 'open_settings', 'open_izy' (IzyDownloader), 'open_tabs' (gestionnaire d'onglets), 'translate_page', 'share_page', 'save_pdf'.\n")
             append("6. Si c'est une question générale ou une discussion sans action web, mets steps:[] et réponds naturellement dans spokenEnd.\n")
             append("7. Ne valide jamais un paiement réel sans demander.\n\n")
             append(describePageState(pageState, activeTabTitle, activeTabUrl))
@@ -574,14 +575,15 @@ class KronoAiManager(
     }
 
     private fun postJson(url: URL, jsonPayload: String, headers: Map<String, String>): String {
-        val conn = (url.openConnection() as HttpURLConnection).apply {
+        val proxy = proxyProvider()
+        val conn = ((if (proxy != null) url.openConnection(proxy) else url.openConnection()) as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 15_000
             readTimeout = 45_000
             doOutput = true
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
             setRequestProperty("Accept", "application/json")
-            setRequestProperty("User-Agent", "KronoBrowser/0.7")
+            setRequestProperty("User-Agent", "KronoBrowser/1.5.6")
             headers.forEach { (k, v) -> setRequestProperty(k, v) }
         }
         try {
@@ -593,6 +595,9 @@ class KronoAiManager(
                 throw IllegalStateException("HTTP $code : ${text.take(180)}")
             }
             return text
+        } catch (e: java.net.UnknownHostException) {
+            val proxyNote = if (proxy != null) " / proxy actif" else ""
+            throw IllegalStateException("Serveur IA introuvable (DNS$proxyNote). Vérifie ton VPN, ton proxy ou ta connexion mobile.", e)
         } finally {
             conn.disconnect()
         }

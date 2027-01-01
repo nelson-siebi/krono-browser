@@ -49,6 +49,12 @@ enum class StartBackgroundStyle(
     WARM_GRAPHITE("Minimal Pur", 0xFF334155L, 0xFF0F172AL, StartBackgroundPattern.PURE_MINIMAL),
 }
 
+enum class ProxyMode(val label: String) {
+    SYSTEM("Système / Auto"),
+    HTTP("HTTP"),
+    SOCKS("SOCKS5"),
+}
+
 data class KronoSettings(
     val searchEngine: SearchEngine = SearchEngine.GOOGLE,
     val themePreference: ThemePreference = ThemePreference.DARK,
@@ -65,7 +71,20 @@ data class KronoSettings(
     val defaultDownloadSegments: Int = 8,
     val autoRetryOnNetworkDrop: Boolean = true,
     val wifiOnlyDownloads: Boolean = false,
-)
+    val proxyMode: ProxyMode = ProxyMode.SYSTEM,
+    val proxyHost: String = "",
+    val proxyPort: Int = 8080,
+) {
+    fun resolveJavaNetProxy(): java.net.Proxy? {
+        if (proxyMode == ProxyMode.SYSTEM) return null
+        val host = proxyHost.trim()
+        if (host.isEmpty() || proxyPort !in 1..65535) return null
+        val type = if (proxyMode == ProxyMode.SOCKS) java.net.Proxy.Type.SOCKS else java.net.Proxy.Type.HTTP
+        return runCatching {
+            java.net.Proxy(type, java.net.InetSocketAddress.createUnresolved(host, proxyPort))
+        }.getOrNull()
+    }
+}
 
 class KronoSettingsRepository(appContext: Context) {
 
@@ -92,6 +111,10 @@ class KronoSettingsRepository(appContext: Context) {
             StartBackgroundStyle.valueOf(prefs.getString(KEY_START_BG, StartBackgroundStyle.COBALT_AURORA.name) ?: "")
         }.getOrDefault(StartBackgroundStyle.COBALT_AURORA)
 
+        val proxyMode = runCatching {
+            ProxyMode.valueOf(prefs.getString(KEY_PROXY_MODE, ProxyMode.SYSTEM.name) ?: "")
+        }.getOrDefault(ProxyMode.SYSTEM)
+
         return KronoSettings(
             searchEngine = engine,
             themePreference = theme,
@@ -108,6 +131,9 @@ class KronoSettingsRepository(appContext: Context) {
             defaultDownloadSegments = prefs.getInt(KEY_DEFAULT_DL_SEGMENTS, 8).coerceIn(1, 8),
             autoRetryOnNetworkDrop = prefs.getBoolean(KEY_AUTO_RETRY_DL, true),
             wifiOnlyDownloads = prefs.getBoolean(KEY_WIFI_ONLY_DL, false),
+            proxyMode = proxyMode,
+            proxyHost = prefs.getString(KEY_PROXY_HOST, "") ?: "",
+            proxyPort = prefs.getInt(KEY_PROXY_PORT, 8080).coerceIn(1, 65535),
         )
     }
 
@@ -128,6 +154,9 @@ class KronoSettingsRepository(appContext: Context) {
             .putInt(KEY_DEFAULT_DL_SEGMENTS, s.defaultDownloadSegments.coerceIn(1, 8))
             .putBoolean(KEY_AUTO_RETRY_DL, s.autoRetryOnNetworkDrop)
             .putBoolean(KEY_WIFI_ONLY_DL, s.wifiOnlyDownloads)
+            .putString(KEY_PROXY_MODE, s.proxyMode.name)
+            .putString(KEY_PROXY_HOST, s.proxyHost.trim())
+            .putInt(KEY_PROXY_PORT, s.proxyPort.coerceIn(1, 65535))
             .apply()
     }
 
@@ -148,5 +177,8 @@ class KronoSettingsRepository(appContext: Context) {
         private const val KEY_DEFAULT_DL_SEGMENTS = "default_download_segments"
         private const val KEY_AUTO_RETRY_DL = "auto_retry_downloads"
         private const val KEY_WIFI_ONLY_DL = "wifi_only_downloads"
+        private const val KEY_PROXY_MODE = "proxy_mode"
+        private const val KEY_PROXY_HOST = "proxy_host"
+        private const val KEY_PROXY_PORT = "proxy_port"
     }
 }

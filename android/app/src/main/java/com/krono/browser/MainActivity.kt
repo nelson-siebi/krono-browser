@@ -1094,6 +1094,63 @@ private fun KronoBrowserShell(
                             aiIsWorking = working
                             aiWorkingLabel = label
                         },
+                        onOpenDownloads = { currentPage = KronoPageRoute.DOWNLOADS },
+                        onOpenHistory = { currentPage = KronoPageRoute.HISTORY },
+                        onOpenExtensions = { currentPage = KronoPageRoute.EXTENSIONS },
+                        onOpenSettings = { currentPage = KronoPageRoute.SETTINGS },
+                        onOpenIzyDownloader = { currentPage = KronoPageRoute.IZY_DOWNLOADER },
+                        onOpenTabs = { activeSheet = ActiveSheet.TABS },
+                        onToggleDesktopMode = {
+                            focusedTab?.let { engineManager.toggleDesktopMode(it.id) }
+                        },
+                        onNewPrivateTab = {
+                            engineManager.createTab(url = null, select = true, isPrivate = true)
+                        },
+                        onTranslatePage = {
+                            val tab = focusedTab
+                            if (tab != null && !tab.isStartPage && tab.url.startsWith("http")) {
+                                engineManager.loadInputInFocusedTab(
+                                    "https://translate.google.com/translate?sl=auto&tl=fr&u=${Uri.encode(tab.url)}",
+                                )
+                            }
+                        },
+                        onSharePage = {
+                            val tab = focusedTab
+                            if (tab != null && !tab.isStartPage && tab.url.isNotBlank()) {
+                                runCatching {
+                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_SUBJECT, tab.title)
+                                        putExtra(Intent.EXTRA_TEXT, tab.url)
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                    context.startActivity(Intent.createChooser(shareIntent, "Partager la page"))
+                                }
+                            }
+                        },
+                        onSavePageAsPdf = {
+                            val tab = focusedTab
+                            if (tab != null && !tab.isStartPage) {
+                                val safeTitle = tab.title
+                                    .replace(Regex("[^a-zA-Z0-9._\\- ]"), "")
+                                    .trim()
+                                    .replace(Regex("\\s+"), "_")
+                                    .take(48)
+                                    .ifBlank { "page_krono" }
+                                val dir = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
+                                val outFile = File(dir, "$safeTitle.pdf")
+                                Toast.makeText(context, "Génération du PDF en cours…", Toast.LENGTH_SHORT).show()
+                                engineManager.saveFocusedPageAsPdf(outFile) { ok, err ->
+                                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                        Toast.makeText(
+                                            context,
+                                            if (ok) "PDF enregistré : $safeTitle.pdf" else (err ?: "Échec de l'export PDF"),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    }
+                                }
+                            }
+                        },
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(bottom = 74.dp),

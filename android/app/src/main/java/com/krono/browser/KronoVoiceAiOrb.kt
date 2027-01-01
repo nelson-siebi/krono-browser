@@ -226,6 +226,17 @@ fun KronoVoiceAiOrbOverlay(
     onRequestAudioPermission: (onGranted: () -> Unit) -> Unit,
     onOpenFullAiChat: () -> Unit,
     onAiWorkingChanged: (isWorking: Boolean, statusLabel: String?) -> Unit = { _, _ -> },
+    onOpenDownloads: () -> Unit = {},
+    onOpenHistory: () -> Unit = {},
+    onOpenExtensions: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    onOpenIzyDownloader: () -> Unit = {},
+    onOpenTabs: () -> Unit = {},
+    onToggleDesktopMode: () -> Unit = {},
+    onNewPrivateTab: () -> Unit = {},
+    onTranslatePage: () -> Unit = {},
+    onSharePage: () -> Unit = {},
+    onSavePageAsPdf: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -495,6 +506,69 @@ fun KronoVoiceAiOrbOverlay(
                 statusCaption = "Bascule de l’écran partagé…"
                 engineManager.toggleSplitScreen()
                 delay(450L)
+            }
+            "close_tab" -> {
+                val focused = engineManager.state.value.focusedTab
+                if (focused != null) {
+                    statusCaption = "Fermeture de l’onglet…"
+                    engineManager.closeTab(focused.id)
+                }
+                delay(350L)
+            }
+            "desktop_mode" -> {
+                statusCaption = "Bascule Mode PC / Mobile…"
+                onToggleDesktopMode()
+                delay(450L)
+            }
+            "private_tab" -> {
+                statusCaption = "Ouverture d’un onglet privé…"
+                onNewPrivateTab()
+                delay(400L)
+            }
+            "open_downloads" -> {
+                statusCaption = "Ouverture des téléchargements…"
+                onOpenDownloads()
+                delay(300L)
+            }
+            "open_history" -> {
+                statusCaption = "Ouverture de l’historique…"
+                onOpenHistory()
+                delay(300L)
+            }
+            "open_extensions" -> {
+                statusCaption = "Ouverture des extensions…"
+                onOpenExtensions()
+                delay(300L)
+            }
+            "open_settings" -> {
+                statusCaption = "Ouverture des paramètres…"
+                onOpenSettings()
+                delay(300L)
+            }
+            "open_izy" -> {
+                statusCaption = "Ouverture d’IzyDownloader…"
+                onOpenIzyDownloader()
+                delay(300L)
+            }
+            "open_tabs" -> {
+                statusCaption = "Ouverture du gestionnaire d’onglets…"
+                onOpenTabs()
+                delay(300L)
+            }
+            "translate_page" -> {
+                statusCaption = "Traduction de la page…"
+                onTranslatePage()
+                delay(400L)
+            }
+            "share_page" -> {
+                statusCaption = "Partage de la page…"
+                onSharePage()
+                delay(300L)
+            }
+            "save_pdf" -> {
+                statusCaption = "Export PDF de la page…"
+                onSavePageAsPdf()
+                delay(400L)
             }
         }
     }
