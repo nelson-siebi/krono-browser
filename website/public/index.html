@@ -3,328 +3,110 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Krono Browser — Navigateur Android &amp; PC pour tâches longues | Nelsius Studio</title>
-  <meta name="description" content="Krono Browser par Nelsius Studio : navigateur modulaire Android & PC basé sur GeckoView. Tâches longues sans coupure, gel RAM à 0 Mo, téléchargeur IDM 8 flux, IzyDownloader HD, extensions Firefox .xpi et assistant IA optionnel." />
-  <meta name="author" content="Nelsius Studio" />
-  <meta property="og:type" content="website" />
-  <meta property="og:title" content="Krono Browser — Nelsius Studio" />
-  <meta property="og:description" content="Navigateur Android & PC conçu pour les tâches longues, le gel RAM réel, les téléchargements 8 segments et le multitâche." />
-  <meta property="og:image" content="/assets/desktop-studio.jpg" />
-  <link rel="icon" type="image/png" href="/assets/favicon.png?v=6" />
+  <title>Krono Browser — Navigateur Android &amp; PC | Nelsius Studio</title>
+  <meta name="description" content="Krono Browser par Nelsius Studio : navigateur rapide pour Android et PC. Tâches longues en arrière-plan, gel RAM à 0 Mo, téléchargeur multi-segments, extensions Firefox .xpi et lecteur PDF." />
+  <link rel="icon" type="image/png" href="/assets/favicon.png?v=7" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=6" />
+  <link rel="stylesheet" href="/styles.css?v=7" />
 </head>
 <body>
   <header class="site-header">
     <div class="container nav-bar">
       <a href="/" class="brand">
-        <img src="/assets/krono-logo.png?v=6" alt="Krono Browser" width="28" height="28" />
-        <span>Krono</span>
-        <span class="brand-sep">/</span>
-        <span class="brand-sub">Nelsius Studio</span>
+        <img src="/assets/krono-logo.png?v=7" alt="Krono Browser" width="28" height="28" />
+        <span>Krono Browser</span>
       </a>
       <nav class="nav-links" aria-label="Navigation principale">
         <a href="/" class="active">Accueil</a>
-        <a href="#capacites">Capacités</a>
         <a href="/telecharger">Télécharger</a>
         <a href="/versions">Versions</a>
         <a href="/docs">Documentation</a>
-        <a href="/studio">Studio</a>
+        <a href="/studio">Nelsius Studio</a>
       </nav>
       <div class="nav-actions">
-        <span class="version-chip" data-release-version>v1.5.4</span>
-        <a href="/download/android-arm64" class="btn btn-amber btn-sm">Télécharger APK</a>
+        <span class="version-chip" data-release-version>v1.5.5</span>
+        <a href="/telecharger" class="btn btn-primary btn-sm">Télécharger</a>
         <button id="menuToggle" class="menu-toggle" type="button" aria-label="Ouvrir le menu" aria-expanded="false">
-          <span class="bar"></span>
-          <span class="bar"></span>
+          <span class="bar"></span><span class="bar"></span>
         </button>
       </div>
     </div>
     <nav id="mobileDrawer" class="mobile-drawer" aria-label="Menu mobile">
       <a href="/" class="active">Accueil</a>
-      <a href="#capacites">Capacités</a>
-      <a href="/telecharger">Télécharger (Android &amp; PC)</a>
+      <a href="/telecharger">Télécharger</a>
       <a href="/versions">Versions</a>
       <a href="/docs">Documentation</a>
       <a href="/studio">Nelsius Studio</a>
       <a href="/confidentialite">Confidentialité</a>
-      <a href="/download/android-arm64" class="btn btn-amber drawer-cta">Télécharger APK (<span data-release-version>v1.5.4</span>)</a>
     </nav>
   </header>
 
   <main>
     <section class="hero">
       <div class="container">
-        <div class="hero-grid">
-          <div>
-            <h1 class="hero-title">Un navigateur conçu pour les tâches qui ne doivent pas couper.</h1>
-            <p class="hero-lead">
-              Krono garde vos sessions Google Colab et vos téléchargements actifs en arrière-plan sur Android, gèle réellement les onglets secondaires à 0 Mo de RAM et tourne sur GeckoView avec extensions Firefox natives.
-            </p>
-            <div class="hero-actions">
-              <a href="/download/android-arm64" class="btn btn-amber">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                <span>Android ARM64 (<span data-release-version>v1.5.4</span>)</span>
-              </a>
-              <a href="/telecharger" class="btn btn-outline">Windows &amp; Linux</a>
-              <a href="/docs" class="btn btn-outline">Documentation</a>
-            </div>
-            <div class="hero-meta">
-              <span>APK signé (<span data-arm64-size>~100 Mo</span>)</span>
-              <span>Mises à jour intégrées</span>
-              <span>Open source sur GitHub</span>
-            </div>
-          </div>
-
-          <aside class="telemetry-strip" aria-label="Spécifications clés">
-            <div class="telemetry-row">
-              <span class="telemetry-label">Moteur Android</span>
-              <span class="telemetry-val">GeckoView</span>
-            </div>
-            <div class="telemetry-row">
-              <span class="telemetry-label">Onglet gelé</span>
-              <span class="telemetry-val is-amber">0 Mo RAM</span>
-            </div>
-            <div class="telemetry-row">
-              <span class="telemetry-label">Téléchargeur IDM</span>
-              <span class="telemetry-val">8 flux HTTP Range</span>
-            </div>
-            <div class="telemetry-row">
-              <span class="telemetry-label">Multi-compte</span>
-              <span class="telemetry-val">Session 2 isolée</span>
-            </div>
-            <div class="telemetry-row">
-              <span class="telemetry-label">Version actuelle</span>
-              <span class="telemetry-val" data-release-version>v1.5.4</span>
-            </div>
-          </aside>
-        </div>
-
-        <div class="workbench" id="kronoSim" role="region" aria-label="Aperçu interactif de Krono Browser">
-          <div class="wb-bar">
-            <div class="wb-tabs" role="tablist" aria-label="Onglets simulés">
-              <button class="wb-tab active" type="button" role="tab" aria-selected="true" data-sim-tab="colab">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                <span>Google Colab GPU</span>
-              </button>
-              <button class="wb-tab" type="button" role="tab" aria-selected="false" data-sim-tab="izy">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
-                <span>IzyDownloader HD</span>
-              </button>
-              <button class="wb-tab" type="button" role="tab" aria-selected="false" data-sim-tab="form">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="13" y2="13"/></svg>
-                <span>Formulaire &amp; IA</span>
-              </button>
-            </div>
-            <div class="wb-status">
-              <span class="wb-task-flag">Tâche active · <span id="simClock">01:42</span></span>
-              <span id="simRamBadge">RAM 142 Mo · 4 gelés (0 Mo)</span>
-            </div>
-          </div>
-
-          <div class="wb-toolbar">
-            <div class="wb-url" id="simUrl">https://colab.research.google.com/drive/krono-training</div>
-            <div class="wb-ua-group" role="group" aria-label="User-Agent par onglet">
-              <button class="wb-ua-btn active" type="button" data-ua="Android">Android</button>
-              <button class="wb-ua-btn" type="button" data-ua="Windows">Windows</button>
-              <button class="wb-ua-btn" type="button" data-ua="macOS">macOS</button>
-              <button class="wb-ua-btn" type="button" data-ua="iPhone">iPhone</button>
-              <button class="wb-ua-btn" type="button" data-ua="iPad">iPad</button>
-            </div>
-          </div>
-
-          <div class="wb-body">
-            <div class="wb-stage" id="simPageStage">
-              <div>
-                <h3 id="simPageTitle">Session Google Colab protégée en arrière-plan</h3>
-                <p id="simPageDesc">Upload de fichiers natif, permissions micro/caméra et maintien actif via Foreground Service Android sans écran blanc.</p>
-              </div>
-              <div class="wb-console" id="simPageCode">
-                [Epoch 14/20] loss=0.0412  gpu=T4  status=running<br/>
-                ForegroundService: WakeLock ON  •  0 coupure en 2h
-              </div>
-            </div>
-
-            <div class="wb-ai">
-              <div class="wb-ai-head">
-                <div class="wb-ai-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
-                </div>
-                <div>
-                  <div class="wb-ai-title">Pilule IA &amp; Actions DOM</div>
-                  <div class="wb-ai-sub">Optionnelle (0 Mo quand fermée)</div>
-                </div>
-              </div>
-              <div class="wb-transcript" id="simAiTranscript">
-                <span class="wb-label">PRÊT</span>
-                Sélectionnez une action pour voir comment l'assistant interagit avec la page active et la mémoire de vos onglets.
-              </div>
-              <div class="wb-commands">
-                <button class="wb-cmd" type="button" data-ai-cmd="scroll">Scroll progressif</button>
-                <button class="wb-cmd" type="button" data-ai-cmd="fill">Remplir email</button>
-                <button class="wb-cmd" type="button" data-ai-cmd="find">Repérer bouton</button>
-                <button class="wb-cmd" type="button" data-ai-cmd="summary">Résumer onglets</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section id="capacites" class="section">
-      <div class="container">
-        <div class="section-head">
-          <h2 class="section-title">Fonctionnalités pensées pour un usage réel sur mobile et PC.</h2>
-          <p class="section-desc">Chaque module fonctionne indépendamment pour garder la consommation mémoire sous contrôle même sur un réseau instable.</p>
-        </div>
-
-        <div class="ledger">
-          <div class="ledger-row">
-            <div>
-              <h3 class="ledger-name">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-                Gestion mémoire réelle
-              </h3>
-              <div class="ledger-meta">GeckoView · SessionState</div>
-            </div>
-            <p class="ledger-body">
-              Trois états explicites par onglet : épinglé en tâche longue, actif ou gelé. Geler les onglets secondaires ferme réellement leurs sessions et restaure leur état exact au clic sans consommer de RAM.
-            </p>
-            <div class="ledger-tags">
-              <span class="tag">0 Mo gelé</span>
-              <span class="tag">Mode PC</span>
-              <span class="tag">Session 2</span>
-            </div>
-          </div>
-
-          <div class="ledger-row">
-            <div>
-              <h3 class="ledger-name">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                Téléchargeur IDM 8 segments
-              </h3>
-              <div class="ledger-meta">core-rust/downloader · HTTP 206</div>
-            </div>
-            <p class="ledger-body">
-              File d'attente configurable, téléchargement parallèle jusqu'à 8 flux HTTP Range, reprise octet par octet après coupure réseau et taille réelle affichée. Les notifications indiquent le format du fichier (MP4, MP3, PDF, APK, ZIP).
-            </p>
-            <div class="ledger-tags">
-              <span class="tag">8 flux</span>
-              <span class="tag">Reprise</span>
-              <span class="tag">File d'attente</span>
-            </div>
-          </div>
-
-          <div class="ledger-row">
-            <div>
-              <h3 class="ledger-name">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
-                IzyDownloader intégré
-              </h3>
-              <div class="ledger-meta">YouTube · TikTok · Instagram · X</div>
-            </div>
-            <p class="ledger-body">
-              Détection automatique des flux vidéo en navigation avec prévisualisation, choix MP4 HD ou MP3, chunks de 4 Mo et rafraîchissement automatique d'URL signée pour éviter les erreurs HTTP 403 en cours de téléchargement.
-            </p>
-            <div class="ledger-tags">
-              <span class="tag">MP4 HD</span>
-              <span class="tag">MP3</span>
-              <span class="tag">Chunks 4 Mo</span>
-            </div>
-          </div>
-
-          <div class="ledger-row">
-            <div>
-              <h3 class="ledger-name">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
-                Assistant IA &amp; Traduction FR
-              </h3>
-              <div class="ledger-meta">Lazy-loaded · BYOK / Local</div>
-            </div>
-            <p class="ledger-body">
-              Pilule IA ancrée avec mémoire de conversation et conscience de la page ouverte, curseur visible et saisie en direct. Compatible Gemini, OpenAI, Claude, Groq, Ollama et Google Colab. Traduction modulaire en français intégrée.
-            </p>
-            <div class="ledger-tags">
-              <span class="tag">Gemini</span>
-              <span class="tag">Ollama</span>
-              <span class="tag">Colab</span>
-            </div>
-          </div>
-
-          <div class="ledger-row">
-            <div>
-              <h3 class="ledger-name">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                Multi-compte, PDF &amp; extensions
-              </h3>
-              <div class="ledger-meta">contextId · PWA · .xpi</div>
-            </div>
-            <p class="ledger-body">
-              Session 2 isolée par cookies (et 2e fenêtre Android indépendante), navigation privée, export de page en PDF, installation de raccourcis PWA et support natif des extensions Firefox au format <code>.xpi</code>.
-            </p>
-            <div class="ledger-tags">
-              <span class="tag">.xpi</span>
-              <span class="tag">PDF</span>
-              <span class="tag">PWA</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section id="architecture" class="section">
-      <div class="container">
-        <div class="section-head">
-          <h2 class="section-title">Quatre choix techniques structurants.</h2>
-          <p class="section-desc">Explorez comment Krono tient ses promesses de stabilité, de débit et de modularité.</p>
-        </div>
-
-        <div class="arch-tabs" role="tablist" aria-label="Piliers techniques">
-          <button class="arch-tab active" type="button" role="tab" aria-selected="true">Tâches longues &amp; RAM</button>
-          <button class="arch-tab" type="button" role="tab" aria-selected="false">IzyDownloader HD</button>
-          <button class="arch-tab" type="button" role="tab" aria-selected="false">Téléchargeur IDM</button>
-          <button class="arch-tab" type="button" role="tab" aria-selected="false">IA &amp; Extensions .xpi</button>
-        </div>
-        <div id="archStage" class="arch-stage"></div>
-      </div>
-    </section>
-
-    <section id="desktop" class="section">
-      <div class="container split-band">
-        <div>
-          <h2 class="section-title">Krono Desktop pour Windows et Linux.</h2>
-          <p class="section-desc" style="margin-top:16px;">
-            Construit avec Tauri v2 et Rust, Krono Desktop partage le moteur de téléchargement segmenté et intègre des outils développeur prêts dès le lancement.
+        <div class="hero-inner">
+          <h1 class="hero-title">Un navigateur rapide qui garde vos tâches longues en vie.</h1>
+          <p class="hero-lead">
+            Conçu pour Android, Windows et Linux, Krono maintient vos sessions actives en arrière-plan, libère la mémoire des onglets inactifs et intègre un téléchargeur multi-segments.
           </p>
-          <ul class="spec-list">
-            <li><span>Installateurs</span><span>.exe / .msi · .deb / .AppImage</span></li>
-            <li><span>Télémétrie réseau</span><span>Débit Mbps &amp; latence ms</span></li>
-            <li><span>DevTools (F12)</span><span>Console, Network (cURL), Elements</span></li>
-            <li><span>Simulateur mobile</span><span>390×844, Tablette, rotation</span></li>
-          </ul>
           <div class="hero-actions">
-            <a href="/telecharger" class="btn btn-solid">Télécharger pour PC</a>
-            <a href="/versions" class="btn btn-outline">Notes de version</a>
+            <a href="/download/android-arm64" class="btn btn-accent">Télécharger pour Android (<span data-release-version>v1.5.5</span>)</a>
+            <a href="/telecharger" class="btn btn-outline">Windows &amp; Linux</a>
+            <a href="/docs" class="btn btn-outline">Documentation</a>
+          </div>
+          <div class="hero-meta">
+            APK signé (<span data-arm64-size>~100 Mo</span>) · Open source · Zéro télémétrie
           </div>
         </div>
-        <div class="media-frame">
-          <img src="/assets/desktop-studio.jpg" alt="Interface de Krono Browser Desktop avec Console JS, onglet Network et simulateur mobile" loading="lazy" />
+        <div class="hero-shot">
+          <img src="/assets/desktop-studio.jpg" alt="Aperçu de Krono Browser" />
         </div>
       </div>
     </section>
 
     <section class="section">
-      <div class="container studio-band">
-        <p class="studio-statement">
-          Des outils rapides, lisibles et construits pour les connexions et matériels réels — sans bruit visuel, sans pistage et sans verrouillage propriétaire.
-        </p>
-        <div class="studio-side">
-          <p>
-            Krono Browser est développé par <strong>Nelsius Studio</strong>, aux côtés de <a href="https://nelsiuspay.com" class="text-link">NelsiusPay</a> et <a href="https://izydownloader.yellowbooster.site" class="text-link">IzyDownloader</a>.
+      <div class="container">
+        <h2 class="section-title">Conçu pour les usages réels</h2>
+        <p class="section-lead">Pas de surcharge inutile : chaque outil répond à un problème concret sur mobile ou ordinateur.</p>
+        <div class="feature-grid">
+          <article class="feature-item">
+            <h3>Tâches longues &amp; gel RAM réel</h3>
+            <p>Épinglez un onglet (Google Colab, export, upload) pour qu'il reste actif même écran éteint. Les autres onglets peuvent être gelés à 0 Mo de RAM et restaurés instantanément au clic.</p>
+          </article>
+          <article class="feature-item">
+            <h3>Téléchargeur IDM 8 segments</h3>
+            <p>Découpage HTTP Range parallèle jusqu'à 8 flux, file d'attente configurable et reprise exacte octet par octet après coupure réseau.</p>
+          </article>
+          <article class="feature-item">
+            <h3>Extensions Firefox (.xpi) &amp; multi-compte</h3>
+            <p>Basé sur GeckoView sur Android avec support des extensions <code>.xpi</code>, session 2 isolée par cookies et lecteur PDF intégré.</p>
+          </article>
+          <article class="feature-item">
+            <h3>Vie privée &amp; zéro pistage</h3>
+            <p>Aucun compte obligatoire, aucune télémétrie. Effacement des cookies et du cache site par site, et clés IA stockées uniquement sur votre appareil.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container split-band">
+        <div>
+          <h2 class="section-title">Krono Desktop pour Windows et Linux</h2>
+          <p class="section-lead" style="margin-bottom:20px;">
+            Construit avec Tauri v2 et Rust, Krono Desktop réunit espaces de travail, écran partagé, coffre de mots de passe chiffré localement et outils développeur.
           </p>
-          <a href="/studio" class="btn btn-outline">À propos de Nelsius Studio</a>
+          <ul class="spec-list">
+            <li><span>Installateurs</span><span>.exe / .msi · .deb / .AppImage</span></li>
+            <li><span>Navigateur par défaut</span><span>HTTP, HTTPS, PDF, HTML</span></li>
+            <li><span>DevTools</span><span>Console, Network, Elements (F12)</span></li>
+          </ul>
+          <a href="/telecharger" class="btn btn-primary">Télécharger pour PC</a>
+        </div>
+        <div class="hero-shot" style="margin-top:0;">
+          <img src="/assets/desktop-studio.jpg" alt="Krono Browser Desktop" loading="lazy" />
         </div>
       </div>
     </section>
@@ -333,20 +115,20 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <div class="footer-brand">
-        <img src="/assets/krono-logo.png?v=6" alt="Krono" width="22" height="22" />
+        <img src="/assets/krono-logo.png?v=7" alt="Krono" width="20" height="20" />
         <span><strong>Krono Browser</strong> — Nelsius Studio</span>
       </div>
       <div class="footer-links">
         <a href="/telecharger">Télécharger</a>
         <a href="/versions">Versions</a>
         <a href="/docs">Documentation</a>
-        <a href="/studio">Studio</a>
+        <a href="/studio">Nelsius Studio</a>
         <a href="/confidentialite">Confidentialité</a>
         <a href="https://github.com/nelson-siebi/krono-browser" target="_blank" rel="noopener">GitHub</a>
       </div>
     </div>
   </footer>
 
-  <script src="/app.js?v=6" defer></script>
+  <script src="/app.js?v=7" defer></script>
 </body>
 </html>
