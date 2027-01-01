@@ -513,7 +513,7 @@
           <button class="dd-item" type="button" onclick="openSidePanel('security'); closeAppMenu();"><span>Sécurité / Réseau</span><span class="kbd">Kali</span></button>
           <div class="dd-sep"></div>
           <button class="dd-item" type="button" onclick="openDefaultApps(); closeAppMenu();"><span>Définir par défaut…</span><span class="kbd">OS</span></button>
-          <button class="dd-item" type="button" onclick="openSidePanel('settings'); closeAppMenu();"><span>Paramètres &amp; backup</span><span class="kbd">v1.5.4</span></button>
+          <button class="dd-item" type="button" onclick="openSidePanel('settings'); closeAppMenu();"><span>Paramètres &amp; backup</span><span class="kbd">v1.5.5</span></button>
         </div>
       </div>
     </div>
@@ -636,7 +636,7 @@
 
     <footer class="statusbar">
       <span id="statusText">Prêt</span>
-      <span id="statusMeta">Général · 1 actif · v1.5.4</span>
+      <span id="statusMeta">Général · 1 actif · v1.5.5</span>
     </footer>
   </div>
 
@@ -713,7 +713,7 @@
       devToolsOpen: false,
       devTab: "console",
       logs: [
-        { level: "info", text: "Krono Desktop v1.5.4 initialisé — Nelsius Studio" },
+        { level: "info", text: "Krono Desktop v1.5.5 initialisé — Nelsius Studio" },
         { level: "info", text: "Ctrl+K : palette de commandes · Ctrl+J : IDM · F12 : DevTools" }
       ],
       network: []
@@ -857,7 +857,7 @@
 
       const pinned = state.tabs.filter(t => t.pinned).length;
       const frozen = state.tabs.filter(t => t.frozen).length;
-      document.getElementById("statusMeta").textContent = `${getActiveWs().name} · ${state.tabs.length - frozen} actif(s) · ${pinned} épinglé(s) · ${frozen} gelé(s) · v1.5.4`;
+      document.getElementById("statusMeta").textContent = `${getActiveWs().name} · ${state.tabs.length - frozen} actif(s) · ${pinned} épinglé(s) · ${frozen} gelé(s) · v1.5.5`;
 
       renderTabs();
       renderSpeedDial();
@@ -1020,7 +1020,7 @@
 
     function exportBackup() {
       const blob = new Blob([JSON.stringify({
-        version: "1.5.4",
+        version: "1.5.5",
         workspaces: state.workspaces,
         bookmarks: state.bookmarks,
         notes: state.notes,
@@ -1241,7 +1241,7 @@
           <button class="sp-btn" style="width:100%;margin-bottom:6px" type="button" onclick="checkDesktopUpdates()">Vérifier les mises à jour</button>
           <div id="updateStatus" class="sp-row-sub" style="margin-bottom:12px;line-height:1.5">${esc(state.updateStatus || "Vérifie la dernière release GitHub (Windows / Linux).")}</div>
           <div class="sp-section-label">À propos</div>
-          <div class="sp-row-sub" style="line-height:1.6">Krono Browser Desktop v1.5.4<br/>Nelsius Studio · Tauri v2 + Rust</div>
+          <div class="sp-row-sub" style="line-height:1.6">Krono Browser Desktop v1.5.5<br/>Nelsius Studio · Tauri v2 + Rust</div>
         `;
         document.getElementById("themeSel").addEventListener("change", e => { state.theme = e.target.value; applyTheme(); persist(); });
         document.getElementById("searchSel").addEventListener("change", e => { state.searchEngine = e.target.value; persist(); });
@@ -1249,7 +1249,7 @@
     }
 
     async function checkDesktopUpdates() {
-      const CURRENT = "1.5.4";
+      const CURRENT = "1.5.5";
       state.updateStatus = "Vérification en cours…";
       renderSidePanel();
       try {
