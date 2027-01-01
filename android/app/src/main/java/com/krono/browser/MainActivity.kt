@@ -602,8 +602,9 @@ private fun KronoBrowserShell(
             context.startActivity(intent)
         }.isSuccess
         if (!launched) {
-            if (!req.fallbackUrl.isNullOrBlank()) {
-                engineManager.loadInputInFocusedTab(req.fallbackUrl)
+            val fallback = req.fallbackUrl
+            if (!fallback.isNullOrBlank()) {
+                engineManager.loadInputInFocusedTab(fallback)
             } else {
                 Toast.makeText(
                     context,
@@ -1928,9 +1929,19 @@ private fun FloatingPillBottomToolbar(
                 }
                 if (isLoading) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(15.dp),
+                        modifier = Modifier.size(16.dp),
                         strokeWidth = 2.dp,
                         color = KronoColors.ChronoAmber,
+                    )
+                    Spacer(Modifier.width(7.dp))
+                } else if (selectedTab != null && !selectedTab.isStartPage && selectedTab.url.isNotBlank()) {
+                    val badge = selectedTab.displayHost.trim().take(1).uppercase().ifBlank { "K" }
+                    com.krono.browser.core.designsystem.KronoFavicon(
+                        urlOrHost = selectedTab.url,
+                        fallbackBadge = badge,
+                        fallbackColor = KronoColors.SurfaceElevated,
+                        size = 18.dp,
+                        cornerRadius = 5.dp,
                     )
                     Spacer(Modifier.width(7.dp))
                 }
@@ -1972,15 +1983,48 @@ private fun FloatingPillBottomToolbar(
                 } else {
                     ""
                 }
-                Text(
-                    text = "$prefix${selectedTab?.displayHost ?: ""}",
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = KronoColors.InkPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+                val hostLabel = selectedTab?.displayHost ?: ""
+                val rawTitle = selectedTab?.title?.trim().orEmpty()
+                val showTitle = rawTitle.isNotBlank() &&
+                    !rawTitle.equals(hostLabel, ignoreCase = true) &&
+                    !rawTitle.startsWith("http://", ignoreCase = true) &&
+                    !rawTitle.startsWith("https://", ignoreCase = true) &&
+                    !rawTitle.startsWith("data:", ignoreCase = true)
+                if (showTitle) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Text(
+                            text = "$prefix$rawTitle",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = KronoColors.InkPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            lineHeight = 14.sp,
+                        )
+                        Text(
+                            text = hostLabel,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = KronoColors.InkMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            lineHeight = 12.sp,
+                        )
+                    }
+                } else {
+                    Text(
+                        text = "$prefix$hostLabel",
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = KronoColors.InkPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
 
                 IconButton(onClick = onTogglePinCurrent, modifier = Modifier.size(34.dp)) {
                     Icon(
